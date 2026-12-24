@@ -963,6 +963,8 @@ final class DirecaoTests: XCTestCase {
     func testEventoSemPosicaoNaoVaiAoMapa() throws {
         let d = try ler(#"{"viagens":[{"id":"a","inicio":1,"fim":2,"eventos":[{"t":1,"tipo":"freada"},{"t":1,"tipo":"curva","lat":-1.5,"lon":-2.5},{"t":1,"tipo":"outro","lat":200,"lon":0}]}]}"#)
         XCTAssertEqual(d.viagens[0].eventos?.map { $0.ponto != nil }, [false, true, false])
+        XCTAssertEqual(d.viagens[0].area?.lat, -1.5)
+        XCTAssertEqual(d.viagens[0].area?.altura, 0.01)
         XCTAssertEqual(d.semana, [])
     }
 

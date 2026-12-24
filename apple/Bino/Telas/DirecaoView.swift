@@ -118,8 +118,10 @@ private struct ViagemView: View {
                     numero("Velocidade máxima", viagem.vmax, "km/h")
                     numero("Consumo", viagem.kml, "km/l", casas: 1)
                 }
-                if eventos.contains(where: { $0.ponto != nil }) {
-                    Map {
+                if let area = viagem.area {
+                    Map(initialPosition: .region(MKCoordinateRegion(
+                        center: .init(latitude: area.lat, longitude: area.lon), span: .init(latitudeDelta: area.altura, longitudeDelta: area.largura)
+                    ))) {
                         ForEach(Array(eventos.enumerated()), id: \.offset) { _, e in
                             if let p = e.ponto {
                                 Marker("\(e.nome), \(Direcao.Viagem.hora(e.t))", systemImage: "exclamationmark", coordinate: .init(latitude: p.lat, longitude: p.lon))

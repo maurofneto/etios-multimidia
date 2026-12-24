@@ -103,6 +103,13 @@ extension Direcao.Viagem {
         return d
     }
 
+    /// Área com todos os pontos e folga. Nunca menor que 1 km, para as ruas aparecerem.
+    var area: (lat: Double, lon: Double, altura: Double, largura: Double)? {
+        let pontos = (eventos ?? []).compactMap(\.ponto)
+        guard let s = pontos.map(\.lat).min(), let n = pontos.map(\.lat).max(), let o = pontos.map(\.lon).min(), let l = pontos.map(\.lon).max() else { return nil }
+        return ((s + n) / 2, (o + l) / 2, max(0.01, (n - s) * 1.4), max(0.01, (l - o) * 1.4))
+    }
+
     static func tempo(_ segundos: Double) -> String { segundos < 60 ? "\(Int(segundos)) s" : Textos.idade(segundos) }
 
     private static func contar(_ n: Double?, _ um: String, _ varios: String) -> String? {
