@@ -30,7 +30,8 @@ struct AbastecimentoView: View {
                         formulario = .init(rascunho: .init(combustivel: combustivelPadrao))
                     }
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)  // O botão do Bino sobe acima da barra.
                     .frame(maxWidth: .infinity)
                     .background(Tema.fundo)
                 }
