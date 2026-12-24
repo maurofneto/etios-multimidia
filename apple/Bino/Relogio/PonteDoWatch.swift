@@ -56,7 +56,7 @@ final class PonteDoWatch {
             let lugares = destinos.resultados ?? []
             if lugares.isEmpty { return .falha("Não achei \"\(busca)\".") }
             resposta.opcoes = lugares.map { oferecer(.destino(.lugar($0)), nome: $0.nome, info: $0.info) }
-        case .abastecimento, .abrirTela: resposta.texto += "\nContinue no Bino do iPhone."
+        case .abastecimento, .abrirTela, .email: resposta.texto += "\nContinue no Bino do iPhone."
         case nil: break
         }
         return resposta

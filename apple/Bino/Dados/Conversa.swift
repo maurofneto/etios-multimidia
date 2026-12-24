@@ -93,6 +93,8 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
     case abrirTela(Tela)
     /// Só mostra um botão. Quem envia é a pessoa.
     case comando(Comando, texto: String)
+    /// Nunca vem do servidor. Abre a tela de escrever do iPhone.
+    case email(EmailPreparado)
 
     struct Desconhecida: Error {}
     private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela, cmd }
@@ -124,6 +126,11 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
             throw Desconhecida()
         }
     }
+}
+
+extension AcaoDoBino {
+    /// Quando a resposta vem das regras do iPhone, sem IA.
+    var frase: String { if case .email = self { "Toque para escrever. Quem envia é você." } else { "O lugar onde o carro parou fica no Início, em Localização." } }
 }
 
 extension RascunhoDeAbastecimento {

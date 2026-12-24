@@ -1,3 +1,4 @@
+import MessageUI
 import SwiftUI
 
 /// Conversa por texto ou voz. As ações do Bino só abrem telas preenchidas: salvar e enviar são sempre da pessoa.
@@ -6,6 +7,7 @@ struct BinoView: View {
     let conversa: ModeloDaConversa
     @Environment(\.dismiss) private var fechar
     @Environment(\.scenePhase) private var fase
+    @Environment(\.openURL) private var abrirLink
     @State private var texto = ""
     @State private var aberta: Aberta?
     @State private var voz = OuvinteDeVoz()
@@ -15,7 +17,7 @@ struct BinoView: View {
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
-        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas, direcao
+        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas, direcao, email(EmailPreparado)
 
         var id: String {
             switch self {
@@ -25,6 +27,7 @@ struct BinoView: View {
             case .conexao: "conexao"
             case .ferramentas: "ferramentas"
             case .direcao: "direcao"
+            case .email: "email"
             }
         }
     }
@@ -65,6 +68,7 @@ struct BinoView: View {
                         EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
                     }
                 case .conexao: ConexaoView(modelo: modelo)
+                case .email(let email): EscreverEmailView(email: email).ignoresSafeArea()
                 case .direcao:
                     if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado) }
                 case .ferramentas:
@@ -265,6 +269,8 @@ struct BinoView: View {
         case .abrirTela(.ajustes): aberta = .conexao
         case .abrirTela(.direcao): aberta = .direcao
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): if pelaPessoa { fechar() }
+        case .email(let email):
+            if MFMailComposeViewController.canSendMail() { aberta = .email(email) } else if let link = email.link { abrirLink(link) }
         case .comando: break
         }
     }
@@ -346,7 +352,7 @@ private extension FalaView {
     }
 }
 
-/// Para quem conectou Agenda ou Listas antes de a IA existir.
+/// Para quem conectou uma ferramenta pessoal antes de a IA existir.
 private struct AceiteDaIA: View {
     let cadastro: CadastroDeFerramentas
 
@@ -459,6 +465,7 @@ private extension AcaoDoBino {
         case .abrirTela(.direcao): "Abrir Direção"
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): "Ver no Início"
         case .comando: "Enviar para a central"
+        case .email: "Escrever email"
         }
     }
 }

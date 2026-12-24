@@ -50,10 +50,11 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - A pergunta por voz vira texto no próprio iPhone. Se ele não reconhecer pt-BR sozinho, ou sem a permissão de Reconhecimento de Fala, a gravação vai só ao servidor do carro, que não a guarda, e a tela avisa.
 - Agenda, Listas e Clima funcionam no iPhone, e a pessoa conecta cada um em Ferramentas. Sem a IA, as perguntas sobre eles não vão ao servidor do carro, a não ser quando a pergunta foi gravada para ele transcrever. O Open-Meteo recebe só a cidade ou a posição arredondada para uma casa decimal.
-- Com a IA ligada no painel, a pergunta e o resultado das ferramentas usadas passam pelo servidor do carro e vão para a Anthropic. Agenda e Listas só entram com um aceite separado. A localização do iPhone e a do carro nunca entram. O laço fica em `Bino/IA/ConversaComIA.swift`, com até 6 rodadas, e a conversa fica só na memória.
+- Com a IA ligada no painel, a pergunta e o resultado das ferramentas usadas passam pelo servidor do carro e vão para a Anthropic. Agenda, Listas e Email só entram com um aceite separado. A localização do iPhone e a do carro nunca entram. O laço fica em `Bino/IA/ConversaComIA.swift`, com até 6 rodadas, e a conversa fica só na memória.
 - Resultado de ferramenta vai marcado como conteúdo externo. A IA só prepara rascunhos, e nada é salvo nem enviado sem o toque da pessoa.
 - Sem a IA, com o limite do dia ou com erro, o Bino volta às regras locais e ao servidor, e a resposta diz isso.
 - Eventos e lembretes só são criados com o toque em Salvar. O app não apaga nem muda os que já existem.
+- Email lê a caixa de entrada por IMAP com TLS, direto do iPhone ao provedor, com senha de app guardada só no Keychain. Só há comandos de leitura (`EXAMINE` e `BODY.PEEK`), em `Bino/Ferramentas/Email/`. Códigos de acesso e links são ocultados antes de ir para a IA. Escrever abre a tela de email do iPhone. Para outro provedor, inclua em `ProvedorDeEmail.todos`.
 - Para acrescentar uma ferramenta, crie um tipo que siga `Ferramenta` em `Bino/Ferramentas/` e registre em `CadastroDeFerramentas.padrao`. Os parâmetros são JSON Schema, e quem escolhe a ferramenta fica atrás de `EscolheFerramenta`.
 - O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro. Quando a pessoa pergunta por ele, recebe também a resposta do Bino e o nome dos lugares encontrados, sem coordenadas.
 

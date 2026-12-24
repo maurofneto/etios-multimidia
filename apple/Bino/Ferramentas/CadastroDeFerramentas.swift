@@ -39,6 +39,8 @@ final class CadastroDeFerramentas {
         self.preferencias = preferencias
         ligadas = Set(preferencias.stringArray(forKey: Self.chave) ?? [])
         aceites = preferencias.dictionary(forKey: Self.chaveDosAceites) as? [String: Bool] ?? [:]
+        // O Keychain sobrevive à remoção do app: sem a ferramenta ligada, a senha não fica.
+        for f in ferramentas where f.ligacao == .conectavel && !ligadas.contains(f.id) { f.desligar() }
     }
 
     /// Ferramenta nova entra nesta lista.
@@ -72,6 +74,7 @@ final class CadastroDeFerramentas {
 
     func desligar(_ f: any Ferramenta) {
         guardar(ligadas.subtracting([f.id]))
+        f.desligar()
         responderAceite(nil, para: f)
     }
 
@@ -121,7 +124,7 @@ final class CadastroDeFerramentas {
                 return RespostaLocal(texto: "Confira e toque em Salvar.", ferramenta: f.nome, rascunho: r)
             case .acao(let acao):
                 guard funcao.altera else { throw FalhaDaFerramenta("Não consegui fazer isso.") }
-                return RespostaLocal(texto: "O lugar onde o carro parou fica no Início, em Localização.", ferramenta: f.nome, acao: acao)
+                return RespostaLocal(texto: acao.frase, ferramenta: f.nome, acao: acao)
             }
         } catch {
             return RespostaLocal(texto: (error as? FalhaDaFerramenta)?.mensagem ?? "Não consegui usar \(f.nome) agora.", ferramenta: f.nome, falhou: true)

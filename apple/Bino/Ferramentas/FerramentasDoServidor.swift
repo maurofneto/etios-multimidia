@@ -84,7 +84,7 @@ final class FerramentaInternet: Ferramenta {
     init(canal: CanalDoServidor) { self.canal = canal }
 
     let funcoes = [FuncaoDaFerramenta(
-        nome: "internet_pesquisar", descricao: "Pesquisa na internet e devolve trechos com título e site. Não coloque dados pessoais da agenda ou das listas na busca.",
+        nome: "internet_pesquisar", descricao: "Pesquisa na internet e devolve trechos com título e site. Não coloque dados pessoais da agenda, das listas ou dos emails na busca.",
         parametros: #"{"type":"object","properties":{"busca":{"type":"string"}},"required":["busca"]}"#,
         altera: false, fazendo: "Pesquisando na internet"
     )]
@@ -95,10 +95,4 @@ final class FerramentaInternet: Ferramenta {
         let sites = r.textos(de: "site").map { String($0.prefix(80)) }.filter { vistos.insert($0).inserted }.prefix(3)
         return .texto(String(decoding: r.dados, as: UTF8.self), fonte: sites.isEmpty ? nil : sites.joined(separator: ", "))
     }
-}
-
-final class FerramentaEmail: Ferramenta {
-    let id = "email", nome = "Email", icone = "envelope.fill"
-    let descricao = "Ler e escrever mensagens."
-    let ligacao = LigacaoDaFerramenta.emBreve
 }

@@ -38,6 +38,7 @@ struct EscolhaPorRegras: EscolheFerramenta {
         if tem(#"\bonde (eu )?(estacionei|parei|deixei o carro)\b|\bonde (est[áa]|ficou|parou|t[áa]) (o |meu |o meu )?carro\b|\bcad[êe] (o |meu |o meu )?carro\b|\bver no mapas?\b"#) {
             return .init("carro_onde", [String: String]())
         }
+        if tem(#"\be-?mails?\b|\bcaixa de entrada\b"#) { return email(frase, agora) }
         // Ir até um compromisso é destino, e isso é com o servidor.
         if tem(#"\b(me lev[ae]|rota|ir para|ir pro|caminho|como chego)\b"#) { return nil }
         if tem(#"\b(clima|previs[ãa]o do tempo|chover|chove|chuva|vai fazer (frio|calor|sol))\b|\bo tempo (hoje|amanh[ãa]|em|l[áa])\b|como (est[áa]|vai estar|fica) o tempo\b"#)
@@ -61,6 +62,21 @@ struct EscolhaPorRegras: EscolheFerramenta {
         if let g = trechos(#"\blista d[eoa]s? ([\p{L}\d][\p{L}\d ]{1,40})$"#, em: frase)?.grupos { return .init("listas_ler", FerramentaListas.Leitura(lista: g[1])) }
         if tem(#"\b(lembretes?|tarefas|minhas? listas?)\b|\bna lista\b"#) { return .init("listas_ler", FerramentaListas.Leitura()) }
         return nil
+    }
+
+    /// Aqui só lista ou abre a tela de escrever. Ler o texto de um email é com a IA.
+    private func email(_ frase: String, _ agora: Date) -> ChamadaDeFerramenta {
+        func tem(_ p: String) -> Bool { trechos(p, em: frase) != nil }
+        if tem(#"\b(escrev|mand[ae]|envi[ae]|respond)[a-z]*\b.*\be-?mail"#) {
+            let para = trechos(#"([^\s@]+@[^\s@]+\.[^\s@]+)"#, em: frase)?.grupos[1]
+            return .init("email_escrever", FerramentaEmail.Escrita(para: para))
+        }
+        let naoLidos = tem(#"\bn[ãa]o lid|\bnov[oa]s?\b"#) ? true : nil
+        if tem(#"\bhoje\b"#) { return .init("email_buscar", FerramentaEmail.Busca(desde: DataDoArgumento.texto(agora, temHora: false), nao_lidos: naoLidos, sem_id: true)) }
+        if let quem = trechos(#"\be-?mails? d[aeo] (?!hoje|ontem|semana|m[êe]s|entrada)([\p{L}\d@._-][\p{L}\d@._ -]{1,60})$"#, em: frase)?.grupos[1] {
+            return .init("email_buscar", FerramentaEmail.Busca(remetente: quem, nao_lidos: naoLidos, sem_id: true))
+        }
+        return .init("email_listar", FerramentaEmail.Listagem(nao_lidos: naoLidos, sem_id: true))
     }
 
     private func evento(_ texto: String, _ agora: Date) -> ChamadaDeFerramenta? {

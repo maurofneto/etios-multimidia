@@ -20,6 +20,8 @@ protocol Ferramenta: AnyObject {
 
     /// Pede a permissão que faltar. Só pelo toque em "Conectar".
     func conectar() async throws
+    /// Apaga o que foi guardado para conectar, como uma senha.
+    func desligar()
     /// Função que altera algo nunca altera aqui: devolve um rascunho para a pessoa conferir.
     func executar(_ funcao: String, argumentos: Data, agora: Date) async throws -> ResultadoDaFerramenta
     /// Só pelo toque em "Salvar".
@@ -32,6 +34,7 @@ extension Ferramenta {
     var pessoal: Bool { false }
     var trazConteudoExterno: Bool { pessoal }
     func conectar() async throws {}
+    func desligar() {}
     func executar(_ funcao: String, argumentos: Data, agora: Date) async throws -> ResultadoDaFerramenta { throw FalhaDaFerramenta("Não sei fazer isso ainda.") }
     func salvar(_ rascunho: RascunhoDaFerramenta) async throws { throw FalhaDaFerramenta("Não sei salvar isso.") }
 }
