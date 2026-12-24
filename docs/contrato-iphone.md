@@ -98,9 +98,10 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 | --- | --- |
 | Carro, tanque, autonomia, manutenção, gastos, viagens, direção, horas | Responde |
 | Internet | Responde com a fonte, dentro do mesmo limite diário da central |
-| Agenda | Responde só se o celular está ligado a um perfil com agenda, e só a dele. Permissão própria, desligada |
+| Agenda e lembretes novos | Por enquanto responde que só funciona no carro |
+| Onde estacionei | `abrir_tela` com `inicio`, se o celular pode ver a localização |
 | Ir para um lugar, Casa, Trabalho ou o próximo compromisso | `destino`: abre "Enviar destino" preenchido |
-| Postos | `{"f": "postos", "itens": [{"nome", "lat", "lon", "km"}]}`: lista, e cada item abre "Enviar destino" |
+| Postos | `{"f": "destino", "texto": "posto de combustível"}`: abre "Enviar destino" com a busca feita. Sem distância, porque listar por km exigiria a posição do carro |
 | Abastecimento | `abastecimento`: abre o formulário preenchido |
 | Abrir tela | `abrir_tela`: abre a tela do app |
 | Música, voz do mapa, tema da central, encerrar rota | `{"f": "comando", "cmd": "...", "texto": "Pausar a música"}`: mostra um botão "Enviar para a central" |
@@ -116,7 +117,7 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 - Resposta `200` com `{"id": "c1", "estado": "aguardando"}`. `GET /TOKEN/v3/comandos/c1` devolve `aguardando`, `feito`, `recusado` ou `vencido`.
 - `cancelar_rota` não encerra direto: a central pergunta "Encerrar a rota?" a quem está no carro.
 - A central mostra por alguns segundos o que mudou e de qual celular veio.
-- `400` comando desconhecido, `403` sem permissão, `404` acesso inválido, `429` depois de 30 por hora.
+- `400` comando desconhecido, `403` sem permissão, `404` acesso inválido, `429` depois de 20 por hora.
 
 ### Apple Watch
 
@@ -154,3 +155,7 @@ A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra n
 - O destino aparece como cartão, com "Iniciar" e "Agora não". Nada começa sozinho.
 - Com uma rota ativa, o cartão diz "Trocar a rota atual?" e a rota só muda com o toque.
 - Andando, o cartão fica discreto e não cobre a manobra.
+
+## Onde o carro está
+
+`GET /TOKEN/v3/estacionado`, com permissão própria de localização. Responde a última posição, `{}` sem posição conhecida ou `{"andando": true}` em movimento.
