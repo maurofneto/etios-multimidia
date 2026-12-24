@@ -8,6 +8,7 @@ final class ModeloDoInicio {
     private(set) var modo = Modo.exemplo
     private(set) var estado: EstadoDoCarro?
     private(set) var erro: ErroDoPainel?
+    private var andouEm: Date?
     /// Trocando ou testando um endereço. Só uma ligação por vez, para o código não ser gasto duas vezes.
     private(set) var ligando = false
     /// Há um endereço recebido por código que ainda não passou no teste.
@@ -115,6 +116,7 @@ final class ModeloDoInicio {
         emAndamento = nil
         leitor = novo
         estado = nil
+        andouEm = nil
         erro = nil
     }
 
@@ -134,6 +136,7 @@ final class ModeloDoInicio {
                 let novo = try await leitor.lerEstado(completo: completo)
                 guard minha == geracao else { return }
                 estado = novo
+                andouEm = novo.andouEm ?? andouEm
                 erro = nil
                 enviarAoWatch()
             } catch {
@@ -150,6 +153,10 @@ final class ModeloDoInicio {
             if modo == .ligado { Task { [ferramentas] in await ferramentas.agendaNoCarro?.sincronizar(forcar: completo) } }
         }
     }
+
+    /// Só o movimento conta: com o carro parado, a rota pode continuar aberta na central.
+    /// A folga de um minuto cobre o semáforo.
+    func naEstrada(em agora: Date) -> Bool { andouEm.map { agora.timeIntervalSince($0) < 60 } ?? false }
 
     /// O que muda depressa: rota, música e o caminho até o compromisso.
     func atualizarAgora() async {

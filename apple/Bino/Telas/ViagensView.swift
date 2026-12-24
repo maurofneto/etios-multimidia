@@ -75,7 +75,7 @@ struct ViagensView: View {
     private func atual(_ estado: EstadoDoCarro) -> some View {
         TimelineView(.periodic(from: .now, by: 15)) { relogio in
             let agora = max(relogio.date, .now), rota = modelo.agora?.rota(em: agora), viagem = estado.viagemAtual(em: agora)
-            if rota != nil || viagem != nil {
+            if modelo.naEstrada(em: agora), rota != nil || viagem != nil {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Agora").font(.headline).accessibilityAddTraits(.isHeader)
                     if let rota { CartaoDoPercurso(rota: rota, agora: agora) } else if let viagem { CartaoDaViagemAtual(viagem: viagem, leitura: estado.leituraEm ?? agora) }

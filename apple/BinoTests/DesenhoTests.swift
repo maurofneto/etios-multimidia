@@ -95,16 +95,36 @@ final class DesenhoTests: XCTestCase {
         XCTAssertNil(itens[2].usado)
     }
 
-    func testNaEstradaNaoSomeNoSinal() {
-        let agora = Date(timeIntervalSince1970: 100_000)
-        var e = EstadoDoCarro(leituraEm: agora.addingTimeInterval(-5), velocidade: 0)
-        XCTAssertFalse(e.naEstrada(em: agora))
-        e.viagens = [.init(inicio: agora.addingTimeInterval(-900), km: 8, fim: agora.addingTimeInterval(-90))]
-        XCTAssertTrue(e.naEstrada(em: agora))
-        XCTAssertFalse(e.naEstrada(em: agora.addingTimeInterval(200)), "sem leitura nova, o carro parou")
-        e.viagens = []
-        e.velocidade = 40
-        XCTAssertTrue(e.naEstrada(em: agora))
+    /// Parado com a rota ainda aberta na central, o Início volta aos atalhos depois de um minuto.
+    @MainActor func testParadoSaiDaEstrada() async {
+        defer { ServidorFalso.responder = { _ in .success((404, "")) } }
+        let cofre = CofreNaMemoria(), agora = Date.now
+        cofre.salvo = try? EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+        let preferencias = UserDefaults(suiteName: "na-estrada-teste")!
+        preferencias.removePersistentDomain(forName: "na-estrada-teste")
+        let arquivo = ArquivoDaUltimaLeitura(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        nonisolated(unsafe) var velocidade = 0
+        ServidorFalso.responder = { r in
+            let t = Date.now.timeIntervalSince1970
+            switch r.url!.lastPathComponent {
+            case "ultima": return .success((200, "{\"total\":1,\"recebido\":\(t),\"agora\":\(t),\"dados\":{\"kd\":\"\(velocidade)\"}}"))
+            case "agora": return .success((200, "{\"agora\":\(t),\"lido\":\(t),\"rota\":{\"destino\":\"Dentista\",\"km_total\":14,\"km_faltam\":8,\"chegada\":null},\"musica\":null}"))
+            default: return .success((404, ""))
+            }
+        }
+        let m = ModeloDoInicio(cofre: cofre, cofrePendente: CofreNaMemoria(), preferencias: preferencias, arquivo: arquivo, configuracao: ServidorFalso.configuracao, servidorDeFabrica: nil)
+        await m.atualizar(completo: true)
+        await m.agora?.atualizar()
+        XCTAssertNotNil(m.agora?.rota(em: .now))
+        XCTAssertFalse(m.naEstrada(em: .now), "rota aberta não é movimento")
+
+        velocidade = 40
+        await m.atualizar()
+        XCTAssertTrue(m.naEstrada(em: .now))
+        velocidade = 0
+        await m.atualizar()
+        XCTAssertTrue(m.naEstrada(em: agora.addingTimeInterval(30)), "semáforo")
+        XCTAssertFalse(m.naEstrada(em: agora.addingTimeInterval(75)))
     }
 
     func testResumoGeralEViagemCorrespondente() throws {
@@ -259,4 +279,11 @@ final class AgoraTests: XCTestCase {
         XCTAssertNil(m.caminho)
         XCTAssertTrue(mapas.pedidos.isEmpty)
     }
+}
+
+private final class CofreNaMemoria: CofreDoEndereco, @unchecked Sendable {
+    var salvo: EnderecoDoPainel?
+    func ler() throws -> EnderecoDoPainel? { salvo }
+    func salvar(_ e: EnderecoDoPainel) throws { salvo = e }
+    func apagar() throws { salvo = nil }
 }

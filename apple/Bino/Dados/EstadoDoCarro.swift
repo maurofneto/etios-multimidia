@@ -90,8 +90,8 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
         return ultima
     }
 
-    /// Parar no sinal não tira a tela de viagem.
-    func naEstrada(em agora: Date) -> Bool { situacao(em: agora) == .emMovimento || viagemAtual(em: agora) != nil }
+    /// Quando esta leitura mediu o carro andando.
+    var andouEm: Date? { !emSimulacao && (velocidade ?? 0) > 3 ? leituraEm : nil }
 
     func viagensDeHoje(em agora: Date, calendario: Calendar = .current) -> (quantidade: Int, km: Double)? {
         guard let viagens else { return nil }

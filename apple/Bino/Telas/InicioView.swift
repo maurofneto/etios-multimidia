@@ -35,9 +35,8 @@ struct InicioView: View {
         if let estado = modelo.estado {
             Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", inicial: modelo.perfil?.nomeLimpo?.first, estado: estado, agora: agora) { navegacao.escolher(.ajustes) }
             CarroView(estado: estado)
-            let rota = modelo.agora?.rota(em: agora)
-            if rota != nil || estado.naEstrada(em: agora) {
-                if let rota {
+            if modelo.naEstrada(em: agora) {
+                if let rota = modelo.agora?.rota(em: agora) {
                     CartaoDoPercurso(rota: rota, agora: agora)
                 } else if let viagem = estado.viagemAtual(em: agora) {
                     CartaoDaViagemAtual(viagem: viagem, leitura: estado.leituraEm ?? agora)

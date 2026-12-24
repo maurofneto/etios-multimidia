@@ -78,7 +78,7 @@ struct PrincipalView: View {
                 await modelo.atualizarAgora()
                 completo = false
                 // O painel manda o andamento a cada 15 s.
-                let mudaDepressa = modelo.estado?.naEstrada(em: .now) == true || modelo.agora?.rota(em: .now) != nil || modelo.agora?.musica(em: .now) != nil
+                let mudaDepressa = modelo.naEstrada(em: .now) || modelo.agora?.rota(em: .now) != nil || modelo.agora?.musica(em: .now) != nil
                 try? await Task.sleep(for: .seconds(mudaDepressa ? 15 : 30))
             }
         }
