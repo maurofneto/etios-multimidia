@@ -2,7 +2,7 @@
 
 Versão 1. Horários em segundos Unix, distâncias em km, volumes em litros, valores em reais. Campo desconhecido é `null`, nunca zero. O app ignora campos que não conhece e, se a rota responder 404, mostra "Em breve".
 
-O acesso do celular continua só de leitura, com uma exceção: `POST /TOKEN/v3/abastecimentos`. A permissão é por celular, vem desligada e muda no painel, em Ajustes > Conexões > Celulares.
+O acesso do celular continua só de leitura, com três exceções: registrar abastecimento, perguntar ao Bino e enviar destino. Cada permissão é por celular, vem desligada e muda no painel, em Ajustes > Conexões > Celulares.
 
 ## GET /TOKEN/v3/abastecimentos
 
@@ -91,5 +91,41 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 
 - Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
 - `acao` só pode ser `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` ou `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `combustivel`, `direcao`, `viagens` ou `manutencao`. A primeira só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
-- Pedido que mexe na central (rota, música, tema, voz) recebe uma resposta dizendo que isso só funciona no carro. Nada é executado à distância.
+- Pedido de rota devolve `{"f": "destino", "texto": "Rua Exemplo, 100"}` ou `{"f": "destino", "fav": "casa"}` (`casa` ou `trab`). O app abre "Enviar destino" já preenchido, e só o toque da pessoa em "Enviar para a central" envia. O Bino nunca envia nem muda a rota.
+- Outro pedido que mexe na central (música, tema, voz, encerrar rota) recebe uma resposta dizendo que isso só funciona no carro. Nada é executado à distância.
 - Nesta versão, agenda e outros dados pessoais ficam fora das respostas no celular.
+
+### Apple Watch
+
+O Watch não fala com o servidor. Ele dita ou escreve a pergunta, passa ao iPhone, e o iPhone pergunta e devolve a resposta. Com ação de destino, o Watch mostra o lugar encontrado e o botão "Enviar para a central", que também passa pelo iPhone. Sem o iPhone por perto, avisa.
+
+## Enviar destino para a central
+
+### GET /TOKEN/v3/destinos
+
+```json
+{"pode_enviar": true, "casa": true, "trab": false,
+ "recentes": [{"nome": "Lugar Exemplo", "lat": 0.0, "lon": 0.0}],
+ "envio": {"id": "e1", "nome": "Lugar Exemplo", "t": 1790000000, "estado": "aguardando"}}
+```
+
+- `casa` e `trab` dizem se o endereço existe na central, sem revelar onde fica.
+- `envio` é o último destino enviado por este celular, ou `null`. `estado`: `aguardando`, `mostrado`, `aceito`, `recusado` ou `vencido`.
+
+### GET /TOKEN/v3/busca?q=TEXTO
+
+A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra no máximo 8.
+
+### POST /TOKEN/v3/destinos
+
+`{"pedido": "UUID", "nome": "Lugar Exemplo", "lat": 0.0, "lon": 0.0}` ou `{"pedido": "UUID", "fav": "casa"}`.
+
+- `pedido` se repete nas novas tentativas e não cria outro envio.
+- Um envio novo substitui o que ainda está aguardando. Vence em 12 horas.
+- Respostas: `200` com o `envio`, `400`, `403` sem permissão, `404` acesso inválido, `429` depois de 20 envios por hora.
+
+### Na central
+
+- O destino aparece como cartão, com "Iniciar" e "Agora não". Nada começa sozinho.
+- Com uma rota ativa, o cartão diz "Trocar a rota atual?" e a rota só muda com o toque.
+- Andando, o cartão fica discreto e não cobre a manobra.
