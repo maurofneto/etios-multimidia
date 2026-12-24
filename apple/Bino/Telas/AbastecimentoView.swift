@@ -218,7 +218,7 @@ private struct LinhaDetectada: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(Textos.dia(item.quando))
-                Text(item.litros.map { "Cerca de \(Textos.numero($0)) litros, pelo nível do tanque" } ?? "O nível do tanque subiu")
+                Text(item.litros.map { "Cerca de \(Textos.numero($0, casas: 1)) litros, pelo nível do tanque" } ?? "O nível do tanque subiu")
                     .font(.subheadline)
                     .foregroundStyle(Tema.secundario)
             }
@@ -301,6 +301,12 @@ struct RegistrarAbastecimentoView: View {
                 Section {
                     numero("Litros", exemplo: "30,5", texto: $rascunho.litros, campo: .litros)
                     numero("Preço por litro", exemplo: "4,19", texto: $rascunho.preco, campo: .preco)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Total")
+                        Spacer()
+                        Text(rascunho.total.map(Textos.reais) ?? "–").font(.title2.bold())
+                    }
+                    .accessibilityElement(children: .combine)
                 } footer: {
                     if rascunho.completa != nil { Text("Os litros são uma estimativa pelo nível do tanque. Confira no cupom.") }
                 }
@@ -313,27 +319,18 @@ struct RegistrarAbastecimentoView: View {
                     Toggle("Tanque cheio", isOn: $rascunho.cheio)
                     TextField("Posto (opcional)", text: $rascunho.posto).focused($campo, equals: .posto).submitLabel(.done)
                 }
-                Section {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Total")
-                        Spacer()
-                        Text(rascunho.total.map(Textos.reais) ?? "–").font(.title2.bold())
-                    }
-                    .accessibilityElement(children: .combine)
-                    BotaoPrincipal(titulo: "Salvar", ocupado: salvando, acao: salvar)
-                        .disabled(salvando || rascunho.total == nil)
-                        .listRowInsets(.init())
-                        .listRowBackground(Color.clear)
-                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(rascunho.completa == nil ? "Registrar" : "Informar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { fechar() }.disabled(salvando) }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("OK") { campo = nil }
+                ToolbarItem(placement: .confirmationAction) {
+                    if salvando {
+                        ProgressView().accessibilityLabel("Salvando")
+                    } else {
+                        Button("Salvar", action: salvar).disabled(rascunho.total == nil)
+                    }
                 }
             }
         }
