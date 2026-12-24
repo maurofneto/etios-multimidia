@@ -1641,6 +1641,15 @@ def cmd_pendente():
             return c
     return None
 
+POS_CHAVES = {"kff1005", "kff1006", "kff1010", "kff1239", "lat", "lon", "de", "para", "destino", "pos", "trilha", "trajeto"}
+
+def sem_posicao(o):
+    if isinstance(o, dict):
+        return {k: sem_posicao(v) for k, v in o.items() if k not in POS_CHAVES}
+    if isinstance(o, list):
+        return [sem_posicao(v) for v in o]
+    return o
+
 def pode_local(cel):
     return bool(cel.get("local")) and cel.get("perfil") in (None, "p1")
 
@@ -2033,6 +2042,11 @@ class H(BaseHTTPRequestHandler):
         pass
 
     def send(self, code, body, ctype="text/plain; charset=utf-8"):
+        if getattr(self, "_sem_pos", False) and ctype == "application/json":
+            try:
+                body = json.dumps(sem_posicao(json.loads(body)), ensure_ascii=False)
+            except ValueError:
+                pass
         b = body.encode() if isinstance(body, str) else body
         zip_ok = len(b) > 600 and "gzip" in (self.headers.get("Accept-Encoding") or "")
         if zip_ok:
@@ -2049,6 +2063,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         partes = [p for p in u.path.split("/") if p]
+        self._sem_pos = False
         if partes == ["health"]:
             return self.send(200, "ok")
         if partes == ["health", "mapa"]:
@@ -2056,7 +2071,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(cod, json.dumps(est), "application/json")
         if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
             return self.pagina_parear(partes[1])
+        self._sem_pos = False
         if PAREAR_ATIVO and len(partes) >= 2 and partes[0] != "torque" and not ok_token(partes[0]) and ok_leitura(partes[0]):
+            # posição do carro (GPS, viagens, eventos de direção): só para o celular do Dono com "localização"
+            self._sem_pos = partes[1:] in (["ultima"], ["v3", "viagens"], ["v3", "direcao"]) and not pode_local(cel_do_token(partes[0]))
             if partes[1:] == ["ultima"]:
                 return self.send(200, json.dumps(self.ultimo()), "application/json")
             if partes[1:] == ["v3", "direcao"]:
@@ -2426,6 +2444,7 @@ class H(BaseHTTPRequestHandler):
         return self.send(404, "não encontrado")
 
     def do_POST(self):
+        self._sem_pos = False
         partes = [p for p in urlparse(self.path).path.split("/") if p]
         if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
             return self.parear_post(partes[1])
