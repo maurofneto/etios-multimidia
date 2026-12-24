@@ -28,7 +28,8 @@ DESTINOS = os.path.join(os.path.dirname(DB), "destinos.json")  # destinos escolh
 def ler_destinos():
     try:
         with open(DESTINOS, encoding="utf-8") as f:
-            return json.load(f)
+            v = json.load(f)
+            return v if isinstance(v, list) else []
     except (OSError, ValueError):
         return []
 TANQUE = os.path.join(os.path.dirname(DB), "tanque.json")  # abastecimentos (informados ou detectados) e calibração do tanque
@@ -841,6 +842,13 @@ def cop_contexto(h, perfil, ctx):
         f["semana"] = {"viagens": len(sem), "km": round(sum(v.get("km") or 0 for v in sem)), "gasto_reais": round(sum(v.get("custo") or 0 for v in sem), 2)}
     except Exception:
         pass
+    try:
+        m0 = time.strftime("%Y-%m")
+        mm = [x for x in lista_abastecimentos(h.km_viagens(), False).get("meses", []) if x.get("mes") == m0 and (x.get("gasto") or 0) > 0]
+        if mm:
+            f["mes"] = {"gasto_reais": round(mm[0]["gasto"], 2), "litros": round(mm[0].get("litros") or 0, 1), "km": round(mm[0].get("km") or 0)}
+    except Exception:
+        pass
     for k in ("destino", "min_restantes", "km_restantes", "chegada", "autonomia_km", "tanque"):
         if isinstance(ctx, dict) and ctx.get(k) not in (None, ""):
             f[k] = ctx[k] if not isinstance(ctx[k], str) else ctx[k][:60]
@@ -870,6 +878,9 @@ def cop_regras(texto, f):
         e = ag[0]
         return f"Próximo compromisso: {e['titulo']}, {e['hora']}" + (f", em {e['local']}." if e.get("local") else ".")
     if re.search(r"gast|custo|quanto paguei", t):
+        mes = f.get("mes")
+        if mes and not re.search(r"semana", t):
+            return f"Neste mês você gastou uns {_br(mes['gasto_reais'], 2)} reais em combustível, {_br(mes['litros'], 1)} litros" + (f", e rodou {mes['km']} quilômetros." if mes.get("km") else ".")
         s = f.get("semana")
         if not s:
             return "Não sei os gastos agora."
@@ -1168,6 +1179,24 @@ def chave_internet():
             return (json.load(fh).get("chave") or "").strip(), "painel"
     except (OSError, ValueError):
         return "", ""
+
+TOMTOM_F = os.path.join(os.path.dirname(DB), "tomtom.json")
+
+def chave_tomtom():
+    """Chave do TomTom (trânsito). Só guardada; nada usa a chave até o dono liberar."""
+    try:
+        with open(TOMTOM_F, encoding="utf-8") as fh:
+            return (json.load(fh).get("chave") or "").strip()
+    except (OSError, ValueError):
+        return ""
+
+def grava_tomtom(d):
+    tmp = TOMTOM_F + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, TOMTOM_F)
 
 def grava_internet(d):
     tmp = INTERNET_F + ".tmp"
@@ -1554,7 +1583,7 @@ def registra_abastecimento(novo, origem):
 # ---------- celular: Bino, destino, comandos, localização (8.62) ----------
 CEL_JAN = collections.defaultdict(list)   # (tipo, id) -> horários
 CEL_PERG_ATIVO = set()
-DEST_F = os.path.join(os.path.dirname(DB), "destinos.json")
+DEST_F = os.path.join(os.path.dirname(DB), "destinos-celular.json")   # NUNCA destinos.json (lista do Mapa)
 DEST_LOCK = threading.Lock()
 CMDS = collections.OrderedDict()           # só em memória: comando nunca fica guardado
 PAINEL_VISTO = {"t": 0}
@@ -2242,7 +2271,9 @@ class H(BaseHTTPRequestHandler):
             return "invalido"
         return None
 
-    def pagina_chave(self, codigo, msg=None, pronto=False):
+    def pagina_chave(self, codigo, msg=None, pronto=False, serv=None):
+        if serv is None:
+            serv = "tomtom" if dict(parse_qsl(urlparse(self.path).query)).get("s") == "tomtom" else "firecrawl"
         css = ("<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
                "<style>body{font:17px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:22px;max-width:640px}"
                "h1{font-size:24px;margin:0 0 6px}.s{color:#a1a1a6;font-size:15px}ol{padding-left:22px}li{margin-bottom:8px}"
@@ -2250,20 +2281,30 @@ class H(BaseHTTPRequestHandler):
                "button{width:100%;margin-top:14px;padding:16px;font-size:19px;font-weight:700;border:0;border-radius:14px;background:#0a84ff;color:#fff}"
                ".e{background:#3a1d1d;color:#ffb4ab;padding:12px;border-radius:12px;margin:12px 0}.b{background:#1c1c1e;border-radius:14px;padding:14px 16px;margin:14px 0}</style>")
         if pronto:
-            return self.send(200, "<!doctype html><meta charset='utf-8'><title>Pesquisa conectada</title>" + css +
-                             "<h1>Pronto! Pesquisa na internet conectada.</h1><p>Pode fechar esta página. Este link já foi usado e não vale mais.</p>", "text/html; charset=utf-8")
+            return self.send(200, "<!doctype html><meta charset='utf-8'><title>Chave salva</title>" + css +
+                             "<h1>" + ("Pronto! Chave do TomTom salva." if serv == "tomtom" else "Pronto! Pesquisa na internet conectada.") + "</h1><p>Pode fechar esta página. Este link já foi usado e não vale mais.</p>", "text/html; charset=utf-8")
         erro = self._cod_chave(codigo)
         if erro:
             return self.send(429 if erro == "bloqueado" else 404, "<!doctype html><meta charset='utf-8'><title>Link expirado</title>" + css +
                              "<h1>" + ("Muitas tentativas" if erro == "bloqueado" else "Link expirado ou já usado") + "</h1>"
                              "<p>Gere um novo QR code na central: Ajustes → Conexões → Pesquisa na internet.</p>", "text/html; charset=utf-8")
         resta = max(1, int((NET_COD[codigo.upper()] - time.time()) // 60))
+        sel = ("<div class='b'><label><input type='radio' name='servico' value='firecrawl' style='width:auto'" + (" checked" if serv != "tomtom" else "") + "> Firecrawl (pesquisa na internet)</label><br>"
+               "<label><input type='radio' name='servico' value='tomtom' style='width:auto'" + (" checked" if serv == "tomtom" else "") + "> TomTom (trânsito)</label></div>")
+        if serv == "tomtom":
+            return self.send(200, "<!doctype html><meta charset='utf-8'><title>Chave do TomTom</title>" + css +
+                             "<h1>Chave do TomTom</h1><div class='s'>Painel do Bino · este link vale mais " + str(resta) + " min e só uma vez</div>" +
+                             ("<div class='e'>" + html.escape(msg) + "</div>" if msg else "") +
+                             "<div class='b'><ol><li>Entre em <b>developer.tomtom.com</b> com a sua conta.</li><li>Abra <b>Dashboard → Keys</b> e copie a chave.</li><li>Cole abaixo.</li></ol>"
+                             "<div class='s'>A chave fica só no servidor de casa, nunca aparece na central e não vai para os logs. O trânsito só é ligado depois da sua confirmação.</div></div>"
+                             "<form method='post'>" + sel + "<input name='chave' type='password' placeholder='chave do TomTom' autocomplete='off' autocapitalize='off' spellcheck='false'>"
+                             "<button type='submit'>Salvar</button></form>", "text/html; charset=utf-8")
         return self.send(200, "<!doctype html><meta charset='utf-8'><title>Conectar pesquisa</title>" + css +
                          "<h1>Pesquisa na internet</h1><div class='s'>Painel do Bino · este link vale mais " + str(resta) + " min e só uma vez</div>" +
                          ("<div class='e'>" + html.escape(msg) + "</div>" if msg else "") +
                          "<div class='b'><ol><li>Entre em <b>firecrawl.dev</b> com a sua conta.</li><li>Abra <b>API Keys</b> e copie a chave (começa com <b>fc-</b>).</li><li>Cole abaixo.</li></ol>"
                          "<div class='s'>A chave fica só no servidor de casa, nunca aparece na central e não vai para os logs. Para o Firecrawl vai só a pergunta, sem sua posição, nomes ou agenda.</div></div>"
-                         "<form method='post'><input name='chave' type='password' placeholder='fc-...' autocomplete='off' autocapitalize='off' spellcheck='false'>"
+                         "<form method='post'>" + sel + "<input name='chave' type='password' placeholder='fc-...' autocomplete='off' autocapitalize='off' spellcheck='false'>"
                          "<button type='submit'>Conectar</button></form>", "text/html; charset=utf-8")
 
     def salva_chave_pagina(self, codigo):
@@ -2275,6 +2316,13 @@ class H(BaseHTTPRequestHandler):
         except ValueError:
             form = {}
         k = (form.get("chave") or "").strip()
+        if form.get("servico") == "tomtom":
+            if not re.fullmatch(r"[A-Za-z0-9]{20,64}", k):
+                return self.pagina_chave(codigo, "Isso não parece uma chave do TomTom (só letras e números, sem espaços).", serv="tomtom")
+            grava_tomtom({"chave": k, "salvo": int(time.time())})
+            NET_COD.pop(codigo.upper(), None)
+            print("tomtom: chave salva pelo painel", flush=True)
+            return self.pagina_chave(codigo, pronto=True, serv="tomtom")
         if not re.fullmatch(r"fc-[A-Za-z0-9_-]{16,80}", k):
             return self.pagina_chave(codigo, "Isso não parece uma chave do Firecrawl. Ela começa com fc-.")
         try:
