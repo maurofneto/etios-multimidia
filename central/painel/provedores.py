@@ -6,7 +6,7 @@ Qual implementação atende cada porta vem da configuração (variáveis de ambi
   ROTEAMENTO = osrm (padrão) | tomtom (desenhado e DESLIGADO: não usa chave nem chama nada)
   BUSCA      = local (padrão: índice SQLite do OSM no homelab)
   IA         = ollama (padrão) | litellm      -> Bino da central. Fica no homelab: nada sai para fora.
-  IA_CELULAR = anthropic (padrão) | litellm   -> Bino com IA do celular (só com a permissão "Bino com IA").
+  IA_CELULAR = desligado (padrão) | anthropic | litellm   -> Bino com IA do celular (só com a permissão "Bino com IA").
 
 Nada aqui grava log com conteúdo de pergunta, resposta, endereço ou chave.
 """
@@ -390,7 +390,10 @@ def ia_local(env, ollama_url, ollama_modelo, chave_litellm=""):
 def ia_celular(env, chave_anthropic, chave_litellm=""):
     """None quando não há como atender (sem chave, ou SDK ausente)."""
     try:
-        if (env.get("IA_CELULAR") or "anthropic").lower() == "litellm":
+        modo = (env.get("IA_CELULAR") or "desligado").lower()   # padrão desligado: o dono liga na página de configuração
+        if modo not in ("anthropic", "litellm"):
+            return None
+        if modo == "litellm":
             # a chave da Anthropic fica só no LiteLLM; aqui vai a chave virtual do Bino no gateway (formato Anthropic, /v1/messages)
             if not chave_litellm:
                 return None

@@ -1,0 +1,597 @@
+"""Página de configuração do servidor do Bino.
+
+Escuta na porta 8091, que o compose publica SÓ no IP da Tailscale do homelab. O túnel público continua só no 8090,
+então esta página nunca aparece pelo domínio. Mesmo assim ela exige senha de admin:
+  - primeiro acesso: código de uso único (10 min) gravado em /data/admin-codigo.txt (600), lido no servidor com
+    `docker exec carro-receptor cat /data/admin-codigo.txt`. Com ele o dono define a própria senha (nada passa pelo chat);
+  - senha guardada só como hash scrypt em admin.json (600); 5 erros bloqueiam por 15 min;
+  - sessão de 15 min em memória, cookie HttpOnly + SameSite=Strict, CSRF em todo POST.
+Chaves: trocar e remover; a tela mostra só "configurada ···abcd"; gravadas em arquivos 600; nunca em log.
+Toda mudança guarda o estado anterior (botão Desfazer) e uma linha de auditoria sem valores.
+"""
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlparse
+
+A = None   # módulo principal (app.py), entregue em iniciar()
+DADOS = "/data"
+SESS = {}          # sid -> {"exp", "csrf", "ip"}
+FALHAS = []        # horários de senhas erradas
+BLOQ = {"ate": 0}
+COD = {"c": None, "exp": 0}
+MIN_SESSAO = 15 * 60
+
+CAMPOS = [
+    # (grupo, chave, rótulo, tipo, opções ou (mín, máx), padrão, explicação)
+    ("IA", "IA", "IA do Bino na central", "opcao", ("ollama", "litellm"), "ollama", "Sempre no homelab. LiteLLM só com modelo local e chave virtual salva."),
+    ("IA", "LITELLM_MODELO_LOCAL", "Modelo da central no LiteLLM", "texto", None, "gemma3", "Apelido no LiteLLM; tem de ser um modelo local (gemma3, qwen3)."),
+    ("IA", "IA_CELULAR", "Bino com IA no celular", "opcao", ("desligado", "anthropic", "litellm"), "desligado", "Desligado: nada sai do homelab. Anthropic: Claude Haiku 5.5 direto (precisa da chave). LiteLLM: pelo gateway."),
+    ("IA", "LITELLM_MODELO_CELULAR", "Modelo do celular no LiteLLM", "texto", None, "claude-haiku", "Só vale com 'litellm' acima."),
+    ("IA", "IA_PERGUNTAS_DIA", "Perguntas por dia, por celular", "numero", (0, 500), 100, ""),
+    ("IA", "IA_TOKENS_DIA", "Teto de tokens por dia (servidor)", "numero", (0, 20000000), 1500000, "Entrada + saída, todos os celulares."),
+    ("Pesquisa na internet", "INTERNET_LIMITE", "Pesquisas por dia", "numero", (0, 300), 30, "Resultados iguais ficam guardados 1 h."),
+    ("Limites dos celulares", "LIM_PERG_H", "Perguntas por hora, por celular", "numero", (1, 200), 20, ""),
+    ("Limites dos celulares", "LIM_PERG_TOTAL_H", "Perguntas por hora, todos", "numero", (1, 500), 60, ""),
+    ("Limites dos celulares", "LIM_BUSCA_H", "Buscas de lugar por hora", "numero", (1, 200), 30, ""),
+    ("Limites dos celulares", "LIM_DEST_H", "Destinos enviados por hora", "numero", (1, 60), 6, ""),
+    ("Limites dos celulares", "LIM_CMD_H", "Comandos por hora", "numero", (1, 120), 20, ""),
+]
+CHAVES = {   # serviço -> (rótulo, arquivo, regex, variável do .env)
+    "anthropic": ("Anthropic (Bino com IA no celular)", "anthropic.json", r"sk-ant-[A-Za-z0-9_-]{20,200}", "ANTHROPIC_API_KEY"),
+    "litellm": ("LiteLLM (chave virtual do Bino)", "litellm.json", r"sk-(?!ant-)[A-Za-z0-9_-]{8,200}", "LITELLM_CHAVE"),
+    "firecrawl": ("Firecrawl (pesquisa na internet)", "internet.json", r"fc-[A-Za-z0-9_-]{16,80}", "FIRECRAWL_API_KEY"),
+    "tomtom": ("TomTom (guardada; uso travado pelos termos)", "tomtom.json", r"[A-Za-z0-9]{20,64}", None),
+}
+PERMS = (("abast", "abastecimento"), ("perguntar", "perguntas ao Bino"), ("destino", "envia destino"), ("cmd", "comandos"), ("local", "vê onde estacionou"), ("ia", "Bino com IA"))
+
+
+def caminho(nome):
+    return os.path.join(DADOS, nome)
+
+
+def grava_600(nome, obj):
+    p = caminho(nome)
+    tmp = p + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False)
+    os.replace(tmp, p)
+
+
+def le(nome):
+    try:
+        with open(caminho(nome), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+# ---------- desfazer e auditoria ----------
+def guarda_antes(arquivos, descricao):
+    """Antes de mudar, guarda o conteúdo atual dos arquivos (ou a ausência deles) para o Desfazer."""
+    grava_600("config-desfazer.json", {"t": int(time.time()), "o_que": descricao, "arquivos": {a: le(a) for a in arquivos}})
+
+
+def desfaz():
+    try:
+        with open(caminho("config-desfazer.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    for a, conteudo in d.get("arquivos", {}).items():
+        if not re.fullmatch(r"[a-z0-9.-]+\.json", a):
+            continue
+        if conteudo is None:
+            try:
+                os.remove(caminho(a))
+            except OSError:
+                pass
+        else:
+            tmp = caminho(a) + ".tmp"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(conteudo)
+            os.replace(tmp, caminho(a))
+    os.remove(caminho("config-desfazer.json"))
+    return d.get("o_que") or "última mudança"
+
+
+def audita(ip, o_que):
+    """Quem (IP da Tailscale), quando e o quê. Nunca o valor."""
+    try:
+        fd = os.open(caminho("auditoria.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"t": int(time.time()), "ip": ip, "o_que": o_que}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    print("config: alterado:", o_que, flush=True)
+
+
+def ultimas_auditorias(n=15):
+    try:
+        with open(caminho("auditoria.jsonl"), encoding="utf-8") as fh:
+            L = fh.readlines()[-n:]
+        return [json.loads(x) for x in reversed(L)]
+    except (OSError, ValueError):
+        return []
+
+
+# ---------- senha ----------
+def _hash(senha, sal):
+    return hashlib.scrypt(senha.encode(), salt=bytes.fromhex(sal), n=2 ** 14, r=8, p=1).hex()
+
+
+def tem_senha():
+    try:
+        with open(caminho("admin.json"), encoding="utf-8") as fh:
+            return bool(json.load(fh).get("hash"))
+    except (OSError, ValueError):
+        return False
+
+
+def confere_senha(senha):
+    try:
+        with open(caminho("admin.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return hmac.compare_digest(_hash(senha, d["sal"]), d["hash"])
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def define_senha(senha):
+    sal = secrets.token_hex(16)
+    grava_600("admin.json", {"sal": sal, "hash": _hash(senha, sal), "t": int(time.time())})
+
+
+def novo_codigo():
+    """Código de primeiro acesso (10 min, uso único) num arquivo 600 dentro do volume; nunca no log."""
+    c = "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(10))
+    COD.update(c=c, exp=time.time() + 600)
+    fd = os.open(caminho("admin-codigo.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(c + "\n")
+    return c
+
+
+def gasta_codigo(c):
+    ok = bool(COD["c"]) and time.time() < COD["exp"] and hmac.compare_digest(c.strip().upper(), COD["c"])
+    if ok or time.time() >= COD["exp"]:
+        COD.update(c=None, exp=0)
+        try:
+            os.remove(caminho("admin-codigo.txt"))
+        except OSError:
+            pass
+    return ok
+
+
+def bloqueado():
+    return time.time() < BLOQ["ate"]
+
+
+def falhou():
+    agora = time.time()
+    FALHAS[:] = [x for x in FALHAS if x > agora - 900] + [agora]
+    if len(FALHAS) >= 5:
+        BLOQ["ate"] = agora + 900
+        FALHAS.clear()
+        print("config: 5 senhas erradas, bloqueado por 15 min", flush=True)
+
+
+# ---------- estado mostrado ----------
+def mascara(servico):
+    rot, arq, _, env = CHAVES[servico]
+    k = ""
+    try:
+        with open(caminho(arq), encoding="utf-8") as fh:
+            k = (json.load(fh).get("chave") or "").strip()
+    except (OSError, ValueError):
+        pass
+    if k:
+        return "configurada ···" + k[-4:], True
+    if env and os.environ.get(env):
+        return "no .env do servidor", False
+    return "não configurada", False
+
+
+def valores():
+    c = A.cfg_tudo()
+    out = {}
+    for g, k, rot, tipo, op, pad, exp in CAMPOS:
+        v = c.get(k)
+        if v in (None, ""):
+            v = os.environ.get(k) or pad
+        out[k] = v
+    return out
+
+
+# ---------- HTML ----------
+CSS = ("<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
+       "<style>body{font:16px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:20px;max-width:760px}"
+       "h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px;color:#a1a1a6;text-transform:uppercase;letter-spacing:.04em}"
+       ".s{color:#a1a1a6;font-size:14px}.b{background:#1c1c1e;border-radius:14px;padding:6px 16px;margin:8px 0}"
+       ".l{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #2c2c2e}.l:last-child{border:0}.f{flex:1}"
+       "input,select{font:16px system-ui;background:#2c2c2e;color:#fff;border:1px solid #3a3a3c;border-radius:10px;padding:9px 10px;max-width:230px}"
+       "button{font:600 15px system-ui;border:0;border-radius:10px;padding:10px 14px;background:#0a84ff;color:#fff;cursor:pointer}"
+       "button.x{background:#3a3a3c}button.r{background:#5c1d1d;color:#ffb4ab}.ok{background:#1d3a24;color:#a6f4b5;padding:10px 14px;border-radius:12px}"
+       ".e{background:#3a1d1d;color:#ffb4ab;padding:10px 14px;border-radius:12px}a{color:#0a84ff}.t{font-size:13px;color:#8e8e93}</style>")
+
+
+def pagina(titulo, corpo):
+    return ("<!doctype html><html lang='pt-BR'><meta charset='utf-8'><title>" + html.escape(titulo) + "</title>" + CSS + corpo + "</html>").encode()
+
+
+def form(csrf, acao, dentro, botao, cls=""):
+    return ("<form method='post' action='/" + acao + "' style='display:flex;gap:8px;align-items:center;margin:0'>"
+            "<input type='hidden' name='csrf' value='" + csrf + "'>" + dentro +
+            "<button" + (" class='" + cls + "'" if cls else "") + ">" + botao + "</button></form>")
+
+
+def tela_principal(sess, msg=None, erro=None):
+    e = html.escape
+    cs = sess["csrf"]
+    v = valores()
+    h = ["<h1>Servidor do Bino</h1><div class='s'>Só pela Tailscale · sessão de 15 min · <a href='/sair'>Sair</a></div>"]
+    if msg:
+        h.append("<p class='ok'>" + e(msg) + "</p>")
+    if erro:
+        h.append("<p class='e'>" + e(erro) + "</p>")
+    try:
+        d = json.load(open(caminho("config-desfazer.json"), encoding="utf-8"))
+        h.append("<div class='b'><div class='l'><div class='f'>Última mudança: " + e(d.get("o_que", "")) + " · " + time.strftime("%d/%m %H:%M", time.localtime(d.get("t", 0))) + "</div>"
+                 + form(cs, "desfazer", "", "Desfazer", "x") + "</div></div>")
+    except (OSError, ValueError):
+        pass
+    grupo = None
+    for g, k, rot, tipo, op, pad, exp in CAMPOS:
+        if g != grupo:
+            if grupo:
+                h.append("</div>")
+            h.append("<h2>" + e(g) + "</h2><div class='b'>")
+            grupo = g
+        if tipo == "opcao":
+            ctl = "<select name='v'>" + "".join("<option" + (" selected" if str(v[k]) == o else "") + ">" + o + "</option>" for o in op) + "</select>"
+        elif tipo == "numero":
+            ctl = "<input name='v' type='number' min='%d' max='%d' value='%s'>" % (op[0], op[1], e(str(v[k])))
+        else:
+            ctl = "<input name='v' value='" + e(str(v[k])) + "' maxlength='60'>"
+        h.append("<div class='l'><div class='f'>" + e(rot) + ("<div class='t'>" + e(exp) + "</div>" if exp else "") + "</div>"
+                 + form(cs, "campo", "<input type='hidden' name='k' value='" + k + "'>" + ctl, "Salvar", "x") + "</div>")
+    h.append("</div>")
+    # estado de uso
+    try:
+        ei = A.estado_ia()
+        h.append("<div class='s' style='margin:6px 4px'>Hoje: " + str(ei["perguntas_hoje"]) + " perguntas do celular, " + str(ei["tokens_hoje"]) + " tokens. "
+                 "Celular atendido por: " + e(ei["celular"] or "ninguém (desligado ou sem chave)") + ".</div>")
+    except Exception:
+        pass
+    h.append("<h2>Chaves dos serviços</h2><div class='b'>")
+    for sv, (rot, arq, rx, env) in CHAVES.items():
+        m, tem = mascara(sv)
+        h.append("<div class='l'><div class='f'>" + e(rot) + "<div class='t'>" + e(m) + "</div></div>"
+                 + form(cs, "chave", "<input type='hidden' name='s' value='" + sv + "'><input name='chave' type='password' placeholder='nova chave' autocomplete='off' autocapitalize='off' spellcheck='false'>", "Trocar")
+                 + (form(cs, "chave_remover", "<input type='hidden' name='s' value='" + sv + "'>", "Remover", "r") if tem else "") + "</div>")
+    h.append("</div><div class='s' style='margin:6px 4px'>As chaves nunca aparecem de volta nem vão para os logs.</div>")
+    # celulares
+    h.append("<h2>Celulares ligados</h2><div class='b'>")
+    L = A.ler_celulares()
+    if not L:
+        h.append("<div class='l'><div class='f s'>Nenhum. Ligue um em Ajustes → Conexões, na central.</div></div>")
+    for c in L:
+        dono = c.get("perfil") in (None, "p1")
+        bts = ""
+        for p, rot in PERMS:
+            if p == "local" and not dono:
+                continue
+            ligado = bool(c.get(p))
+            bts += form(cs, "perm", "<input type='hidden' name='id' value='" + e(c["id"]) + "'><input type='hidden' name='p' value='" + p + "'><input type='hidden' name='v' value='" + ("0" if ligado else "1") + "'>",
+                        rot + ": " + ("sim" if ligado else "não"), "" if ligado else "x")
+        h.append("<div class='l' style='flex-wrap:wrap'><div class='f' style='min-width:100%'>" + e(c.get("nome", "")) + (" · " + e(c["perfil_nome"]) if c.get("perfil_nome") else "")
+                 + " <span class='t'>desde " + time.strftime("%d/%m/%Y", time.localtime(c.get("desde", 0))) + "</span></div>"
+                 + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + bts + form(cs, "cel_remover", "<input type='hidden' name='id' value='" + e(c["id"]) + "'>", "Remover", "r") + "</div></div>")
+    h.append("</div>")
+    # só leitura
+    try:
+        cod, sm = A.saude_mapa()
+    except Exception:
+        sm = {"estado": "?"}
+    try:
+        ce = A.cop_estado()
+    except Exception:
+        ce = {}
+    vers = ""
+    try:
+        vers = re.search(r"etapa [0-9.]+", open(os.path.join(os.path.dirname(os.path.abspath(A.__file__)), "painel3.html"), encoding="utf-8").read()).group(0)
+    except Exception:
+        pass
+    try:
+        app_v = (json.load(open(os.path.join(os.path.dirname(os.path.abspath(A.__file__)), "notas-versoes.json"), encoding="utf-8")) or [{}])
+        app_v = app_v[0].get("versao", "") if isinstance(app_v, list) else app_v.get("versao", "")
+    except Exception:
+        app_v = ""
+    info = [("Rotas", A.ROTEADOR.nome + " (OSRM do homelab). TomTom travado: os termos grátis não permitem uso no carro."),
+            ("Busca de lugares", A.BUSCADOR.nome + " (índice do OSM no homelab)"),
+            ("Mapas", "ligam sozinhos quando usados e desligam após 20 min parados (script do host) · agora: " + str(sm.get("estado"))),
+            ("Voz", "reconhecimento " + ("ligado" if ce.get("voz") else "desligado") + " · Ollama " + ("pronto" if ce.get("ia") else "desligado")),
+            ("Versões", "painel " + vers + (" · app " + str(app_v) if app_v else "")),
+            ("Ficam na central", "direção manual, tanque e consumo de referência, tema e voz do mapa: Ajustes da central"),
+            ("Não mexíveis aqui", "token do receptor, domínio, rede e portas (compose)")]
+    h.append("<h2>Informações</h2><div class='b'>" + "".join("<div class='l'><div class='f'>" + e(a) + "<div class='t'>" + e(b) + "</div></div></div>" for a, b in info) + "</div>")
+    au = ultimas_auditorias()
+    if au:
+        h.append("<h2>Últimas mudanças</h2><div class='b'>" + "".join("<div class='l'><div class='f t'>" + time.strftime("%d/%m %H:%M", time.localtime(x["t"])) + " · " + e(x["o_que"]) + " · " + e(x.get("ip", "")) + "</div></div>" for x in au) + "</div>")
+    h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Trocar a senha de admin</div>"
+             + form(cs, "senha", "<input name='atual' type='password' placeholder='atual' autocomplete='current-password'><input name='nova' type='password' placeholder='nova (10+)' autocomplete='new-password'>", "Trocar", "x") + "</div></div>")
+    return pagina("Servidor do Bino", "".join(h))
+
+
+def tela_login(erro=None, primeiro=False):
+    e = html.escape
+    if primeiro:
+        corpo = ("<h1>Servidor do Bino</h1><p class='s'>Primeiro acesso. No servidor, rode:</p>"
+                 "<p><code style='background:#1c1c1e;padding:8px 10px;border-radius:8px;display:inline-block'>docker exec carro-receptor cat /data/admin-codigo.txt</code></p>"
+                 "<p class='s'>O código vale 10 minutos e uma vez. Com ele você escolhe a sua senha (10 caracteres ou mais).</p>"
+                 + ("<p class='e'>" + e(erro) + "</p>" if erro else "") +
+                 "<form method='post' action='/primeiro' style='display:grid;gap:10px;max-width:320px'><input name='codigo' placeholder='código' autocomplete='off' autocapitalize='characters'>"
+                 "<input name='nova' type='password' placeholder='nova senha' autocomplete='new-password'><input name='nova2' type='password' placeholder='repita a senha' autocomplete='new-password'>"
+                 "<button>Definir senha</button></form>")
+    else:
+        corpo = ("<h1>Servidor do Bino</h1><p class='s'>Entre com a senha de admin.</p>" + ("<p class='e'>" + e(erro) + "</p>" if erro else "") +
+                 "<form method='post' action='/entrar' style='display:grid;gap:10px;max-width:320px'><input name='senha' type='password' placeholder='senha' autocomplete='current-password' autofocus>"
+                 "<button>Entrar</button></form>")
+    return pagina("Servidor do Bino", corpo)
+
+
+# ---------- ações ----------
+def muda_campo(k, v):
+    defs = {c[1]: c for c in CAMPOS}
+    if k not in defs:
+        return "campo desconhecido"
+    g, _, rot, tipo, op, pad, exp = defs[k]
+    if tipo == "opcao":
+        if v not in op:
+            return "valor inválido"
+    elif tipo == "numero":
+        try:
+            v = int(v)
+        except ValueError:
+            return "número inválido"
+        if not op[0] <= v <= op[1]:
+            return "fora do intervalo (%d a %d)" % op
+    else:
+        v = v.strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:/-]{1,60}", v):
+            return "texto inválido"
+    c = dict(A.cfg_tudo())
+    c[k] = v
+    guarda_antes(["config.json"], rot)
+    grava_600("config.json", c)
+    return None
+
+
+def muda_chave(sv, k):
+    rot, arq, rx, env = CHAVES[sv]
+    k = (k or "").strip()
+    if not re.fullmatch(rx, k):
+        return "essa chave não tem o formato do serviço"
+    guarda_antes([arq], "chave " + sv)
+    grava_600(arq, {"chave": k, "salvo": int(time.time())})
+    return None
+
+
+def muda_perm(cid, p, v):
+    if p not in dict(PERMS):
+        return "permissão desconhecida"
+    with A.PAR_LOCK:
+        L = A.ler_celulares()
+        guarda_antes(["celulares.json"], "permissão " + p)
+        achou = False
+        for c in L:
+            if c.get("id") == cid:
+                achou = True
+                c[p] = (v == "1")
+                if c.get("perfil") not in (None, "p1"):
+                    c["local"] = False
+        if not achou:
+            return "celular não encontrado"
+        A.grava_celulares(L)
+    if p == "destino" and v != "1":
+        A.apaga_pedidos_do_celular(cid, so_destino=True)
+    if p == "cmd" and v != "1":
+        A.apaga_pedidos_do_celular(cid, so_comando=True)
+    return None
+
+
+class Admin(BaseHTTPRequestHandler):
+    server_version = "bino"
+    sys_version = ""
+
+    def log_message(self, *a):
+        pass
+
+    def ip(self):
+        return self.client_address[0]
+
+    def manda(self, cod, corpo, extra=None):
+        self.send_response(cod)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in (extra or []):
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def volta(self, msg=None, erro=None, extra=None):
+        alvo = "/"
+        if msg:
+            alvo += "?ok=" + "".join(ch for ch in msg if ch.isalnum() or ch in " .,:-áéíóúãõçâêôÁÉÍÓÚÃÕÇ")[:80].replace(" ", "+")
+        elif erro:
+            alvo += "?erro=" + "".join(ch for ch in erro if ch.isalnum() or ch in " .,:()-áéíóúãõçâêôÁÉÍÓÚÃÕÇ")[:80].replace(" ", "+")
+        self.send_response(303)
+        self.send_header("Location", alvo)
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or []):
+            self.send_header(k, v)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def sessao(self):
+        ck = self.headers.get("Cookie") or ""
+        m = re.search(r"(?:^|;\s*)bino_adm=([A-Za-z0-9_-]{20,})", ck)
+        if not m:
+            return None
+        s = SESS.get(m.group(1))
+        if not s or s["exp"] < time.time():
+            SESS.pop(m.group(1), None)
+            return None
+        s["exp"] = time.time() + MIN_SESSAO
+        return s
+
+    def nova_sessao(self):
+        for k in [k for k, v in SESS.items() if v["exp"] < time.time()]:
+            SESS.pop(k, None)
+        sid = secrets.token_urlsafe(32)
+        SESS[sid] = {"exp": time.time() + MIN_SESSAO, "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
+        return [("Set-Cookie", "bino_adm=" + sid + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + str(MIN_SESSAO))]
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/sair":
+            ck = re.search(r"bino_adm=([A-Za-z0-9_-]+)", self.headers.get("Cookie") or "")
+            if ck:
+                SESS.pop(ck.group(1), None)
+            return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
+        if u.path != "/":
+            return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
+        q = dict(parse_qsl(u.query))
+        if not tem_senha():
+            if not COD["c"] or time.time() >= COD["exp"]:
+                novo_codigo()
+            return self.manda(200, tela_login(primeiro=True))
+        s = self.sessao()
+        if not s:
+            return self.manda(200, tela_login("Muitas tentativas. Espere 15 minutos." if bloqueado() else None))
+        return self.manda(200, tela_principal(s, q.get("ok"), q.get("erro")))
+
+    def do_POST(self):
+        acao = urlparse(self.path).path.strip("/")
+        try:
+            n = min(int(self.headers.get("Content-Length", 0) or 0), 8192)
+            f = dict(parse_qsl(self.rfile.read(n).decode("utf-8", "replace")))
+        except ValueError:
+            f = {}
+        orig = self.headers.get("Origin")
+        if orig and urlparse(orig).netloc != (self.headers.get("Host") or ""):
+            return self.manda(403, pagina("Recusado", "<p>Origem recusada.</p>"))
+        if acao == "primeiro":
+            if tem_senha():
+                return self.volta()
+            if bloqueado():
+                return self.manda(429, tela_login("Muitas tentativas. Espere 15 minutos.", primeiro=True))
+            nova = f.get("nova") or ""
+            if len(nova) < 10 or nova != f.get("nova2"):
+                return self.manda(200, tela_login("A senha precisa de 10 caracteres ou mais, igual nas duas caixas.", primeiro=True))
+            if not gasta_codigo(f.get("codigo") or ""):
+                falhou()
+                if not COD["c"]:
+                    novo_codigo()
+                return self.manda(200, tela_login("Código errado ou vencido. Leia o código de novo no servidor.", primeiro=True))
+            define_senha(nova)
+            audita(self.ip(), "senha de admin definida")
+            return self.volta("Senha definida", extra=self.nova_sessao())
+        if acao == "entrar":
+            if bloqueado():
+                return self.manda(429, tela_login("Muitas tentativas. Espere 15 minutos."))
+            if not confere_senha(f.get("senha") or ""):
+                falhou()
+                return self.manda(200, tela_login("Muitas tentativas. Espere 15 minutos." if bloqueado() else "Senha errada."))
+            FALHAS.clear()
+            return self.volta(extra=self.nova_sessao())
+        s = self.sessao()
+        if not s:
+            return self.volta()
+        if not hmac.compare_digest(f.get("csrf") or "", s["csrf"]):
+            return self.manda(403, pagina("Recusado", "<p>Formulário vencido. <a href='/'>Recarregue</a>.</p>"))
+        ip = self.ip()
+        if acao == "campo":
+            err = muda_campo(f.get("k", ""), f.get("v", ""))
+            if err:
+                return self.volta(erro=err)
+            audita(ip, "configuração " + f["k"])
+            return self.volta("Salvo")
+        if acao == "chave":
+            sv = f.get("s")
+            if sv not in CHAVES:
+                return self.volta(erro="serviço desconhecido")
+            err = muda_chave(sv, f.get("chave"))
+            f["chave"] = None
+            if err:
+                return self.volta(erro=err)
+            audita(ip, "chave " + sv + " trocada")
+            return self.volta("Chave salva")
+        if acao == "chave_remover":
+            sv = f.get("s")
+            if sv not in CHAVES:
+                return self.volta(erro="serviço desconhecido")
+            arq = CHAVES[sv][1]
+            guarda_antes([arq], "chave " + sv + " removida")
+            try:
+                os.remove(caminho(arq))
+            except OSError:
+                pass
+            audita(ip, "chave " + sv + " removida")
+            return self.volta("Chave removida")
+        if acao == "perm":
+            err = muda_perm(f.get("id", ""), f.get("p", ""), f.get("v", ""))
+            if err:
+                return self.volta(erro=err)
+            audita(ip, "permissão " + f["p"] + " de um celular")
+            return self.volta("Permissão alterada")
+        if acao == "cel_remover":
+            cid = f.get("id", "")
+            with A.PAR_LOCK:
+                L = A.ler_celulares()
+                guarda_antes(["celulares.json"], "celular removido")
+                A.grava_celulares([c for c in L if c.get("id") != cid])
+            A.apaga_pedidos_do_celular(cid)
+            audita(ip, "celular removido")
+            return self.volta("Celular removido")
+        if acao == "desfazer":
+            o = desfaz()
+            if not o:
+                return self.volta(erro="nada para desfazer")
+            audita(ip, "desfeito: " + o)
+            return self.volta("Desfeito: " + o)
+        if acao == "senha":
+            if not confere_senha(f.get("atual") or ""):
+                falhou()
+                return self.volta(erro="senha atual errada")
+            if len(f.get("nova") or "") < 10:
+                return self.volta(erro="a nova senha precisa de 10 caracteres ou mais")
+            define_senha(f["nova"])
+            for k in list(SESS):
+                if SESS[k] is not s:
+                    SESS.pop(k, None)
+            audita(ip, "senha de admin trocada")
+            return self.volta("Senha trocada")
+        return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
+
+
+def iniciar(modulo, porta=8091):
+    global A, DADOS
+    A = modulo
+    DADOS = os.path.dirname(A.DB) or "."
+    srv = ThreadingHTTPServer(("0.0.0.0", porta), Admin)
+    import threading
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
