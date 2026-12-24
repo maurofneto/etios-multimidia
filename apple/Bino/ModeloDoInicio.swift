@@ -99,7 +99,7 @@ final class ModeloDoInicio {
         if minha == geracao { emAndamento = nil }
     }
 
-    /// Endereço completo colado. Só salva depois que o painel responde.
+    /// Endereço completo, sem código: nenhuma tela pede isso, só os testes usam. Só salva depois que o painel responde.
     func ligar(texto: String) async throws {
         let endereco = try EnderecoDoPainel(texto: texto)
         try await umaPorVez {
@@ -122,9 +122,6 @@ final class ModeloDoInicio {
     func ligar(codigo: String) async throws {
         try await ligar(convite: ConviteDeLigacao(servidor: servidorDeFabrica ?? "", codigo: codigo))
     }
-
-    /// QR de um servidor que não é o de fábrica pede confirmação antes de enviar o código.
-    func precisaConfirmar(_ convite: ConviteDeLigacao) -> Bool { convite.servidor != servidorDeFabrica }
 
     /// O nome fica neste iPhone e no Watch. Vazio volta a não ter nome.
     func darNome(_ texto: String) {

@@ -364,18 +364,11 @@ final class ConexaoTests: XCTestCase {
         for configurado in [nil, "", "$(SERVIDOR_DO_PAINEL)", "https://carro.exemplo/token"] {
             let m = modelo(servidor: configurado)
             XCTAssertNil(m.servidorDeFabrica)
-            XCTAssertTrue(m.precisaConfirmar(convite))
             do { try await m.ligar(codigo: "012345"); XCTFail("deveria falhar") } catch {
                 XCTAssertEqual(error as? ConviteDeLigacao.Invalido, .servidor)
             }
         }
         XCTAssertEqual(ServidorFalso.pedidos, [])
-    }
-
-    func testSoOutroServidorPedeConfirmacao() {
-        XCTAssertFalse(modelo(servidor: "novo.exemplo").precisaConfirmar(convite))
-        XCTAssertTrue(modelo(servidor: "outro.exemplo").precisaConfirmar(convite))
-        XCTAssertTrue(modelo(servidor: "novo.exemplo:8443").precisaConfirmar(convite))
     }
 
     func testNomeDoCarro() async throws {

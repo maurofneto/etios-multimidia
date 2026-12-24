@@ -13,8 +13,6 @@ struct ConectarView: View {
     @State private var codigo = ""
     @State private var nome = "Etios"
     @State private var problema: String?
-    @State private var convite: ConviteDeLigacao?
-    @State private var confirmarConvite = false
     @FocusState private var digitando: Bool
 
     private var podeDigitar: Bool { modelo.servidorDeFabrica != nil }
@@ -43,12 +41,6 @@ struct ConectarView: View {
                 if passo != .nome {
                     ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } }
                 }
-            }
-            .alert("Este QR é de outro servidor", isPresented: $confirmarConvite, presenting: convite) { convite in
-                Button("Conectar") { ligar { try await modelo.ligar(convite: convite) } }
-                Button("Cancelar", role: .cancel) { lendo = true }
-            } message: { convite in
-                Text("\(convite.servidor)\n\nConecte só se você conhece este endereço.")
             }
         }
         .tint(Tema.acao)
@@ -189,12 +181,7 @@ struct ConectarView: View {
         lendo = false
         do {
             let lido = try ConviteDeLigacao(qr: texto)
-            if modelo.precisaConfirmar(lido) {
-                convite = lido
-                confirmarConvite = true
-            } else {
-                ligar { try await modelo.ligar(convite: lido) }
-            }
+            ligar { try await modelo.ligar(convite: lido) }
         } catch {
             mostrar(error)
         }

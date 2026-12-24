@@ -8,9 +8,6 @@ struct ConexaoView: View {
     @State private var problema: String?
     @State private var conectando = false
     @State private var confirmarDesconexao = false
-    #if DEBUG
-    @State private var enderecoCompleto = ""
-    #endif
 
     var body: some View {
         NavigationStack {
@@ -35,19 +32,6 @@ struct ConexaoView: View {
                     if modelo.temPendente { Text("Um acesso novo está guardado, mas o painel ainda não respondeu com ele.") }
                 }
                 .disabled(modelo.ligando)
-                #if DEBUG
-                Section("Só na versão de teste") {
-                    SecureField("Endereço completo", text: $enderecoCompleto)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    Button("Testar e salvar") {
-                        let texto = enderecoCompleto
-                        ligar { try await modelo.ligar(texto: texto) }
-                    }
-                    .disabled(enderecoCompleto.isEmpty || modelo.ligando)
-                }
-                #endif
             }
             .navigationTitle("Conexão")
             .navigationBarTitleDisplayMode(.inline)

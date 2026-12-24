@@ -16,7 +16,7 @@ Sem ligação salva, o app abre nas boas-vindas. "Ver exemplo" mostra dados inve
 2. Se preferir, toque em "Digitar código" e digite os 6 números que aparecem no painel. Sem câmera, o app já abre nessa tela.
 3. Dê um nome ao carro ou toque em "Pular". O nome fica no iPhone e no Watch, e muda em Conexão, no botão de ajustes do Início.
 
-O código de 6 números não diz qual é o servidor, então o app o traz da configuração, descrita abaixo. Um QR desse servidor conecta direto. Um QR de outro servidor mostra o endereço e pede confirmação.
+O código de 6 números não diz qual é o servidor, então o app o traz da configuração, descrita abaixo. O QR Code já traz o endereço e conecta direto. O app recusa QR que não seja de ligação ou que não use `https`.
 
 O acesso recebido funciona como uma senha. Ele fica só no Keychain do iPhone, sem iCloud, e não vai para o Watch. O Keychain pode continuar guardado depois de apagar o app: para remover o acesso, use "Desconectar do carro" antes.
 
