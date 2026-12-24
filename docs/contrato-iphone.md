@@ -166,7 +166,7 @@ A IA é o Claude Haiku 5.5 (`claude-haiku-5-5`). A chave fica só no servidor. O
 
 ### GET /TOKEN/v3/bino
 
-Ganha `"ia": {"disponivel": true, "motivo": null, "restantes_hoje": 97}`. `motivo` é `sem_chave`, `sem_permissao`, `limite` ou `fora_do_ar`.
+Ganha `"ia_ferramentas": {"disponivel": true, "motivo": null, "restantes_hoje": 97}`. O campo `ia` continua verdadeiro ou falso, para não quebrar versões antigas do app. `motivo` é `sem_chave`, `sem_permissao`, `limite` ou `fora_do_ar`.
 
 ### POST /TOKEN/v3/bino/ia
 
