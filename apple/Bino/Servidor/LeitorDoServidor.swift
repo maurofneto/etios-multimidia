@@ -32,6 +32,7 @@ actor LeitorDoServidor: LeitorDoCarro {
         let querLento = completo || estado.incompleto || lentoEm.map { Date.now.timeIntervalSince($0) >= Self.intervaloLento } ?? true
 
         async let ultima = cliente.ler(.ultima, como: Resposta.Ultima.self)
+        async let localizacao = lerLocalizacao()
         async let tanque = parte(.tanque, Resposta.Tanque.self)
         async let consumo = parte(.consumo, Resposta.Consumo.self, se: querLento)
         async let ajustes = parte(.ajustes, Resposta.Ajustes.self, se: querLento)
@@ -40,6 +41,12 @@ actor LeitorDoServidor: LeitorDoCarro {
 
         // Sem a última leitura não há como dizer a idade do resto: falha tudo.
         estado.aplicar(try await ultima, recebidaEm: .now)
+
+        estado.localizacao = nil
+        switch await localizacao {
+        case .success(let r): estado.aplicar(r)
+        case .failure(let erro): if erro == .recusado { estado.localizacao = .semPermissao }
+        }
 
         let partes = await (tanque, consumo, ajustes, viagens, manutencao)
         if case .veio(let r) = partes.0 { estado.aplicar(r) }
@@ -57,6 +64,13 @@ actor LeitorDoServidor: LeitorDoCarro {
         ultimo = estado
         arquivo.gravar(estado)
         return estado
+    }
+
+    /// Tem permissão própria no painel, por isso não vem da última leitura.
+    private func lerLocalizacao() async -> Result<Resposta.Estacionado, ErroDoPainel> {
+        do { return .success(try await cliente.ler(.estacionado, como: Resposta.Estacionado.self)) } catch {
+            return .failure(error as? ErroDoPainel ?? .foraDoAr)
+        }
     }
 
     private enum Parte<T: Sendable>: Sendable {

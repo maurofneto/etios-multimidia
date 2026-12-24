@@ -9,6 +9,7 @@ extension ErroDoPainel {
         case .recusado: "O painel não aceita mais este iPhone. Conecte de novo ao carro."
         case .respostaInvalida: "O painel respondeu algo que o app não entende."
         case .cofre: "Não consegui abrir o acesso guardado neste iPhone."
+        case .muitos: "Muitas consultas seguidas, tente mais tarde."
         }
     }
 }
@@ -140,5 +141,62 @@ extension Manutencao.Item {
         guard let faltaDias else { return nil }
         let dias = Textos.numero(abs(faltaDias)), nome = abs(faltaDias) == 1 ? "dia" : "dias"
         return faltaDias > 0 ? "em \(dias) \(nome)" : "passou \(dias) \(nome)"
+    }
+}
+
+extension ErroDoPainel {
+    /// Na busca, uma recusa quer dizer que o painel ainda não tem a rota: o acesso já foi aceito nesta tela.
+    var mensagemDaBusca: String {
+        switch self {
+        case .recusado: "O painel não deixou este iPhone buscar lugares."
+        case .muitos: "Muitas buscas seguidas, tente mais tarde."
+        default: mensagem
+        }
+    }
+}
+
+extension ErroDoEnvio {
+    var mensagemDaConversa: String {
+        switch self {
+        case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou esta pergunta."
+        case .semPermissao: "Este iPhone não pode perguntar ao Bino."
+        case .semAcesso: ErroDoPainel.recusado.mensagem
+        case .muitos: "Muitas perguntas seguidas, tente mais tarde."
+        case .semResposta(let erro): erro.mensagem
+        }
+    }
+
+    var mensagemDoDestino: String {
+        switch self {
+        case .dados("casa não salva"), .dados("trabalho não salvo"): "Esse endereço não está salvo na central."
+        case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou este destino."
+        case .semPermissao: "Este iPhone não pode enviar destinos."
+        case .semAcesso: ErroDoPainel.recusado.mensagem
+        case .muitos: "Muitos envios seguidos, tente mais tarde."
+        case .semResposta(let erro): "\(erro.mensagem) Não sei se o destino chegou. Pode enviar de novo: ele não se repete."
+        }
+    }
+}
+
+extension EnvioDeDestino {
+    var textoDoEstado: String {
+        switch situacao {
+        case .aguardando: "Enviado. Aparece na central quando ela estiver ligada."
+        case .mostrado: "Já está na tela da central. Falta tocar em Iniciar no carro."
+        case .aceito: "Aceito na central."
+        case .recusado: "Recusado na central."
+        case .vencido: "Venceu sem resposta. Envie de novo se ainda precisar."
+        case nil: "Enviado para a central."
+        }
+    }
+}
+
+extension EstadoDoCarro {
+    var textoSemPosicao: String {
+        switch localizacao {
+        case .andando: "Aparece quando estacionar"
+        case .semPermissao: "Libere no painel"
+        case .parado, nil: Textos.semDado
+        }
     }
 }

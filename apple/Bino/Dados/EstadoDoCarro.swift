@@ -12,6 +12,8 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
         var longitude: Double
     }
 
+    enum Localizacao: Equatable, Sendable { case parado(Posicao), andando, semPermissao }
+
     struct Viagem: Equatable, Sendable, Codable {
         var inicio: Date
         var km: Double
@@ -27,7 +29,7 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
     /// O painel grava simulações na mesma tabela. Elas nunca contam como leitura do carro.
     var emSimulacao = false
     /// Só na memória: a localização não vai para o arquivo guardado no aparelho.
-    var posicao: Posicao?
+    var localizacao: Localizacao?
 
     /// De 0 a 1.
     var nivelDoTanque: Double?

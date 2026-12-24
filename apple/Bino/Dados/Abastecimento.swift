@@ -115,7 +115,8 @@ struct RascunhoDeAbastecimento: Equatable, Sendable {
         )
     }
 
-    private static func double(_ d: Decimal) -> Double { NSDecimalNumber(decimal: d).doubleValue }
+    /// Pelo texto: `NSDecimalNumber.doubleValue` transforma 4,19 em 4,1899999999999995.
+    private static func double(_ d: Decimal) -> Double { Double("\(d)") ?? 0 }
 }
 
 extension RascunhoDeAbastecimento {

@@ -1,0 +1,94 @@
+import Foundation
+
+/// As respostas das rotas do Bino (docs/contrato-iphone.md) são lidas só aqui.
+struct SituacaoDoBino: Decodable, Equatable, Sendable {
+    var pode_perguntar: Bool?
+    var ia: Bool?
+    /// Falso: a primeira resposta da IA demora uns 12 s.
+    var ia_pronta: Bool?
+
+    var dormindo: Bool { ia == true && ia_pronta == false }
+}
+
+struct PerguntaAoBino: Encodable, Equatable, Sendable {
+    static let limite = 300
+    var texto: String
+    var voz = false
+}
+
+struct RespostaDoBino: Decodable, Equatable, Sendable {
+    var resposta: String
+    /// "regra", "ferramenta", "ia" ou "internet".
+    var fonte: String?
+    var site: String?
+    var acao: AcaoDoBino?
+    /// O servidor respondeu que não deu, com um texto pronto.
+    var erro: String?
+
+    var podeErrar: Bool { fonte == "ia" || fonte == "internet" }
+
+    private enum Chave: String, CodingKey { case ok, erro, resposta, fonte, site, acao }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Chave.self)
+        func texto(_ chave: Chave, ate limite: Int) -> String? {
+            let t = (try? c.decode(String.self, forKey: chave))?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.flatMap { $0.isEmpty ? nil : String($0.prefix(limite)) }
+        }
+        fonte = texto(.fonte, ate: 20)
+        guard try c.decode(Bool.self, forKey: .ok) else {
+            resposta = ""
+            erro = texto(.erro, ate: 300) ?? "O Bino não conseguiu responder agora."
+            return
+        }
+        resposta = texto(.resposta, ate: 4000) ?? ""
+        site = texto(.site, ate: 200)
+        // Ação desconhecida ou incompleta é ignorada, sem perder a resposta.
+        acao = try? c.decode(AcaoDoBino.self, forKey: .acao)
+    }
+}
+
+/// O que o Bino pode abrir no app. Nenhuma ação salva nem envia nada sozinha.
+enum AcaoDoBino: Decodable, Equatable, Sendable {
+    enum Tela: String, Sendable { case inicio, combustivel, viagens, manutencao, destino, ajustes }
+
+    case abastecimento(litros: Double?, preco: Double?, combustivel: String?)
+    case destino(texto: String)
+    case favorito(Favorito)
+    case abrirTela(Tela)
+
+    struct Desconhecida: Error {}
+    private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Chave.self)
+        switch try c.decode(String.self, forKey: .f) {
+        case "abastecimento":
+            self = .abastecimento(
+                litros: try? c.decode(Double.self, forKey: .litros), preco: try? c.decode(Double.self, forKey: .preco_litro),
+                combustivel: try? c.decode(String.self, forKey: .combustivel)
+            )
+        case "destino":
+            if let fav = (try? c.decode(String.self, forKey: .fav)).flatMap(Favorito.init) {
+                self = .favorito(fav)
+            } else {
+                let texto = try c.decode(String.self, forKey: .texto).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !texto.isEmpty else { throw Desconhecida() }
+                self = .destino(texto: String(texto.prefix(Lugar.limiteDaBusca)))
+            }
+        case "abrir_tela":
+            guard let tela = Tela(rawValue: try c.decode(String.self, forKey: .tela)) else { throw Desconhecida() }
+            self = .abrirTela(tela)
+        default:
+            throw Desconhecida()
+        }
+    }
+}
+
+extension RascunhoDeAbastecimento {
+    /// O que o Bino entendeu da frase. O que faltou fica vazio, e quem salva é a pessoa.
+    init(litros: Double?, preco: Double?, combustivel: EstadoDoCarro.Combustivel?) {
+        func texto(_ v: Double?) -> String { v.map { "\($0)".replacingOccurrences(of: ".", with: ",") } ?? "" }
+        self.init(litros: texto(litros), preco: texto(preco), combustivel: combustivel)
+    }
+}

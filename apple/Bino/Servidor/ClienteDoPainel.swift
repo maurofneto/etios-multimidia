@@ -2,7 +2,7 @@ import Foundation
 
 /// Erros sem detalhe técnico de propósito: o erro original da rede carrega o endereço com o token.
 enum ErroDoPainel: Error, Equatable {
-    case semInternet, foraDoAr, conexaoInsegura, recusado, respostaInvalida, cofre
+    case semInternet, foraDoAr, conexaoInsegura, recusado, respostaInvalida, cofre, muitos
 }
 
 /// Faz GET nas rotas de `RotaDoPainel` e nada mais.
@@ -30,8 +30,8 @@ struct ClienteDoPainel: Sendable {
 
     func encerrar() { sessao.invalidateAndCancel() }
 
-    func ler<T: Decodable>(_ rota: RotaDoPainel, como tipo: T.Type) async throws -> T {
-        guard let url = endereco.url(de: rota) else { throw ErroDoPainel.respostaInvalida }
+    func ler<T: Decodable>(_ rota: RotaDoPainel, busca: String? = nil, como tipo: T.Type) async throws -> T {
+        guard let url = endereco.url(de: rota, busca: busca) else { throw ErroDoPainel.respostaInvalida }
         var pedido = URLRequest(url: url)
         pedido.httpMethod = "GET"
         pedido.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -46,6 +46,7 @@ struct ClienteDoPainel: Sendable {
         switch http.statusCode {
         case 200: break
         case 401, 403, 404: throw ErroDoPainel.recusado
+        case 429: throw ErroDoPainel.muitos
         case 500...: throw ErroDoPainel.foraDoAr
         default: throw ErroDoPainel.respostaInvalida
         }

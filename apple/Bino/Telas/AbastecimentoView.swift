@@ -111,7 +111,7 @@ struct AbastecimentoView: View {
     }
 }
 
-private struct Bloco<Conteudo: View>: View {
+struct Bloco<Conteudo: View>: View {
     let titulo: String
     @ViewBuilder let conteudo: Conteudo
 

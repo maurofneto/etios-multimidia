@@ -60,13 +60,14 @@ private struct BoasVindasView: View {
 struct BotaoPrincipal: View {
     let titulo: String
     var ocupado = false
+    var textoOcupado = "Conectando"
     let acao: () -> Void
     @Environment(\.isEnabled) private var ativo
 
     var body: some View {
         Button(action: acao) {
             Group {
-                if ocupado { ProgressView().accessibilityLabel("Conectando") } else { Text(titulo) }
+                if ocupado { ProgressView().accessibilityLabel(textoOcupado) } else { Text(titulo) }
             }
             .font(.headline)
             .foregroundStyle(ativo ? .white : Tema.secundario)

@@ -14,6 +14,9 @@ final class ModeloDoInicio {
     private(set) var temPendente = false
     private(set) var nomeDoCarro: String?
     private(set) var abastecimentos = ModeloDeAbastecimentos(exemplo: .exemplo())
+    /// Nulos no exemplo: dependem do painel.
+    private(set) var conversa: ModeloDaConversa?
+    private(set) var destinos: ModeloDeDestinos?
     /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
     let servidorDeFabrica: String?
 
@@ -67,6 +70,8 @@ final class ModeloDoInicio {
         abastecimentos = ModeloDeAbastecimentos(
             endereco: endereco, configuracao: configuracao, arquivo: ArquivoDosGuardados(ao: arquivo, de: endereco)
         )
+        conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao)
+        destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
         modo = .ligado
     }
 
@@ -165,7 +170,7 @@ final class ModeloDoInicio {
             case .recusado, .respostaInvalida:
                 apagarPendente()
                 throw erro
-            case .semInternet, .foraDoAr, .conexaoInsegura, .cofre:
+            case .semInternet, .foraDoAr, .conexaoInsegura, .cofre, .muitos:
                 // Sem outro endereço em uso não há o que preservar: fica com o novo.
                 if modo == .exemplo { try await ativar(endereco) }
                 throw ErroDaLigacao.guardadoSemTeste(erro)
@@ -184,11 +189,18 @@ final class ModeloDoInicio {
         try cofre.salvar(endereco)
         apagarPendente()
         abastecimentos.encerrar()
+        encerrarConversa()
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         usar(endereco)
         watch?.desconectar()
         await atualizar(completo: true)
+    }
+
+    private func encerrarConversa() {
+        conversa?.encerrar()
+        destinos?.encerrar()
+        (conversa, destinos) = (nil, nil)
     }
 
     private func apagarPendente() {
@@ -204,6 +216,7 @@ final class ModeloDoInicio {
         nomeDoCarro = nil
         preferencias.removeObject(forKey: Self.chaveDoNome)
         abastecimentos.encerrar(apagando: true)
+        encerrarConversa()
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         trocarLeitor(LeitorDeExemplo())

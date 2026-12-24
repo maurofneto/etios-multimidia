@@ -6,6 +6,8 @@ struct InicioView: View {
     @Environment(\.scenePhase) private var fase
     @State private var mostrarConexao = false
     @State private var mostrarAbastecimento = false
+    @State private var mostrarBino = false
+    @State private var mostrarDestino = false
 
     var body: some View {
         ScrollView {
@@ -28,6 +30,12 @@ struct InicioView: View {
         .sheet(isPresented: $mostrarConexao) { ConexaoView(modelo: modelo) }
         .sheet(isPresented: $mostrarAbastecimento) {
             AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado)
+        }
+        .sheet(isPresented: $mostrarBino) {
+            if let conversa = modelo.conversa { BinoView(modelo: modelo, conversa: conversa) }
+        }
+        .sheet(isPresented: $mostrarDestino) {
+            if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado) }
         }
         .task(id: fase) {
             guard fase == .active else { return }
@@ -54,7 +62,13 @@ struct InicioView: View {
                 Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
                 CarroView(estado: estado)
                 Autonomia(estado: estado)
-                Atalhos(faltaEnviar: modelo.abastecimentos.fila.count) { mostrarAbastecimento = true }
+                Atalhos(
+                    conectado: modelo.modo != .exemplo,
+                    faltaEnviar: modelo.abastecimentos.fila.count,
+                    perguntar: { if modelo.conversa == nil { conectar() } else { mostrarBino = true } },
+                    enviarDestino: { if modelo.destinos == nil { conectar() } else { mostrarDestino = true } },
+                    abastecer: { mostrarAbastecimento = true }
+                )
                 Informacoes(estado: estado, agora: agora) { mostrarAbastecimento = true }
             } else if modelo.erro != nil {
                 Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }
@@ -208,9 +222,12 @@ private struct Autonomia: View {
     }
 }
 
-/// "Casa" e "Achar" ainda não têm ação: por isso não são botões, nem para o toque nem para o VoiceOver.
+/// O Bino e o destino dependem do painel: no exemplo, levam à conexão.
 private struct Atalhos: View {
+    let conectado: Bool
     let faltaEnviar: Int
+    let perguntar: () -> Void
+    let enviarDestino: () -> Void
     let abastecer: () -> Void
     @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
     @ScaledMetric(relativeTo: .title3) private var alturaDoIcone = 26.0
@@ -222,13 +239,17 @@ private struct Atalhos: View {
             : AnyLayout(HStackLayout(spacing: 10))
 
         disposicao {
-            cartao("Casa", "house.fill", "Em breve", emColuna: emColuna)
-            cartao("Achar", "location.magnifyingglass", "Em breve", emColuna: emColuna)
+            Button(action: perguntar) {
+                cartao("Bino", "bubble.left.and.text.bubble.right.fill", conectado ? "Perguntar" : "Conecte antes", emColuna: emColuna)
+            }
+            Button(action: enviarDestino) {
+                cartao("Destino", "location.fill", conectado ? "Enviar" : "Conecte antes", emColuna: emColuna)
+            }
             Button(action: abastecer) {
                 cartao("Abasteci", "fuelpump.fill", faltaEnviar == 0 ? "Registrar" : "Falta enviar", emColuna: emColuna)
             }
-            .buttonStyle(.plain)
         }
+        .buttonStyle(.plain)
     }
 
     private func cartao(_ nome: String, _ icone: String, _ detalhe: String, emColuna: Bool) -> some View {
@@ -269,14 +290,14 @@ private struct Informacoes: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let posicao = estado.posicao {
+            if case .parado(let posicao) = estado.localizacao {
                 Button { abrir(posicao.urlDoMapas) } label: {
                     Linha(titulo: "Localização", detalhe: "Ver no Mapas", icone: "mappin.and.ellipse", corDoDetalhe: Tema.acao)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Abre o Mapas da Apple na posição da última leitura")
+                .accessibilityHint("Abre o Mapas da Apple onde o carro parou")
             } else {
-                Linha(titulo: "Localização", detalhe: Textos.semDado, icone: "mappin.and.ellipse")
+                Linha(titulo: "Localização", detalhe: estado.textoSemPosicao, icone: "mappin.and.ellipse")
             }
             Divider().padding(.leading, 16)
             Linha(titulo: "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")

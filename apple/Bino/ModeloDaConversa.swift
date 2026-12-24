@@ -1,0 +1,92 @@
+import Foundation
+import Observation
+
+/// Conversa com o Bino. Fica só na memória e acaba quando o app fecha ou a conexão muda.
+@MainActor @Observable
+final class ModeloDaConversa {
+    struct Fala: Identifiable, Equatable {
+        enum Resultado: Equatable { case esperando, veio(RespostaDoBino), problema(String) }
+
+        let id = UUID()
+        let pergunta: String
+        var resultado = Resultado.esperando
+    }
+
+    private(set) var situacao: SituacaoDoBino?
+    private(set) var erro: ErroDoPainel?
+    private(set) var falas: [Fala] = []
+
+    @ObservationIgnored private let cliente: ClienteDoPainel
+    @ObservationIgnored private let envio: EnvioAoPainel
+    @ObservationIgnored private var encerrado = false
+
+    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration) {
+        cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
+        // A IA parada leva uns 12 s para acordar e mais um tempo para responder.
+        let paciente = configuracao.copy() as! URLSessionConfiguration
+        paciente.timeoutIntervalForRequest = 60
+        paciente.timeoutIntervalForResource = 75
+        envio = EnvioAoPainel(endereco: endereco, configuracao: paciente)
+    }
+
+    var semRota: Bool { situacao == nil && erro == .recusado }
+    var podePerguntar: Bool { situacao?.pode_perguntar == true }
+    var semPermissao: Bool { situacao != nil && !podePerguntar }
+    var pensando: Bool { falas.last?.resultado == .esperando }
+    var acordando: Bool { pensando && situacao?.dormindo == true }
+
+    func atualizar() async {
+        do {
+            let nova = try await cliente.ler(.bino, como: SituacaoDoBino.self)
+            guard !encerrado else { return }
+            situacao = nova
+            erro = nil
+        } catch {
+            guard !encerrado, !(error is CancellationError) else { return }
+            self.erro = error as? ErroDoPainel ?? .foraDoAr
+        }
+    }
+
+    /// Devolve a ação para a tela abrir. Uma pergunta por vez.
+    @discardableResult
+    func perguntar(_ texto: String) async -> AcaoDoBino? {
+        let limpo = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(PerguntaAoBino.limite))
+        guard !limpo.isEmpty, !pensando, !encerrado else { return nil }
+        let fala = Fala(pergunta: limpo)
+        falas.append(fala)
+        // A IA dorme quando fica parada: confere se vai precisar acordar.
+        Task { await self.atualizar() }
+        // Tarefa própria: fechar a tela não perde a resposta.
+        return await Task { await self.responder(fala) }.value
+    }
+
+    func perguntarDeNovo(_ fala: Fala) async -> AcaoDoBino? {
+        guard !pensando else { return nil }
+        falas.removeAll { $0.id == fala.id }
+        return await perguntar(fala.pergunta)
+    }
+
+    private func responder(_ fala: Fala) async -> AcaoDoBino? {
+        var resultado: Fala.Resultado
+        do {
+            let r = try await envio.enviar(PerguntaAoBino(texto: fala.pergunta), para: .pergunta, como: RespostaDoBino.self)
+            resultado = r.erro.map { .problema($0) } ?? .veio(r)
+            if r.fonte == "ia" { situacao?.ia_pronta = true }
+        } catch {
+            let erro = error as? ErroDoEnvio ?? .semResposta(.foraDoAr)
+            if erro == .semPermissao { situacao?.pode_perguntar = false }
+            resultado = .problema(erro.mensagemDaConversa)
+        }
+        guard !encerrado, let i = falas.firstIndex(where: { $0.id == fala.id }) else { return nil }
+        falas[i].resultado = resultado
+        if case .veio(let r) = resultado { return r.acao }
+        return nil
+    }
+
+    func encerrar() {
+        encerrado = true
+        falas = []
+        cliente.encerrar()
+        envio.encerrar()
+    }
+}

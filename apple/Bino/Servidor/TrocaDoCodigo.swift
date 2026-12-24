@@ -10,7 +10,7 @@ enum ErroDaLigacao: Error, Equatable {
     case guardadoSemTeste(ErroDoPainel)
 }
 
-/// Troca o código por um token. O outro POST do app é o do `RegistroDeAbastecimento`.
+/// Troca o código por um token. Os outros POST do app são os do `EnvioAoPainel`.
 /// Fica fora do `ClienteDoPainel`, que continua fazendo apenas GET.
 struct TrocaDoCodigo {
     let configuracao: URLSessionConfiguration

@@ -32,9 +32,17 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
         segredo = url.absoluteString
     }
 
-    func url(de rota: RotaDoPainel) -> URL? {
-        URL(string: segredo + "/" + rota.rawValue)
+    func url(de rota: RotaDoPainel, busca: String? = nil) -> URL? {
+        guard var partes = URLComponents(string: segredo + "/" + rota.rawValue) else { return nil }
+        if let busca {
+            partes.queryItems = [URLQueryItem(name: "q", value: busca)]
+            // O servidor lê "+" como espaço.
+            partes.percentEncodedQuery = partes.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        return partes.url
     }
+
+    func url(de rota: RotaDeEnvio) -> URL? { URL(string: segredo + "/" + rota.rawValue) }
 
     /// Só host e porta, sem o token.
     var servidor: String {
@@ -55,7 +63,7 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
     var customMirror: Mirror { Mirror(self, children: [:]) }
 }
 
-/// As únicas rotas do app. O `ClienteDoPainel` só lê; a de abastecimentos também recebe o POST do `RegistroDeAbastecimento`.
+/// As únicas rotas que o `ClienteDoPainel` lê. As que recebem POST estão em `RotaDeEnvio`.
 enum RotaDoPainel: String, CaseIterable, Sendable {
     case ultima
     case tanque = "v3/tanque"
@@ -64,4 +72,8 @@ enum RotaDoPainel: String, CaseIterable, Sendable {
     case viagens = "v3/viagens"
     case manutencao = "v3/manutencao"
     case abastecimentos = "v3/abastecimentos"
+    case bino = "v3/bino"
+    case destinos = "v3/destinos"
+    case busca = "v3/busca"
+    case estacionado = "v3/estacionado"
 }

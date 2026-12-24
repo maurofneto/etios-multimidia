@@ -33,7 +33,9 @@ final class EnderecoTests: XCTestCase {
 
     func testRotasFixas() {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
-                       ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos"])
+                       ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos",
+                        "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado"])
+        XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos"])
     }
 }
 
@@ -91,7 +93,7 @@ final class LeituraDoJSONTests: XCTestCase {
         let e = try comUltima(#"{"total":5,"recebido":1000,"agora":1030,"sessao":"s","dados":{"kd":"62.0","kff1006":"-10.5","kff1005":"-20.25"}}"#)
         XCTAssertEqual(e.leituraEm, agora.addingTimeInterval(-30))
         XCTAssertEqual(e.situacao(em: agora), .emMovimento)
-        XCTAssertEqual(e.posicao, .init(latitude: -10.5, longitude: -20.25))
+        XCTAssertNil(e.localizacao)
         XCTAssertEqual(e.situacao(em: agora.addingTimeInterval(90)), .semLeituraHa(120))
     }
 
@@ -105,9 +107,8 @@ final class LeituraDoJSONTests: XCTestCase {
     }
 
     func testValoresEstranhos() throws {
-        let e = try comUltima(#"{"total":1,"recebido":9,"agora":2,"dados":{"kd":"nan","kc":null,"k5":[1],"kff1006":"0","kff1005":"0"}}"#)
+        let e = try comUltima(#"{"total":1,"recebido":9,"agora":2,"dados":{"kd":"nan","kc":null,"k5":[1]}}"#)
         XCTAssertNil(e.velocidade)
-        XCTAssertNil(e.posicao)
         XCTAssertEqual(e.leituraEm, agora)
         XCTAssertThrowsError(try comUltima("{}"))
     }
@@ -230,6 +231,7 @@ final class ConexaoTests: XCTestCase {
             let t = Date.now.timeIntervalSince1970
             let corpo = switch r.url!.lastPathComponent {
             case "ultima": #"{"total":1,"recebido":\#(t - 600),"agora":\#(t),"sessao":"s","dados":{"kff1006":"-10.5","kff1005":"-20.25"}}"#
+            case "estacionado": #"{"t":1,"lat":-10.5,"lon":-20.25,"precisao":null}"#
             case "tanque": #"{"pct":50,"fonte":"sensor"}"#
             case "consumo": #"{"base":9,"longo":9,"autonomia":175,"faixa":[150,200]}"#
             case "ajustes": #"{"combustivel":"gasolina"}"#
@@ -281,7 +283,7 @@ final class ConexaoTests: XCTestCase {
         await reaberto.atualizar()
         XCTAssertEqual(reaberto.erro, .foraDoAr)
         XCTAssertEqual(reaberto.estado?.autonomiaKm, 175)
-        XCTAssertNil(reaberto.estado?.posicao)
+        XCTAssertNil(reaberto.estado?.localizacao)
         let guardado = try String(contentsOf: arquivo.url, encoding: .utf8)
         for segredo in ["abc123", "carro.exemplo", "10.5", "20.25"] { XCTAssertFalse(guardado.contains(segredo)) }
 
@@ -289,6 +291,39 @@ final class ConexaoTests: XCTestCase {
         let semNada = modelo()
         await semNada.atualizar()
         XCTAssertNil(semNada.estado)
+    }
+
+    func testLocalizacaoSoComPermissao() async throws {
+        responderTudo()
+        let m = modelo()
+        try await m.ligar(texto: texto)
+        XCTAssertEqual(m.estado?.localizacao, .parado(.init(latitude: -10.5, longitude: -20.25)))
+        let bom = ServidorFalso.responder
+        let casos: [(Int, String, EstadoDoCarro.Localizacao?)] = [
+            (403, #"{"erro":"sem permissão"}"#, .semPermissao), (200, #"{"andando":true}"#, .andando), (200, "{}", nil),
+            (200, #"{"lat":0,"lon":0}"#, nil), (200, #"{"lat":95,"lon":0}"#, nil), (500, "", nil),
+        ]
+        for (codigo, corpo, esperado) in casos {
+            ServidorFalso.responder = { $0.url!.lastPathComponent == "estacionado" ? .success((codigo, corpo)) : bom($0) }
+            await m.atualizar()
+            XCTAssertEqual(m.estado?.localizacao, esperado, corpo)
+            XCTAssertNil(m.erro)
+            XCTAssertEqual(m.estado?.incompleto, false)
+        }
+    }
+
+    func testConversaEDestinoAcabamComAConexao() async throws {
+        responderTudo()
+        let m = modelo()
+        XCTAssertNil(m.conversa); XCTAssertNil(m.destinos)
+        try await m.ligar(texto: texto)
+        let conversa = try XCTUnwrap(m.conversa)
+        ServidorFalso.responder = { _ in .success((200, #"{"ok":true,"resposta":"Oi","fonte":"regra"}"#)) }
+        await conversa.perguntar("oi")
+        XCTAssertEqual(conversa.falas.count, 1)
+        try await m.desligar()
+        XCTAssertEqual(conversa.falas, [])
+        XCTAssertNil(m.conversa); XCTAssertNil(m.destinos)
     }
 
     func testParteQueFalhaMantemOValorAnterior() async throws {
@@ -689,7 +724,7 @@ final class AbastecimentoTests: XCTestCase {
     }
 
     func testRecusaNaTelaDevolveOFormulario() async throws {
-        let casos: [(Int, String, ErroDoRegistro)] = [
+        let casos: [(Int, String, ErroDoEnvio)] = [
             (400, #"{"erro":"litros fora do limite"}"#, .dados("litros fora do limite")), (400, "x", .dados(nil)), (400, #"{"erro":" "}"#, .dados(nil)), (403, "{}", .semPermissao),
         ]
         for (codigo, corpo, esperado) in casos {
@@ -774,4 +809,222 @@ final class AbastecimentoTests: XCTestCase {
         XCTAssertFalse(m.podeRegistrar)
         XCTAssertNotNil(m.dados?.mes(de: .now))
     }
+}
+
+final class RespostaDoBinoTests: XCTestCase {
+    private func ler(_ s: String) throws -> RespostaDoBino { try JSONDecoder().decode(RespostaDoBino.self, from: Data(s.utf8)) }
+    private func acao(_ s: String) throws -> AcaoDoBino? {
+        let r = try ler(#"{"ok":true,"resposta":"r","fonte":"ferramenta","acao":\#(s)}"#)
+        XCTAssertEqual(r.resposta, "r")
+        return r.acao
+    }
+
+    func testRespostas() throws {
+        let r = try ler(#"{"ok":true,"texto":"p","resposta":"Tanque em 40%.","fonte":"regra","acao":null,"site":null,"audio":null}"#)
+        XCTAssertEqual(r.resposta, "Tanque em 40%.")
+        XCTAssertNil(r.acao); XCTAssertNil(r.erro); XCTAssertFalse(r.podeErrar)
+        XCTAssertTrue(try ler(#"{"ok":true,"resposta":"x","fonte":"ia"}"#).podeErrar)
+        let internet = try ler(#"{"ok":true,"resposta":"x","fonte":"internet","site":"exemplo.com"}"#)
+        XCTAssertTrue(internet.podeErrar)
+        XCTAssertEqual(internet.site, "exemplo.com")
+        XCTAssertEqual(try ler(#"{"ok":false,"erro":"Tente daqui a pouco."}"#).erro, "Tente daqui a pouco.")
+        XCTAssertNotNil(try ler(#"{"ok":false}"#).erro)
+        XCTAssertThrowsError(try ler("{}"))
+    }
+
+    func testAcoes() throws {
+        XCTAssertEqual(try acao(#"{"f":"abastecimento","litros":30.5,"preco_litro":4.19,"combustivel":"etanol"}"#), .abastecimento(litros: 30.5, preco: 4.19, combustivel: "etanol"))
+        XCTAssertEqual(try acao(#"{"f":"abastecimento","litros":null}"#), .abastecimento(litros: nil, preco: nil, combustivel: nil))
+        XCTAssertEqual(try acao(#"{"f":"destino","texto":" posto de combustível "}"#), .destino(texto: "posto de combustível"))
+        XCTAssertEqual(try acao(#"{"f":"destino","fav":"casa"}"#), .favorito(.casa))
+        XCTAssertEqual(try acao(#"{"f":"abrir_tela","tela":"combustivel"}"#), .abrirTela(.combustivel))
+        for ruim in [#"{"f":"apagar_tudo"}"#, #"{"f":"destino"}"#, #"{"f":"destino","texto":" "}"#, #"{"f":"destino","fav":"escola"}"#,
+                     #"{"f":"abrir_tela","tela":"outra"}"#, "{}", "7", #""abrir""#] {
+            XCTAssertNil(try acao(ruim), ruim)
+        }
+    }
+
+    func testAbastecimentoPreenchidoFicaParaConferir() throws {
+        let cheio = RascunhoDeAbastecimento(litros: 30.5, preco: 4.19, combustivel: .etanol)
+        XCTAssertEqual(cheio.litros, "30,5")
+        XCTAssertEqual(try cheio.pedido().preco_litro, 4.19)
+        let vazio = RascunhoDeAbastecimento(litros: nil, preco: nil, combustivel: nil)
+        XCTAssertEqual(vazio.litros, "")
+        XCTAssertThrowsError(try vazio.pedido())
+        XCTAssertEqual(RascunhoDeAbastecimento(corrigindo: try cheio.pedido()).preco, "4,19")
+    }
+
+    func testLugares() throws {
+        let r = try JSONDecoder().decode(ResultadoDaBusca.self, from: Data(#"""
+        {"itens":[{"nome":"Rua A","tipo":"rua","info":"Centro","lat":-10.5,"lon":-20.25},{"nome":"","lat":1,"lon":1},{"nome":"B","lat":95,"lon":1},
+        {"nome":"C","lat":"1","lon":1},{"nome":"D","lat":1,"lon":2,"info":null},{"nome":"D","lat":1,"lon":2}],"pronto":true}
+        """#.utf8))
+        XCTAssertEqual(r.itens.lugares, [try Lugar(nome: "Rua A", lat: -10.5, lon: -20.25, info: "Centro"), try Lugar(nome: "D", lat: 1, lon: 2)])
+        let muitos = (0..<12).map { #"{"nome":"L\#($0)","lat":1,"lon":\#($0)}"# }.joined(separator: ",")
+        XCTAssertEqual(try JSONDecoder().decode(ListaDeLugares.self, from: Data("[\(muitos)]".utf8)).lugares.count, 8)
+    }
+}
+
+@MainActor
+final class ConversaTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    private var conversa: ModeloDaConversa { .init(endereco: endereco, configuracao: ServidorFalso.configuracao) }
+
+    private func responder(_ post: Result<(Int, String), URLError>, situacao: String = #"{"pode_perguntar":true,"voz":true,"ia":true,"ia_pronta":true}"#) {
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? post : .success((200, situacao)) }
+    }
+
+    override func setUp() async throws { ServidorFalso.pedidos = [] }
+
+    func testPerguntaEAcao() async throws {
+        nonisolated(unsafe) var corpo: [String: Any] = [:]
+        ServidorFalso.responder = { r in
+            guard r.httpMethod == "POST" else { return .success((200, #"{"pode_perguntar":true}"#)) }
+            corpo = lerCorpo(r)
+            return .success((200, #"{"ok":true,"resposta":"Quer enviar Casa?","fonte":"ferramenta","acao":{"f":"destino","fav":"casa"}}"#))
+        }
+        let m = conversa
+        let acao = await m.perguntar("  me leva para casa ")
+        XCTAssertEqual(acao, .favorito(.casa))
+        XCTAssertEqual(m.falas.map(\.pergunta), ["me leva para casa"])
+        XCTAssertEqual(corpo["texto"] as? String, "me leva para casa")
+        XCTAssertEqual(corpo["voz"] as? Bool, false)
+        XCTAssertEqual(corpo.count, 2)
+        XCTAssertTrue(ServidorFalso.pedidos.contains("POST /abc123/v3/bino/pergunta"))
+        // Só pergunta: nenhum destino foi enviado.
+        XCTAssertFalse(ServidorFalso.pedidos.contains("POST /abc123/v3/destinos"))
+        let vazia = await m.perguntar("  ")
+        XCTAssertNil(vazia)
+        XCTAssertEqual(m.falas.count, 1)
+    }
+
+    func testLimiteDeTamanho() async {
+        responder(.success((200, #"{"ok":true,"resposta":"x"}"#)))
+        let m = conversa
+        await m.perguntar(String(repeating: "a", count: 500))
+        XCTAssertEqual(m.falas.first?.pergunta.count, 300)
+    }
+
+    func testErrosEmFraseSimples() async {
+        let casos: [(Result<(Int, String), URLError>, String)] = [
+            (.success((200, #"{"ok":false,"erro":"Tente de novo."}"#)), "Tente de novo."), (.success((200, "<html>")), ErroDoPainel.respostaInvalida.mensagem),
+            (.success((404, "{}")), ErroDoPainel.recusado.mensagem), (.success((429, "{}")), "Muitas perguntas seguidas, tente mais tarde."),
+            (.success((400, #"{"erro":"texto vazio"}"#)), "O painel não aceitou: texto vazio"), (.failure(URLError(.notConnectedToInternet)), "O iPhone está sem internet."),
+        ]
+        for (resposta, esperado) in casos {
+            responder(resposta)
+            let m = conversa
+            let acao = await m.perguntar("oi")
+            XCTAssertNil(acao)
+            XCTAssertEqual(m.falas.last?.resultado, .problema(esperado))
+            XCTAssertFalse(m.pensando)
+        }
+    }
+
+    func testPermissaoEAcordando() async {
+        responder(.success((403, "{}")), situacao: #"{"pode_perguntar":false,"voz":true,"ia":true,"ia_pronta":false}"#)
+        let m = conversa
+        await m.atualizar()
+        XCTAssertTrue(m.semPermissao)
+        XCTAssertEqual(m.situacao?.dormindo, true)
+        XCTAssertFalse(m.acordando)
+        ServidorFalso.responder = { _ in .success((404, "")) }
+        let antigo = conversa
+        await antigo.atualizar()
+        XCTAssertTrue(antigo.semRota)
+        XCTAssertFalse(antigo.semPermissao)
+    }
+}
+
+@MainActor
+final class DestinoTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    private var modelo: ModeloDeDestinos { .init(endereco: endereco, configuracao: ServidorFalso.configuracao) }
+    private let lugar = AlvoDoDestino.lugar(try! Lugar(nome: "Rua A", lat: -10.5, lon: -20.25, info: "Centro"))
+    private let enviado = #"{"id":"e1","nome":"Rua A","t":1,"estado":"aguardando"}"#
+
+    override func setUp() async throws { ServidorFalso.pedidos = [] }
+
+    func testListaDoContrato() async {
+        ServidorFalso.responder = { _ in .success((200, #"{"pode_enviar":true,"casa":true,"trab":false,"envio":{"id":"e1","nome":"Casa","t":1,"estado":"mostrado"}}"#)) }
+        let m = modelo
+        await m.atualizar()
+        XCTAssertEqual(m.dados?.favoritos, [.casa])
+        XCTAssertEqual(m.dados?.envio?.emAberto, true)
+        XCTAssertFalse(m.semPermissao)
+        XCTAssertNil(EnvioDeDestino(id: "e", estado: "outro").situacao)
+        for estado in ["aceito", "recusado", "vencido"] { XCTAssertFalse(EnvioDeDestino(id: "e", estado: estado).emAberto) }
+    }
+
+    func testBuscaCodificaOTexto() async throws {
+        nonisolated(unsafe) var url: URL?
+        ServidorFalso.responder = { url = $0.url; return .success((200, #"{"itens":[],"pronto":true}"#)) }
+        let m = modelo
+        await m.buscar(" Rua A & B + 1 ")
+        XCTAssertEqual(m.resultados, [])
+        XCTAssertEqual(url?.query(percentEncoded: true), "q=Rua%20A%20%26%20B%20%2B%201")
+        XCTAssertEqual(ServidorFalso.pedidos, ["GET /abc123/v3/busca"])
+        ServidorFalso.responder = { _ in .success((429, "")) }
+        await m.buscar("x")
+        XCTAssertNil(m.resultados)
+        XCTAssertEqual(m.problema, "Muitas buscas seguidas, tente mais tarde.")
+    }
+
+    func testEnviaSoOCombinado() async {
+        nonisolated(unsafe) var corpos: [[String: Any]] = []
+        let resposta = enviado
+        ServidorFalso.responder = { corpos.append(lerCorpo($0)); return .success((200, resposta)) }
+        let m = modelo
+        let foi = await m.enviar(lugar)
+        XCTAssertTrue(foi)
+        XCTAssertEqual(m.dados?.envio?.situacao, .aguardando)
+        _ = await m.enviar(.favorito(.casa))
+        XCTAssertEqual(Set(corpos[0].keys), ["pedido", "nome", "lat", "lon"])
+        XCTAssertEqual(Set(corpos[1].keys), ["pedido", "fav"])
+        XCTAssertEqual(corpos[1]["fav"] as? String, "casa")
+        XCTAssertEqual(ServidorFalso.pedidos, ["POST /abc123/v3/destinos", "POST /abc123/v3/destinos"])
+    }
+
+    func testRespostaComEnvioDentro() throws {
+        let r = try JSONDecoder().decode(DestinoRecebido.self, from: Data("{\"envio\":\(enviado)}".utf8))
+        XCTAssertEqual(r.envio.id, "e1")
+    }
+
+    func testSemRespostaRepeteOMesmoPedido() async {
+        nonisolated(unsafe) var pedidos: [String] = []
+        nonisolated(unsafe) var resposta: Result<(Int, String), URLError> = .failure(URLError(.timedOut))
+        ServidorFalso.responder = { pedidos.append(lerCorpo($0)["pedido"] as? String ?? ""); return resposta }
+        let m = modelo
+        let primeira = await m.enviar(lugar)
+        XCTAssertFalse(primeira)
+        XCTAssertNotNil(m.problema)
+        resposta = .success((200, enviado))
+        let segunda = await m.enviar(lugar)
+        XCTAssertTrue(segunda)
+        _ = await m.enviar(lugar)
+        XCTAssertEqual(pedidos[0], pedidos[1])
+        XCTAssertNotEqual(pedidos[1], pedidos[2])
+    }
+
+    func testRecusas() async {
+        let casos: [(Int, String, String)] = [
+            (400, #"{"erro":"casa não salva"}"#, "Esse endereço não está salvo na central."), (400, #"{"erro":"fora da área do mapa"}"#, "O painel não aceitou: fora da área do mapa"),
+            (403, "{}", "Este iPhone não pode enviar destinos."), (429, "{}", "Muitos envios seguidos, tente mais tarde."),
+        ]
+        for (codigo, corpo, esperado) in casos {
+            ServidorFalso.responder = { _ in .success((codigo, corpo)) }
+            let m = modelo
+            let foi = await m.enviar(.favorito(.casa))
+            XCTAssertFalse(foi)
+            XCTAssertEqual(m.problema, esperado)
+        }
+    }
+}
+
+private func lerCorpo(_ r: URLRequest) -> [String: Any] {
+    guard let s = r.httpBodyStream else { return [:] }
+    s.open()
+    var b = [UInt8](repeating: 0, count: 4000)
+    let n = s.read(&b, maxLength: b.count)
+    return (try? JSONSerialization.jsonObject(with: Data(b.prefix(max(0, n))))) as? [String: Any] ?? [:]
 }

@@ -5,7 +5,7 @@ import Observation
 @MainActor @Observable
 final class ModeloDeAbastecimentos {
     enum Resultado: Equatable { case enviado, guardado }
-    enum Falha: Error, Equatable { case registro(ErroDoRegistro), naoGuardou }
+    enum Falha: Error, Equatable { case registro(ErroDoEnvio), naoGuardou }
 
     private(set) var dados: Abastecimentos?
     private(set) var erro: ErroDoPainel?
@@ -16,9 +16,10 @@ final class ModeloDeAbastecimentos {
     private(set) var esperaAte: Date?
 
     private static let espera: TimeInterval = 15 * 60
+    private struct Guardado: Decodable { let id: String }
 
     @ObservationIgnored private let cliente: ClienteDoPainel?
-    @ObservationIgnored private let registro: RegistroDeAbastecimento?
+    @ObservationIgnored private let registro: EnvioAoPainel?
     @ObservationIgnored private let arquivo: ArquivoDosGuardados?
     @ObservationIgnored private var abriu = false
     @ObservationIgnored private var encerrado = false
@@ -26,7 +27,7 @@ final class ModeloDeAbastecimentos {
 
     init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, arquivo: ArquivoDosGuardados) {
         cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
-        registro = RegistroDeAbastecimento(endereco: endereco, configuracao: configuracao)
+        registro = EnvioAoPainel(endereco: endereco, configuracao: configuracao)
         self.arquivo = arquivo
         abrir()
     }
@@ -123,19 +124,19 @@ final class ModeloDeAbastecimentos {
     func apagarGuardado(_ id: String) { try? guardar(fila.filter { $0.id != id }) }
 
     /// Nulo quando o servidor confirmou.
-    private func tentar(_ pedido: PedidoDeAbastecimento) async -> ErroDoRegistro? {
+    private func tentar(_ pedido: PedidoDeAbastecimento) async -> ErroDoEnvio? {
         guard let registro else { return .semAcesso }
         guard !esperando() else { return .muitos }
         enviando = true
         defer { enviando = false }
         do {
-            try await registro.enviar(pedido)
+            _ = try await registro.enviar(pedido, para: .abastecimentos, como: Guardado.self)
             guard !encerrado else { return nil }
             try? guardar(fila.filter { $0.id != pedido.id })
             return nil
         } catch {
-            if error as? ErroDoRegistro == .muitos { esperaAte = .now.addingTimeInterval(Self.espera) }
-            return error as? ErroDoRegistro ?? .semResposta(.foraDoAr)
+            if error as? ErroDoEnvio == .muitos { esperaAte = .now.addingTimeInterval(Self.espera) }
+            return error as? ErroDoEnvio ?? .semResposta(.foraDoAr)
         }
     }
 

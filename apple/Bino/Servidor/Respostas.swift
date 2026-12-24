@@ -20,6 +20,13 @@ enum Resposta {
         let dados: [String: Numero]?
     }
 
+    /// Vazio quando não há posição conhecida.
+    struct Estacionado: Decodable, Sendable {
+        let andando: Bool?
+        let lat: Double?
+        let lon: Double?
+    }
+
     struct Tanque: Decodable, Sendable {
         let pct: Double?
         let fonte: String?
@@ -60,15 +67,20 @@ extension EstadoDoCarro {
     mutating func aplicar(_ r: Resposta.Ultima, recebidaEm agoraLocal: Date) {
         leituraEm = nil
         velocidade = nil
-        posicao = nil
         emSimulacao = r.sessao == "simulacao"
         guard r.total > 0, !emSimulacao, let recebido = r.recebido, let agora = r.agora else { return }
         // A idade vem do relógio do servidor, que pode diferir do relógio do iPhone.
         leituraEm = agoraLocal.addingTimeInterval(-max(0, agora - recebido))
         velocidade = r.dados?["kd"]?.valor
-        if let lat = r.dados?["kff1006"]?.valor, let lon = r.dados?["kff1005"]?.valor,
-           abs(lat) <= 90, abs(lon) <= 180, !(lat == 0 && lon == 0) {
-            posicao = Posicao(latitude: lat, longitude: lon)
+    }
+
+    mutating func aplicar(_ r: Resposta.Estacionado) {
+        if r.andando == true {
+            localizacao = .andando
+        } else if let lat = r.lat, let lon = r.lon, abs(lat) <= 90, abs(lon) <= 180, !(lat == 0 && lon == 0) {
+            localizacao = .parado(Posicao(latitude: lat, longitude: lon))
+        } else {
+            localizacao = nil
         }
     }
 
