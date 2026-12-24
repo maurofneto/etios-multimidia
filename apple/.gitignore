@@ -1,0 +1,36 @@
+# macOS e Xcode
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.ipa
+*.dSYM.zip
+*.dSYM/
+.build/
+
+# Segredos: chaves, certificados e perfis
+.env
+.env.*
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.der
+*.csr
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+
+# Configuração local
+*.local
+*.local.*
+Local.xcconfig
+Secrets.*
+Segredos.*

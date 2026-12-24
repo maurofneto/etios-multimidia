@@ -1,0 +1,484 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0A41A58A2545156E20C1FE8D /* LeitorDeExemplo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F5AE62D833DDBB28D4063B /* LeitorDeExemplo.swift */; };
+		128BDBB6ACC6F942E9F85A22 /* EstadoDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8A49648FA09711B6A84631 /* EstadoDoCarro.swift */; };
+		151D9D97D349BC65EA57240F /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653599A1E10F127BE612AE6D /* Tema.swift */; };
+		1A8E56FE5577961E4D05A1DC /* ResumoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B6AC241875DB602E8A7255B /* ResumoView.swift */; };
+		2E032927BA984EA930540DC5 /* EtiosApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963EEF03D7985B92A4F5BEF0 /* EtiosApp.swift */; };
+		35C7A9EE224BB909FFB2D129 /* EtiosWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC55269763FA4965BDFE602 /* EtiosWatchApp.swift */; };
+		4AE2A28D425584FE63C80829 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8D750C4CC2646901E3B3B401 /* Assets.xcassets */; };
+		50F0392D17614BEEA408A648 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C4B98E23151C4E711D5F38 /* LeitorDoCarro.swift */; };
+		7C0FA9AA7170BFC51D1B1A4F /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 653599A1E10F127BE612AE6D /* Tema.swift */; };
+		8293054F49A921C3662EF349 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C4B98E23151C4E711D5F38 /* LeitorDoCarro.swift */; };
+		AA75DF8FA2C4BE499D16B163 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5E8430D1DAE04FE830FAD1B0 /* Assets.xcassets */; };
+		AC6EA350AFF52CB03CFC4D6E /* InicioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75F987D47E2A4D35E8D832A8 /* InicioView.swift */; };
+		AE7C88AFEE284D21D6B08ACE /* EstadoDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8A49648FA09711B6A84631 /* EstadoDoCarro.swift */; };
+		E573CC2442F5BB054529D72D /* LeitorDeExemplo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F5AE62D833DDBB28D4063B /* LeitorDeExemplo.swift */; };
+		E647F6A8DC86B8911FF27A20 /* EtiosWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 170E2FE8458625D27F92F492 /* EtiosWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4EA540E3B1D212508F933BED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CDE37EABFCEB74188087AAA9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E34917F5AD4F8CA4FAE2E98;
+			remoteInfo = EtiosWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B068F084027A13EC75AEA1C5 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				E647F6A8DC86B8911FF27A20 /* EtiosWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		170E2FE8458625D27F92F492 /* EtiosWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EtiosWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		42618DD8CF2ED20876EF5400 /* EtiosApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = EtiosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E8430D1DAE04FE830FAD1B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		653599A1E10F127BE612AE6D /* Tema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tema.swift; sourceTree = "<group>"; };
+		6BC55269763FA4965BDFE602 /* EtiosWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtiosWatchApp.swift; sourceTree = "<group>"; };
+		70C4B98E23151C4E711D5F38 /* LeitorDoCarro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDoCarro.swift; sourceTree = "<group>"; };
+		75F987D47E2A4D35E8D832A8 /* InicioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InicioView.swift; sourceTree = "<group>"; };
+		7E8A49648FA09711B6A84631 /* EstadoDoCarro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EstadoDoCarro.swift; sourceTree = "<group>"; };
+		88F5AE62D833DDBB28D4063B /* LeitorDeExemplo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDeExemplo.swift; sourceTree = "<group>"; };
+		8B6AC241875DB602E8A7255B /* ResumoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumoView.swift; sourceTree = "<group>"; };
+		8D750C4CC2646901E3B3B401 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		963EEF03D7985B92A4F5BEF0 /* EtiosApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtiosApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		15413E0943B56477BF10A8F0 /* Dados */ = {
+			isa = PBXGroup;
+			children = (
+				7E8A49648FA09711B6A84631 /* EstadoDoCarro.swift */,
+				88F5AE62D833DDBB28D4063B /* LeitorDeExemplo.swift */,
+				70C4B98E23151C4E711D5F38 /* LeitorDoCarro.swift */,
+			);
+			path = Dados;
+			sourceTree = "<group>";
+		};
+		441E468393124E3322E22058 = {
+			isa = PBXGroup;
+			children = (
+				9834549E5B366DEBB7F22F03 /* Compartilhado */,
+				F94FA0326F924B6C4D70A6C0 /* EtiosApp */,
+				FE0DA5D69EA97252DDF888D1 /* EtiosWatch */,
+				AD03D9B15C0321995E8DF960 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9834549E5B366DEBB7F22F03 /* Compartilhado */ = {
+			isa = PBXGroup;
+			children = (
+				653599A1E10F127BE612AE6D /* Tema.swift */,
+				15413E0943B56477BF10A8F0 /* Dados */,
+			);
+			path = Compartilhado;
+			sourceTree = "<group>";
+		};
+		AD03D9B15C0321995E8DF960 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				42618DD8CF2ED20876EF5400 /* EtiosApp.app */,
+				170E2FE8458625D27F92F492 /* EtiosWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DC953CCA58AC9D2EDBBBEEB1 /* Telas */ = {
+			isa = PBXGroup;
+			children = (
+				75F987D47E2A4D35E8D832A8 /* InicioView.swift */,
+			);
+			path = Telas;
+			sourceTree = "<group>";
+		};
+		F94FA0326F924B6C4D70A6C0 /* EtiosApp */ = {
+			isa = PBXGroup;
+			children = (
+				5E8430D1DAE04FE830FAD1B0 /* Assets.xcassets */,
+				963EEF03D7985B92A4F5BEF0 /* EtiosApp.swift */,
+				DC953CCA58AC9D2EDBBBEEB1 /* Telas */,
+			);
+			path = EtiosApp;
+			sourceTree = "<group>";
+		};
+		FE0DA5D69EA97252DDF888D1 /* EtiosWatch */ = {
+			isa = PBXGroup;
+			children = (
+				8D750C4CC2646901E3B3B401 /* Assets.xcassets */,
+				6BC55269763FA4965BDFE602 /* EtiosWatchApp.swift */,
+				8B6AC241875DB602E8A7255B /* ResumoView.swift */,
+			);
+			path = EtiosWatch;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5E34917F5AD4F8CA4FAE2E98 /* EtiosWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3C92120E5AD71ADCE83A0D52 /* Build configuration list for PBXNativeTarget "EtiosWatch" */;
+			buildPhases = (
+				8C8EA9F91117F770FDC6B5C5 /* Sources */,
+				62FB801F5A4BA0243DBF49A4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EtiosWatch;
+			packageProductDependencies = (
+			);
+			productName = EtiosWatch;
+			productReference = 170E2FE8458625D27F92F492 /* EtiosWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		725812EE23B751400508FFC5 /* EtiosApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42F41DAC1D28DD7C20A3256A /* Build configuration list for PBXNativeTarget "EtiosApp" */;
+			buildPhases = (
+				632B342163FF602D81F49117 /* Sources */,
+				D8E454A57F8B282B7F6739A0 /* Resources */,
+				B068F084027A13EC75AEA1C5 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				26AF4307B0EE1996F7B4E8B1 /* PBXTargetDependency */,
+			);
+			name = EtiosApp;
+			packageProductDependencies = (
+			);
+			productName = EtiosApp;
+			productReference = 42618DD8CF2ED20876EF5400 /* EtiosApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CDE37EABFCEB74188087AAA9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 7BE3A311CCAAD622D6399672 /* Build configuration list for PBXProject "EtiosApp" */;
+			developmentRegion = "pt-BR";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"pt-BR",
+			);
+			mainGroup = 441E468393124E3322E22058;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AD03D9B15C0321995E8DF960 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				725812EE23B751400508FFC5 /* EtiosApp */,
+				5E34917F5AD4F8CA4FAE2E98 /* EtiosWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		62FB801F5A4BA0243DBF49A4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AE2A28D425584FE63C80829 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D8E454A57F8B282B7F6739A0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA75DF8FA2C4BE499D16B163 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		632B342163FF602D81F49117 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				128BDBB6ACC6F942E9F85A22 /* EstadoDoCarro.swift in Sources */,
+				2E032927BA984EA930540DC5 /* EtiosApp.swift in Sources */,
+				AC6EA350AFF52CB03CFC4D6E /* InicioView.swift in Sources */,
+				0A41A58A2545156E20C1FE8D /* LeitorDeExemplo.swift in Sources */,
+				8293054F49A921C3662EF349 /* LeitorDoCarro.swift in Sources */,
+				7C0FA9AA7170BFC51D1B1A4F /* Tema.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8C8EA9F91117F770FDC6B5C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE7C88AFEE284D21D6B08ACE /* EstadoDoCarro.swift in Sources */,
+				35C7A9EE224BB909FFB2D129 /* EtiosWatchApp.swift in Sources */,
+				E573CC2442F5BB054529D72D /* LeitorDeExemplo.swift in Sources */,
+				50F0392D17614BEEA408A648 /* LeitorDoCarro.swift in Sources */,
+				1A8E56FE5577961E4D05A1DC /* ResumoView.swift in Sources */,
+				151D9D97D349BC65EA57240F /* Tema.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		26AF4307B0EE1996F7B4E8B1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E34917F5AD4F8CA4FAE2E98 /* EtiosWatch */;
+			targetProxy = 4EA540E3B1D212508F933BED /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		15B0231CA02F07570D35DBD1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		174491ECF8F755BCDDD9CA69 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Etios;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = app.etios.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.etios.ios.watch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		7A2760FC20F96946E8639DD2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Etios;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = app.etios.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = app.etios.ios.watch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		8D27EC821822F9ED1FEF6F5E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Etios;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.etios.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		9F56DAB0894561E7BB69324C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		A33EC056BDEB16D8FEA5D687 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Etios;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.etios.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3C92120E5AD71ADCE83A0D52 /* Build configuration list for PBXNativeTarget "EtiosWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				174491ECF8F755BCDDD9CA69 /* Debug */,
+				7A2760FC20F96946E8639DD2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		42F41DAC1D28DD7C20A3256A /* Build configuration list for PBXNativeTarget "EtiosApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A33EC056BDEB16D8FEA5D687 /* Debug */,
+				8D27EC821822F9ED1FEF6F5E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7BE3A311CCAAD622D6399672 /* Build configuration list for PBXProject "EtiosApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				15B0231CA02F07570D35DBD1 /* Debug */,
+				9F56DAB0894561E7BB69324C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = CDE37EABFCEB74188087AAA9 /* Project object */;
+}
