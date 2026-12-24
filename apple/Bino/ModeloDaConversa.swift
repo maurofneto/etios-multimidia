@@ -24,6 +24,8 @@ final class ModeloDaConversa {
         var andamento: String?
         /// Por que a resposta veio sem a IA.
         var aviso: String?
+        /// Um serviço de fora espera o toque da pessoa.
+        var confirmacao: PedidoDeServico?
 
         var acao: AcaoDoBino? {
             switch resultado {
@@ -47,8 +49,11 @@ final class ModeloDaConversa {
     /// Guardado quando não se sabe se chegou: a nova tentativa repete o mesmo pedido.
     @ObservationIgnored private var incertos: [Fala.ID: PedidoDeComando] = [:]
     @ObservationIgnored private var encerrado = false
+    @ObservationIgnored private let temTela: Bool
+    @ObservationIgnored private var espera: CheckedContinuation<RespostaDoCartao, Never>?
 
-    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, consulta: Duration = .seconds(2), ferramentas: CadastroDeFerramentas? = nil) {
+    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, consulta: Duration = .seconds(2), ferramentas: CadastroDeFerramentas? = nil, temTela: Bool = true) {
+        self.temTela = temTela
         self.ferramentas = ferramentas
         self.consulta = consulta
         cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
@@ -164,7 +169,7 @@ final class ModeloDaConversa {
             resposta = local
         } else {
             do {
-                resposta = try await ia.perguntar(pergunta) { texto in mudar(fala.id) { $0.andamento = texto } }
+                resposta = try await ia.perguntar(pergunta, andamento: { texto in mudar(fala.id) { $0.andamento = texto } }, confirmar: { await confirmar($0, da: fala.id) })
             } catch {
                 let nova = SituacaoDaIA(error)
                 if nova.motivo != "fora_do_ar" { situacao?.iaComFerramentas = nova }
@@ -172,9 +177,25 @@ final class ModeloDaConversa {
                 return nil
             }
         }
-        mudar(fala.id) { ($0.pergunta, $0.audio, $0.andamento, $0.resultado) = (pergunta, nil, nil, .local(resposta)) }
+        mudar(fala.id) { ($0.pergunta, $0.audio, $0.andamento, $0.aviso, $0.resultado) = (pergunta, nil, nil, resposta.aviso, .local(resposta)) }
         // Depois de ler texto de fora, a tela só abre com o toque da pessoa.
         return (resposta.ia && !ia.leuConteudoExterno ? resposta.acao : nil, ())
+    }
+
+    /// Fica esperando até a pessoa tocar ou a conversa acabar.
+    private func confirmar(_ pedido: PedidoDeServico, da id: Fala.ID) async -> RespostaDoCartao {
+        guard temTela else { return .semTela }
+        guard !encerrado, espera == nil else { return .nao }
+        mudar(id) { $0.confirmacao = pedido }
+        let r = await withCheckedContinuation { espera = $0 }
+        mudar(id) { $0.confirmacao = nil }
+        return r
+    }
+
+    /// Chamado só pelo toque da pessoa no cartão.
+    func responderCartao(_ resposta: RespostaDoCartao) {
+        espera?.resume(returning: resposta)
+        espera = nil
     }
 
     private func mudar(_ id: Fala.ID, _ mudanca: (inout Fala) -> Void) {
@@ -234,6 +255,7 @@ final class ModeloDaConversa {
 
     func encerrar() {
         encerrado = true
+        responderCartao(.nao)
         falas = []
         ia?.recomecar()
         ferramentas?.canal.envio = nil

@@ -125,6 +125,7 @@ struct BinoView: View {
                 enviarComando: { Task { await conversa.enviarComando(da: fala.id) } },
                 salvar: { r in Task { await conversa.salvar(r, da: fala.id) } },
                 conectar: { aberta = .ferramentas },
+                responderCartao: { conversa.responderCartao($0) },
                 repetir: conversa.podePerguntar && !conversa.pensando ? { Task { await seguir(await conversa.perguntarDeNovo(fala)) } } : nil
             )
             .id(fala.id)
@@ -283,6 +284,7 @@ private struct FalaView: View {
     let enviarComando: () -> Void
     let salvar: (RascunhoDaFerramenta) -> Void
     let conectar: () -> Void
+    let responderCartao: (RespostaDoCartao) -> Void
     let repetir: (() -> Void)?
 
     var body: some View {
@@ -305,7 +307,7 @@ private struct FalaView: View {
     @ViewBuilder private var resultado: some View {
         switch fala.resultado {
         case .esperando:
-            EstadoDoBino(texto: fala.andamento ?? (acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando"), simbolo: "sparkles")
+            if let pedido = fala.confirmacao { CartaoDoServico(pedido: pedido, responder: responderCartao) } else { EstadoDoBino(texto: fala.andamento ?? (acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando"), simbolo: "sparkles") }
         case .veio(let r):
             // Texto puro: o que vem do servidor não vira link nem formatação.
             Text(verbatim: r.resposta.isEmpty ? "Pronto." : r.resposta).textSelection(.enabled)

@@ -29,6 +29,15 @@ enum RotaDeEnvio: String, CaseIterable, Sendable {
 struct EnvioAoPainel: Sendable {
     private let endereco: EnderecoDoPainel
     private let sessao: URLSession
+    private let fim = Fim()
+
+    /// Criar um pedido em uma sessão encerrada derruba o app.
+    private final class Fim: @unchecked Sendable {
+        private let trava = NSLock()
+        private var valor = false
+        var chegou: Bool { trava.withLock { valor } }
+        func marcar() { trava.withLock { valor = true } }
+    }
 
     private struct Motivo: Decodable { let erro: String? }
 
@@ -37,7 +46,10 @@ struct EnvioAoPainel: Sendable {
         sessao = URLSession(configuration: configuracao, delegate: SemRedirecionamento(), delegateQueue: nil)
     }
 
-    func encerrar() { sessao.invalidateAndCancel() }
+    func encerrar() {
+        fim.marcar()
+        sessao.invalidateAndCancel()
+    }
 
     /// Só conta como recebido se a resposta tiver o formato combinado.
     func enviar<T: Decodable>(_ corpo: some Encodable, para rota: RotaDeEnvio, como tipo: T.Type) async throws -> T {
@@ -57,6 +69,7 @@ struct EnvioAoPainel: Sendable {
         pedido.setValue("application/json", forHTTPHeaderField: "Accept")
         pedido.httpBody = corpo
 
+        guard !fim.chegou else { throw CancellationError() }
         let dados: Data, resposta: URLResponse
         do {
             (dados, resposta) = try await sessao.data(for: pedido)

@@ -11,15 +11,29 @@ enum TextosDaIA {
 /// O que o Bino pode usar. Fica no app, e não na central.
 struct FerramentasView: View {
     let cadastro: CadastroDeFerramentas
+    @State private var adicionando = false
 
     var body: some View {
         Form {
             Section {
-                ForEach(cadastro.ferramentas, id: \.id) { FerramentaLinha(ferramenta: $0, cadastro: cadastro) }
+                ForEach(cadastro.ferramentas.filter { !($0 is FerramentaServico) }, id: \.id) { FerramentaLinha(ferramenta: $0, cadastro: cadastro) }
             } footer: {
                 Text("Com a IA ligada, a pergunta e o que a ferramenta usada devolver vão para a Anthropic, pelo servidor do carro. A localização do iPhone e a do carro nunca vão. O Bino só cria eventos e lembretes depois do seu toque em Salvar, nunca envia email sozinho e nunca apaga nada. Para retirar uma permissão do iPhone, abra Ajustes > Apps > Bino.")
             }
+            if cadastro.podeAdicionar {
+                Section {
+                    ForEach(cadastro.servicos, id: \.id) { s in
+                        NavigationLink { ServicoView(servico: s, cadastro: cadastro) } label: { ServicoLinha(servico: s) }
+                    }
+                    Button("Adicionar ferramenta") { adicionando = true }.foregroundStyle(Tema.acao)
+                } header: {
+                    Text("Adicionadas por você")
+                } footer: {
+                    Text("Para serviços que oferecem um endereço MCP. Antes de cada chamada, o Bino mostra o que vai sair.")
+                }
+            }
         }
+        .sheet(isPresented: $adicionando) { AdicionarServicoView(cadastro: cadastro) }
         .navigationTitle("Ferramentas")
         .navigationBarTitleDisplayMode(.inline)
     }

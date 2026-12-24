@@ -11,7 +11,7 @@ final class PonteDoWatch {
     private var alvos: [String: Alvo] = [:]
 
     init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, ferramentas: CadastroDeFerramentas? = nil) {
-        conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
+        conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas, temTela: false)
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
     }
 

@@ -14,6 +14,8 @@ struct RespostaLocal: Equatable, Sendable {
     var ia = false
     /// Ferramenta que salva o rascunho, quando não é a única usada.
     var donaDoRascunho: String?
+    /// Algo que a pessoa precisa saber, mesmo que a IA não conte.
+    var aviso: String?
 
     var temRascunho: Bool { rascunho != nil || acao != nil }
     mutating func limparRascunho() { (rascunho, acao) = (nil, nil) }
@@ -22,7 +24,7 @@ struct RespostaLocal: Equatable, Sendable {
 /// As ferramentas do Bino e quais a pessoa conectou.
 @MainActor @Observable
 final class CadastroDeFerramentas {
-    let ferramentas: [any Ferramenta]
+    private(set) var ferramentas: [any Ferramenta]
     private(set) var ligadas: Set<String>
     /// Resposta da pessoa sobre a IA usar cada ferramenta pessoal. Sem resposta, não usa.
     private(set) var aceites: [String: Bool]
@@ -30,9 +32,13 @@ final class CadastroDeFerramentas {
 
     @ObservationIgnored private let escolha: any EscolheFerramenta
     @ObservationIgnored private let preferencias: UserDefaults
-    private static let chave = "ferramentasLigadas", chaveDosAceites = "ferramentasAceitasNaIA"
+    @ObservationIgnored private let cofreDosServicos: (any CofreDosServicos)?
+    @ObservationIgnored private let configuracaoDosServicos: URLSessionConfiguration
+    private static let chave = "ferramentasLigadas", chaveDosAceites = "ferramentasAceitasNaIA", chaveDosServicos = "servicosAdicionados"
 
-    init(_ ferramentas: [any Ferramenta], escolha: any EscolheFerramenta = EscolhaPorRegras(), preferencias: UserDefaults = .standard, canal: CanalDoServidor = .init()) {
+    init(_ ferramentas: [any Ferramenta], escolha: any EscolheFerramenta = EscolhaPorRegras(), preferencias: UserDefaults = .standard, canal: CanalDoServidor = .init(),
+         cofreDosServicos: (any CofreDosServicos)? = nil, configuracaoDosServicos: URLSessionConfiguration = ClienteDoPainel.configuracaoPadrao) {
+        (self.cofreDosServicos, self.configuracaoDosServicos) = (cofreDosServicos, configuracaoDosServicos)
         self.canal = canal
         self.ferramentas = ferramentas
         self.escolha = escolha
@@ -41,6 +47,11 @@ final class CadastroDeFerramentas {
         aceites = preferencias.dictionary(forKey: Self.chaveDosAceites) as? [String: Bool] ?? [:]
         // O Keychain sobrevive à remoção do app: sem a ferramenta ligada, a senha não fica.
         for f in ferramentas where f.ligacao == .conectavel && !ligadas.contains(f.id) { f.desligar() }
+        if let cofreDosServicos {
+            let guardados = (try? JSONDecoder().decode([ServicoGuardado].self, from: preferencias.data(forKey: Self.chaveDosServicos) ?? Data())) ?? []
+            for id in cofreDosServicos.ids() where !guardados.contains(where: { $0.id == id }) { cofreDosServicos.apagar(id) }
+            for g in guardados { incluir(FerramentaServico(g, cofre: cofreDosServicos, configuracao: configuracaoDosServicos)) }
+        }
     }
 
     /// Ferramenta nova entra nesta lista.
@@ -49,8 +60,63 @@ final class CadastroDeFerramentas {
         return CadastroDeFerramentas([
             FerramentaCentral(canal: canal), FerramentaInternet(canal: canal), FerramentaClima(preferencias: preferencias),
             FerramentaAgenda(calendario: calendario), FerramentaListas(calendario: calendario), FerramentaEmail(),
-        ], preferencias: preferencias, canal: canal)
+        ], preferencias: preferencias, canal: canal, cofreDosServicos: CofreDosServicosNoKeychain())
     }
+
+    // MARK: Serviços adicionados pelo endereço
+
+    /// O servidor do carro aceita 30 funções por pergunta, somando as do Bino.
+    static let maximoDeFuncoes = 30
+    /// Os esquemas dos serviços vão em toda pergunta, e o pedido tem limite de tamanho.
+    private static let maximoDosServicos = 50_000
+
+    var servicos: [FerramentaServico] { ferramentas.compactMap { $0 as? FerramentaServico } }
+    var podeAdicionar: Bool { cofreDosServicos != nil }
+
+    /// Conta também as ferramentas do Bino ainda desligadas, para sempre caberem.
+    var vagas: Int {
+        let doBino = ferramentas.filter { !($0 is FerramentaServico) }.flatMap(\.funcoes).filter { !$0.soNoIPhone }.count
+        return max(0, Self.maximoDeFuncoes - doBino - servicos.reduce(0) { $0 + $1.guardado.ligadas.count })
+    }
+
+    /// Só depois do aceite na tela. Todas as funções começam desligadas.
+    func adicionar(nome: String, endereco: String, chave: String) async throws -> FerramentaServico {
+        guard let cofreDosServicos else { throw FalhaDaFerramenta("Não consigo adicionar ferramentas agora.") }
+        let nome = TextoDeFora.linha(nome, 30)
+        func repetido() -> Bool { ferramentas.contains { $0.nome.compare(nome, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame } }
+        guard !nome.isEmpty else { throw FalhaDaFerramenta("Dê um nome para a ferramenta.") }
+        guard !repetido() else { throw FalhaDaFerramenta("Já existe uma ferramenta com esse nome.") }
+        let segredo = try SegredoDoServico(endereco: endereco, chave: chave)
+        let (funcoes, recusadas) = try await ClienteMCP.usar(segredo, configuracao: configuracaoDosServicos) { try await $0.funcoes() }
+        guard !funcoes.isEmpty else { throw FalhaDaFerramenta("O serviço não tem nenhuma função que o Bino possa usar.") }
+        guard !repetido() else { throw FalhaDaFerramenta("Já existe uma ferramenta com esse nome.") }
+        let id = "mcp" + UUID().uuidString.prefix(6).lowercased()
+        try cofreDosServicos.salvar(segredo, em: id)
+        let f = FerramentaServico(.init(id: id, nome: nome, site: segredo.site), cofre: cofreDosServicos, configuracao: configuracaoDosServicos, disponiveis: funcoes, recusadas: recusadas)
+        incluir(f)
+        guardar(ligadas.union([id]))
+        guardarServicos()
+        responderAceite(true, para: f)
+        return f
+    }
+
+    /// Devolve o que impediu, em frase para a pessoa.
+    func mudar(_ funcao: FuncaoDoServico, em s: FerramentaServico, ligada: Bool) -> String? {
+        if ligada, !s.ligada(funcao) {
+            guard vagas > 0 else { return "O Bino usa até \(Self.maximoDeFuncoes) funções ao todo, contando as dele. Desligue outra antes." }
+            let tamanho = servicos.flatMap(\.guardado.ligadas).reduce(funcao.parametros.utf8.count + funcao.descricao.utf8.count) { $0 + $1.parametros.utf8.count + $1.descricao.utf8.count }
+            guard tamanho <= Self.maximoDosServicos else { return "As funções ligadas ficaram grandes demais juntas. Desligue outra antes." }
+        }
+        s.mudar(funcao, ligada: ligada)
+        return nil
+    }
+
+    private func incluir(_ f: FerramentaServico) {
+        f.aoMudar = { [weak self] in self?.guardarServicos() }
+        ferramentas.append(f)
+    }
+
+    private func guardarServicos() { preferencias.set(try? JSONEncoder().encode(servicos.map(\.guardado)), forKey: Self.chaveDosServicos) }
 
     func ligada(_ f: any Ferramenta) -> Bool {
         switch f.ligacao {
@@ -76,6 +142,11 @@ final class CadastroDeFerramentas {
         guardar(ligadas.subtracting([f.id]))
         f.desligar()
         responderAceite(nil, para: f)
+        if let s = f as? FerramentaServico {
+            s.aoMudar = {}
+            ferramentas.removeAll { $0.id == s.id }
+            guardarServicos()
+        }
     }
 
     func responderAceite(_ aceita: Bool?, para f: any Ferramenta) {
