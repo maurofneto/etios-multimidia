@@ -15,7 +15,7 @@ struct BinoView: View {
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
-        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao
+        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas
 
         var id: String {
             switch self {
@@ -23,6 +23,7 @@ struct BinoView: View {
             case .abastecimentos: "abastecimentos"
             case .destino: "destino"
             case .conexao: "conexao"
+            case .ferramentas: "ferramentas"
             }
         }
     }
@@ -46,7 +47,12 @@ struct BinoView: View {
             .foregroundStyle(Tema.texto)
             .navigationTitle("Bino")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { aberta = .ferramentas } label: { Image(systemName: "gearshape") }.accessibilityLabel("Ferramentas")
+                }
+            }
             .safeAreaInset(edge: .bottom) { if conversa.podePerguntar { campo } }
             .sheet(item: $aberta) { tela in
                 switch tela {
@@ -58,6 +64,11 @@ struct BinoView: View {
                         EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
                     }
                 case .conexao: ConexaoView(modelo: modelo)
+                case .ferramentas:
+                    NavigationStack {
+                        FerramentasView(cadastro: modelo.ferramentas)
+                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { aberta = nil } } }
+                    }
                 }
             }
         }
@@ -85,7 +96,7 @@ struct BinoView: View {
         }
         if conversa.falas.isEmpty, conversa.podePerguntar {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Pergunte sobre o carro, os gastos ou um caminho.").foregroundStyle(Tema.secundario)
+                Text("Pergunte sobre o carro, a agenda, o clima ou um caminho.").foregroundStyle(Tema.secundario)
                 ForEach(Self.sugestoes, id: \.self) { sugestao in
                     Button { perguntar(sugestao) } label: {
                         Text(sugestao)
@@ -104,6 +115,8 @@ struct BinoView: View {
                 fala: fala, acordando: conversa.acordando,
                 abrir: { acao in Task { await abrir(acao, pelaPessoa: true) } },
                 enviarComando: { Task { await conversa.enviarComando(da: fala.id) } },
+                salvar: { r in Task { await conversa.salvar(r, da: fala.id) } },
+                conectar: { aberta = .ferramentas },
                 repetir: conversa.podePerguntar && !conversa.pensando ? { Task { await seguir(await conversa.perguntarDeNovo(fala)) } } : nil
             )
             .id(fala.id)
@@ -217,6 +230,7 @@ struct BinoView: View {
     private func seguir(_ acao: AcaoDoBino?) async {
         let texto: String? = switch conversa.falas.last?.resultado {
         case .veio(let r): r.resposta
+        case .local(let r): r.texto
         case .problema(let p): p
         case .esperando, nil: nil
         }
@@ -256,6 +270,8 @@ private struct FalaView: View {
     let acordando: Bool
     let abrir: (AcaoDoBino) -> Void
     let enviarComando: () -> Void
+    let salvar: (RascunhoDaFerramenta) -> Void
+    let conectar: () -> Void
     let repetir: (() -> Void)?
 
     var body: some View {
@@ -294,6 +310,16 @@ private struct FalaView: View {
             } else if let acao = r.acao {
                 Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
             }
+        case .local(let r):
+            // Texto puro: título de evento ou de lista não vira link nem ação.
+            Text(verbatim: r.texto).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto).textSelection(.enabled)
+            if let rascunho = r.rascunho { RascunhoView(rascunho: rascunho, salvamento: fala.salvamento, salvar: salvar) }
+            if r.faltaConectar {
+                Button("Abrir Ferramentas", action: conectar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
+                if let repetir { Button("Já conectei", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
+            } else {
+                Text("Usou: \(r.ferramenta)\(r.fonte.map { ". Dados: \($0)" } ?? "")").font(.footnote).foregroundStyle(Tema.secundario)
+            }
         case .problema(let mensagem):
             Label(mensagem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo)
             if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
@@ -314,6 +340,43 @@ private struct EstadoDoBino: View {
             .symbolEffect(.variableColor.iterative, isActive: !semMovimento)
             .frame(minHeight: 28)
             .contentShape(.rect)
+    }
+}
+
+/// O cartão já vem preenchido, e a pessoa ajusta antes de salvar.
+private struct RascunhoView: View {
+    @State var rascunho: RascunhoDaFerramenta
+    let salvamento: ModeloDaConversa.Salvamento
+    let salvar: (RascunhoDaFerramenta) -> Void
+
+    private var fechado: Bool { salvamento == .salvo || salvamento == .salvando }
+    private var pronto: Bool {
+        !rascunho.titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (rascunho.tipo == .lembrete || rascunho.quando != nil)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Group {
+                TextField("Título", text: $rascunho.titulo, axis: .vertical).textFieldStyle(.roundedBorder)
+                if let lista = rascunho.lista { Text(verbatim: "Lista: \(lista)").font(.subheadline).foregroundStyle(Tema.secundario) }
+                if let quando = rascunho.quando {
+                    DatePicker("Quando", selection: Binding { quando } set: { rascunho.quando = $0 }, displayedComponents: rascunho.temHora ? [.date, .hourAndMinute] : .date)
+                        .environment(\.locale, Locale(identifier: "pt_BR"))
+                    Toggle(rascunho.tipo == .evento ? "Com horário" : "Avisar no horário", isOn: $rascunho.temHora)
+                } else {
+                    Button("Escolher dia") { rascunho.quando = Calendar.current.date(bySetting: .minute, value: 0, of: .now) }.foregroundStyle(Tema.acao)
+                }
+            }
+            .disabled(fechado)
+            switch salvamento {
+            case .salvo:
+                Label(rascunho.tipo == .evento ? "Salvo no Calendário." : "Salvo em Lembretes.", systemImage: "checkmark.circle.fill").foregroundStyle(Tema.ok)
+            case .salvando: ProgressView()
+            case .parado, .problema:
+                if case .problema(let p) = salvamento { Text(p).foregroundStyle(Tema.perigo) }
+                Button("Salvar") { salvar(rascunho) }.buttonStyle(.borderedProminent).tint(Tema.botao).disabled(!pronto)
+            }
+        }
     }
 }
 

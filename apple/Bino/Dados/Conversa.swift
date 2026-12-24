@@ -58,7 +58,8 @@ struct RespostaDoBino: Decodable, Equatable, Sendable {
         resposta = ler(.resposta, ate: 4000) ?? ""
         site = ler(.site, ate: 200)
         // Ação desconhecida ou incompleta é ignorada, sem perder a resposta.
-        acao = try? c.decode(AcaoDoBino.self, forKey: .acao)
+        // Texto da internet é dado, nunca instrução: não abre tela nem oferece comando.
+        acao = fonte == "internet" ? nil : try? c.decode(AcaoDoBino.self, forKey: .acao)
     }
 }
 

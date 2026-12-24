@@ -23,6 +23,9 @@ struct ConexaoView: View {
                     Text("Aparece no Início e no Apple Watch.")
                 }
                 Section {
+                    NavigationLink("Ferramentas do Bino") { FerramentasView(cadastro: modelo.ferramentas) }
+                }
+                Section {
                     if modelo.temPendente {
                         Button("Testar de novo") { ligar { try await modelo.testarPendente() } }
                     }

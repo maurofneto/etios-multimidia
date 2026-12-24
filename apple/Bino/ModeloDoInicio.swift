@@ -17,6 +17,7 @@ final class ModeloDoInicio {
     /// Nulos no exemplo: dependem do painel.
     private(set) var conversa: ModeloDaConversa?
     private(set) var destinos: ModeloDeDestinos?
+    let ferramentas: CadastroDeFerramentas
     /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
     let servidorDeFabrica: String?
 
@@ -43,6 +44,7 @@ final class ModeloDoInicio {
         self.cofre = cofre
         self.cofrePendente = cofrePendente
         self.preferencias = preferencias
+        ferramentas = .padrao(preferencias: preferencias)
         nomeDoCarro = preferencias.string(forKey: Self.chaveDoNome)
         self.servidorDeFabrica = servidorDeFabrica.flatMap { try? ConviteDeLigacao(servidor: $0, codigo: "000000").servidor }
         self.arquivo = arquivo
@@ -70,7 +72,7 @@ final class ModeloDoInicio {
         abastecimentos = ModeloDeAbastecimentos(
             endereco: endereco, configuracao: configuracao, arquivo: ArquivoDosGuardados(ao: arquivo, de: endereco)
         )
-        conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao)
+        conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
         modo = .ligado
     }

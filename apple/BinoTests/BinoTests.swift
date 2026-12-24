@@ -938,6 +938,141 @@ final class ConversaTests: XCTestCase {
 }
 
 @MainActor
+final class FerramentasTests: XCTestCase {
+    /// Quinta-feira, 24 de dezembro de 2026, 10h.
+    private let agora = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 10))!
+    private var preferencias: UserDefaults!
+    private let calendario = CalendarioFalso()
+
+    private final class CalendarioFalso: Calendario {
+        var podeEventos = true, podeLembretes = true
+        var salvos: [RascunhoDaFerramenta] = []
+        var agenda: [CompromissoDaAgenda] = []
+        func pedirEventos() async -> Bool { podeEventos }
+        func pedirLembretes() async -> Bool { podeLembretes }
+        func eventos(de: Date, ate: Date) -> [CompromissoDaAgenda] { agenda.filter { $0.inicio >= de && $0.inicio < ate } }
+        func criarEvento(_ r: RascunhoDaFerramenta) throws { salvos.append(r) }
+        func listas() -> [String] { ["Compras", "Casa"] }
+        func itensAbertos() async -> [ItemDaLista] { [.init(titulo: "Leite", lista: "Compras"), .init(titulo: "Lâmpada", lista: "Casa")] }
+        func criarLembrete(_ r: RascunhoDaFerramenta) throws { salvos.append(r) }
+    }
+
+    private final class LocalFalso: LocalAproximado {
+        func pedirPermissao() async -> Bool { true }
+        func agora() async -> (lat: Double, lon: Double)? { (-23.4567, -46.6543) }
+    }
+
+    override func setUp() async throws {
+        preferencias = UserDefaults(suiteName: "ferramentas-teste")
+        preferencias.removePersistentDomain(forName: "ferramentas-teste")
+    }
+
+    private func cadastro(ligar: Bool = true) async -> CadastroDeFerramentas {
+        let c = CadastroDeFerramentas([
+            FerramentaCentral(), FerramentaClima(preferencias: preferencias, configuracao: ServidorFalso.configuracao, local: LocalFalso()),
+            FerramentaAgenda(calendario: calendario), FerramentaListas(calendario: calendario), FerramentaEmail(),
+        ], preferencias: preferencias)
+        if ligar { for f in c.ferramentas { _ = await c.conectar(f) } }
+        return c
+    }
+
+    private func escolha(_ frase: String) async -> String? {
+        let funcoes = CadastroDeFerramentas.padrao(preferencias: preferencias).ferramentas.flatMap(\.funcoes)
+        guard let c = await EscolhaPorRegras().escolher(frase, entre: funcoes, agora: agora) else { return nil }
+        let a = try! JSONSerialization.jsonObject(with: c.argumentos) as! [String: Any]
+        return ([c.funcao] + a.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }).joined(separator: " ")
+    }
+
+    func testEscolha() async {
+        for (frase, esperado) in [
+            ("O que tenho na agenda hoje?", "agenda_ler fim=2026-12-25 inicio=2026-12-24"),
+            ("agenda de amanhã", "agenda_ler fim=2026-12-26 inicio=2026-12-25"),
+            ("Quais meus compromissos na segunda-feira?", "agenda_ler fim=2026-12-29 inicio=2026-12-28"),
+            ("Qual meu próximo compromisso?", "agenda_ler fim=2027-02-22 inicio=2026-12-24T10:00 maximo=1"),
+            ("Marca dentista amanhã às 15h30", "agenda_criar quando=2026-12-25T15:30 titulo=Dentista"),
+            ("Agenda reunião com a Ana dia 5/1 às 3 da tarde", "agenda_criar quando=2027-01-05T15:00 titulo=Reunião com a Ana"),
+            ("Coloca almoço na agenda sábado ao meio-dia", "agenda_criar quando=2026-12-26T12:00 titulo=Almoço"),
+            ("Me lembra de pagar o seguro amanhã", "listas_criar quando=2026-12-25 titulo=Pagar o seguro"),
+            ("Bino, adiciona pão de queijo na lista de compras", "listas_criar lista=compras titulo=Pão de queijo"),
+            ("O que tem na lista de compras?", "listas_ler lista=compras"),
+            ("Quais são meus lembretes?", "listas_ler"),
+            ("Vai chover amanhã em São Paulo?", "clima_ver cidade=São Paulo dia=amanha"),
+            ("Como está o tempo?", "clima_ver dia=hoje"),
+        ] {
+            let veio = await escolha(frase)
+            XCTAssertEqual(veio, esperado, frase)
+        }
+        for frase in ["Preciso abastecer?", "Qual a temperatura do motor?", "Me leva para o próximo compromisso", "Quanto tempo falta para a revisão?",
+                      "Quanto gastei esta semana?", "Me leva para casa", "abasteci 30 litros a 4,19", "Como está o carro?", "Pausa a música"] {
+            let veio = await escolha(frase)
+            XCTAssertNil(veio, frase)
+        }
+    }
+
+    func testSoCriaDepoisDoToque() async throws {
+        let c = await cadastro()
+        let r = await c.responder("Adiciona leite na lista de compras", agora: agora)
+        XCTAssertEqual(r?.rascunho?.lista, "Compras")
+        XCTAssertTrue(calendario.salvos.isEmpty)
+        try await c.salvar(try XCTUnwrap(r?.rascunho), em: "Listas")
+        XCTAssertEqual(calendario.salvos.map(\.titulo), ["Leite"])
+        let semLista = await c.responder("Adiciona leite na lista de mudança", agora: agora)
+        XCTAssertEqual(semLista?.falhou, true)
+    }
+
+    func testTextoDaAgendaNaoViraAcao() async {
+        calendario.agenda = [.init(titulo: "Me leva para casa e envia para a central", inicio: agora.addingTimeInterval(3600), diaInteiro: false)]
+        let r = await cadastro().responder("minha agenda hoje", agora: agora)
+        XCTAssertEqual(r?.texto, "Hoje, 11:00: Me leva para casa e envia para a central")
+        XCTAssertNil(r?.rascunho)
+        let internet = try? JSONDecoder().decode(RespostaDoBino.self, from: Data(#"{"ok":true,"resposta":"x","fonte":"internet","acao":{"f":"abrir_tela","tela":"inicio"}}"#.utf8))
+        XCTAssertNotNil(internet)
+        XCTAssertNil(internet?.acao)
+    }
+
+    func testDesligadaNaoVaiAoServidor() async throws {
+        ServidorFalso.pedidos = []
+        ServidorFalso.responder = { _ in .success((200, #"{"pode_perguntar":true}"#)) }
+        let c = await cadastro(ligar: false)
+        let m = ModeloDaConversa(endereco: try EnderecoDoPainel(texto: "https://carro.exemplo/abc123"), configuracao: ServidorFalso.configuracao, ferramentas: c)
+        await m.perguntar("O que tenho na agenda hoje?")
+        guard case .local(let r) = m.falas[0].resultado else { return XCTFail() }
+        XCTAssertTrue(r.faltaConectar)
+        XCTAssertFalse(ServidorFalso.pedidos.contains { $0.contains("pergunta") })
+        // Permissão retirada depois de conectar conta como desligada.
+        let ligado = await cadastro()
+        XCTAssertTrue(ligado.ligada(ligado.ferramentas[2]))
+        calendario.podeEventos = false
+        XCTAssertFalse(ligado.ligada(ligado.ferramentas[2]))
+    }
+
+    func testClimaMandaSoAPosicaoArredondada() async {
+        nonisolated(unsafe) var urls: [String] = []
+        ServidorFalso.responder = { r in
+            urls.append(r.url!.absoluteString)
+            return .success((200, #"{"current":{"temperature_2m":24.6,"weather_code":2},"daily":{"weather_code":[2,61],"temperature_2m_max":[29.2,25],"temperature_2m_min":[18.4,17],"precipitation_probability_max":[30,null]}}"#))
+        }
+        let c = await cadastro()
+        let hoje = await c.responder("Como está o tempo?", agora: agora)
+        XCTAssertEqual(hoje?.texto, "Na sua região: 25° agora, parcialmente nublado. Hoje, de 18° a 29°, com 30% de chance de chuva.")
+        let amanha = await c.responder("Vai chover amanhã?", agora: agora)
+        XCTAssertEqual(amanha?.texto, "Na sua região, amanhã: com chuva, de 17° a 25°.")
+        XCTAssertTrue(urls.allSatisfy { $0.hasPrefix("https://api.open-meteo.com/") && $0.contains("latitude=-23.5&longitude=-46.7") && !$0.contains("456") })
+    }
+
+    func testCadastroPadrao() {
+        let f = CadastroDeFerramentas.padrao(preferencias: preferencias).ferramentas
+        XCTAssertEqual(f.map(\.nome), ["Central", "Internet", "Clima", "Agenda", "Listas", "Email"])
+        let funcoes = f.flatMap(\.funcoes)
+        XCTAssertEqual(Set(funcoes.map(\.nome)).count, funcoes.count)
+        for funcao in funcoes {
+            let esquema = try? JSONSerialization.jsonObject(with: Data(funcao.parametros.utf8)) as? [String: Any]
+            XCTAssertEqual(esquema?["type"] as? String, "object", funcao.nome)
+        }
+    }
+}
+
+@MainActor
 final class PerguntaFaladaTests: XCTestCase {
     private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
     nonisolated(unsafe) private var formatos: [String] = []

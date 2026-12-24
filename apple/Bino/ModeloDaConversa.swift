@@ -6,8 +6,10 @@ import Observation
 final class ModeloDaConversa {
     enum EnvioDeComando: Equatable { case parado, enviando, aguardando, terminou(ComandoEnviado.Estado), problema(String) }
 
+    enum Salvamento: Equatable { case parado, salvando, salvo, problema(String) }
+
     struct Fala: Identifiable, Equatable {
-        enum Resultado: Equatable { case esperando, veio(RespostaDoBino), problema(String) }
+        enum Resultado: Equatable { case esperando, veio(RespostaDoBino), local(RespostaLocal), problema(String) }
 
         let id = UUID()
         var pergunta: String
@@ -17,6 +19,7 @@ final class ModeloDaConversa {
         var audio: Data?
         var resultado = Resultado.esperando
         var comando = EnvioDeComando.parado
+        var salvamento = Salvamento.parado
     }
 
     private(set) var situacao: SituacaoDoBino?
@@ -27,11 +30,13 @@ final class ModeloDaConversa {
     @ObservationIgnored private let envio: EnvioAoPainel
     @ObservationIgnored private let comandos: ClienteDeComandos
     @ObservationIgnored private let consulta: Duration
+    @ObservationIgnored private let ferramentas: CadastroDeFerramentas?
     /// Guardado quando não se sabe se chegou: a nova tentativa repete o mesmo pedido.
     @ObservationIgnored private var incertos: [Fala.ID: PedidoDeComando] = [:]
     @ObservationIgnored private var encerrado = false
 
-    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, consulta: Duration = .seconds(2)) {
+    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, consulta: Duration = .seconds(2), ferramentas: CadastroDeFerramentas? = nil) {
+        self.ferramentas = ferramentas
         self.consulta = consulta
         cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
         comandos = ClienteDeComandos(endereco: endereco, configuracao: configuracao)
@@ -89,6 +94,11 @@ final class ModeloDaConversa {
     }
 
     private func responder(_ fala: Fala) async -> AcaoDoBino? {
+        // As ferramentas do iPhone vêm antes: agenda, listas e clima não passam pelo servidor.
+        if fala.audio == nil, let local = await ferramentas?.responder(fala.pergunta) {
+            if let i = falas.firstIndex(where: { $0.id == fala.id }) { falas[i].resultado = .local(local) }
+            return nil
+        }
         var resultado: Fala.Resultado
         do {
             let r = if let audio = fala.audio {
@@ -103,6 +113,13 @@ final class ModeloDaConversa {
             if erro == .semPermissao { situacao?.pode_perguntar = false }
             resultado = .problema(erro.mensagemDaConversa)
         }
+        // Pergunta gravada só vira texto no servidor: com o texto, as ferramentas do iPhone têm a vez.
+        if fala.audio != nil, case .veio(let r) = resultado, let ouvido = r.texto, let local = await ferramentas?.responder(ouvido) {
+            if let i = falas.firstIndex(where: { $0.id == fala.id }) {
+                (falas[i].pergunta, falas[i].audio, falas[i].resultado) = (ouvido, nil, .local(local))
+            }
+            return nil
+        }
         guard !encerrado, let i = falas.firstIndex(where: { $0.id == fala.id }) else { return nil }
         falas[i].resultado = resultado
         if case .veio(let r) = resultado {
@@ -111,6 +128,19 @@ final class ModeloDaConversa {
         }
         if case .veio(let r) = resultado { return r.acao }
         return nil
+    }
+
+    /// Chamado só pelo toque em "Salvar", com o que a pessoa conferiu.
+    func salvar(_ rascunho: RascunhoDaFerramenta, da id: Fala.ID) async {
+        guard let ferramentas, let i = falas.firstIndex(where: { $0.id == id }), case .local(let r) = falas[i].resultado, r.rascunho != nil,
+              falas[i].salvamento != .salvando, falas[i].salvamento != .salvo
+        else { return }
+        falas[i].salvamento = .salvando
+        var fim = Salvamento.salvo
+        do { try await ferramentas.salvar(rascunho, em: r.ferramenta) } catch {
+            fim = .problema((error as? FalhaDaFerramenta)?.mensagem ?? "Não consegui salvar. Tente de novo.")
+        }
+        if let i = falas.firstIndex(where: { $0.id == id }) { falas[i].salvamento = fim }
     }
 
     /// Chamado só pelo toque da pessoa. Acompanha até a central responder ou o comando vencer.

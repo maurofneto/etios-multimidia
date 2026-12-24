@@ -49,6 +49,9 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - "Ver no Mapas" usa `/v3/estacionado`, que tem permissão própria no painel. Sem ela, o Início continua funcionando.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - A pergunta por voz vira texto no próprio iPhone. Se ele não reconhecer pt-BR sozinho, ou sem a permissão de Reconhecimento de Fala, a gravação vai só ao servidor do carro, que não a guarda, e a tela avisa.
+- Agenda, Listas e Clima funcionam no iPhone, e a pessoa conecta cada um em Ferramentas. As perguntas sobre eles não vão ao servidor do carro, a não ser quando a pergunta foi gravada para ele transcrever. O Open-Meteo recebe só a cidade ou a posição arredondada para uma casa decimal.
+- Eventos e lembretes só são criados com o toque em Salvar. O app não apaga nem muda os que já existem.
+- Para acrescentar uma ferramenta, crie um tipo que siga `Ferramenta` em `Bino/Ferramentas/` e registre em `CadastroDeFerramentas.padrao`. Os parâmetros são JSON Schema, e quem escolhe a ferramenta fica atrás de `EscolheFerramenta`.
 - O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro.
 
 ## Bino e Enviar destino
