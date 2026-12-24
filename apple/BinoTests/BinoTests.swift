@@ -36,6 +36,49 @@ final class EnderecoTests: XCTestCase {
     }
 }
 
+final class ConviteTests: XCTestCase {
+    func testQRValido() throws {
+        let c = try ConviteDeLigacao(qr: "HTTPS://Carro.Exemplo:8443/parear/abcd1234")
+        XCTAssertEqual(c.servidor, "carro.exemplo:8443")
+        XCTAssertEqual(c.url?.absoluteString, "https://carro.exemplo:8443/parear/ABCD1234")
+        XCTAssertEqual(c.endereco(comToken: "token_novo-1")?.segredo, "https://carro.exemplo:8443/token_novo-1")
+        for ruim in ["", "curto", "a/b/c/d/e/f", "com espaço", "..%2F..%2Fabc"] { XCTAssertNil(c.endereco(comToken: ruim), ruim) }
+    }
+
+    func testQRDeOutraCoisa() {
+        for qr in ["", "texto", "WIFI:S:casa;;", "http://carro.exemplo/parear/ABCD1234", "https://carro.exemplo/parear/ABCD123",
+                   "https://carro.exemplo/parear/ABCD12345", "https://carro.exemplo/parear/ABCD-123", "https://carro.exemplo/parear/ABCD1234/",
+                   "https://carro.exemplo//parear/ABCD1234", "https://carro.exemplo/x/parear/ABCD1234", "https://carro.exemplo/PAREAR/ABCD1234",
+                   "https://carro.exemplo/parear/ABCD1234?a=1", "https://carro.exemplo/parear/ABCD1234#a", "https://u:s@carro.exemplo/parear/ABCD1234",
+                   "https://carro.exemplo/parear/ÁBCD1234", "https://cаrro.exemplo/parear/ABCD1234", "https:///parear/ABCD1234"] {
+            XCTAssertThrowsError(try ConviteDeLigacao(qr: qr), qr) { XCTAssertEqual($0 as? ConviteDeLigacao.Invalido, .outroQR, qr) }
+        }
+    }
+
+    func testCodigoDigitado() throws {
+        for codigo in ["ABCD1234", "abcd-1234", " ab cd 12 34\n", "ABCD–1234", "a-b-c-d-1-2-3-4"] {
+            let c = try ConviteDeLigacao(servidor: " Carro.Exemplo ", codigo: codigo)
+            XCTAssertEqual(c.url?.absoluteString, "https://carro.exemplo/parear/ABCD1234", codigo)
+        }
+        XCTAssertEqual(try ConviteDeLigacao(servidor: "https://carro.exemplo/", codigo: "ABCD1234").servidor, "carro.exemplo")
+        XCTAssertEqual(["", "abc", "abcd", "abcde", "abcd-", "ab cd-efgh"].map(ConviteDeLigacao.formatar),
+                       ["", "ABC", "ABCD", "ABCD-E", "ABCD", "ABCD-EFGH"])
+        for codigo in ["", "ABCD123", "ABCD12345", "ABCD/234", "ABCD123É"] {
+            XCTAssertThrowsError(try ConviteDeLigacao(servidor: "carro.exemplo", codigo: codigo), codigo) { XCTAssertEqual($0 as? ConviteDeLigacao.Invalido, .codigo) }
+        }
+        for servidor in ["", "carro", "http://carro.exemplo", "carro.exemplo/token", "u@carro.exemplo", "carro..exemplo", "carro exemplo.com", "carro.exemplo?a"] {
+            XCTAssertThrowsError(try ConviteDeLigacao(servidor: servidor, codigo: "ABCD1234"), servidor) { XCTAssertEqual($0 as? ConviteDeLigacao.Invalido, .servidor) }
+        }
+    }
+
+    func testCodigoNuncaApareceEmTexto() throws {
+        let c = try ConviteDeLigacao(qr: "https://carro.exemplo/parear/ABCD1234")
+        var despejo = ""
+        dump(c, to: &despejo)
+        for texto in ["\(c)", String(reflecting: c), despejo] { XCTAssertFalse(texto.contains("ABCD1234")) }
+    }
+}
+
 final class LeituraDoJSONTests: XCTestCase {
     private let agora = Date(timeIntervalSince1970: 2_000_000)
     private func json<T: Decodable>(_ t: T.Type, _ s: String) throws -> T { try JSONDecoder().decode(t, from: Data(s.utf8)) }
@@ -175,10 +218,12 @@ private final class CofreFalso: CofreDoEndereco, @unchecked Sendable {
 final class ConexaoTests: XCTestCase {
     private let texto = "https://carro.exemplo/abc123"
     private var cofre = CofreFalso()
+    private var pendente = CofreFalso()
+    private let preferencias = UserDefaults(suiteName: "testes-do-bino")!
     private var arquivo = ArquivoDaUltimaLeitura(url: .temporaryDirectory.appending(path: UUID().uuidString))
 
     private func modelo() -> ModeloDoInicio {
-        ModeloDoInicio(cofre: cofre, arquivo: arquivo, configuracao: ServidorFalso.configuracao)
+        ModeloDoInicio(cofre: cofre, cofrePendente: pendente, preferencias: preferencias, arquivo: arquivo, configuracao: ServidorFalso.configuracao)
     }
 
     private func responderTudo() {
@@ -196,7 +241,10 @@ final class ConexaoTests: XCTestCase {
         }
     }
 
-    override func setUp() async throws { ServidorFalso.pedidos = [] }
+    override func setUp() async throws {
+        ServidorFalso.pedidos = []
+        preferencias.removePersistentDomain(forName: "testes-do-bino")
+    }
     override func tearDown() async throws { arquivo.apagar() }
 
     func testLigaSoComRespostaValida() async throws {
@@ -264,6 +312,136 @@ final class ConexaoTests: XCTestCase {
         XCTAssertNil(cofre.salvo)
         XCTAssertNil(arquivo.ler())
         XCTAssertEqual(m.modo, .exemplo)
+    }
+
+    // MARK: Ligação por código
+
+    private let convite = try! ConviteDeLigacao(qr: "https://novo.exemplo/parear/ABCD1234")
+    private let post = "POST /parear/ABCD1234"
+
+    /// Responde o POST com `troca`; o resto segue como estava.
+    private func responderTroca(_ troca: Result<(Int, String), URLError>) {
+        let resto = ServidorFalso.responder
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? troca : resto($0) }
+    }
+
+    func testCodigoLigaEGuardaSoOServidor() async throws {
+        responderTudo()
+        nonisolated(unsafe) var pedido: URLRequest?
+        let resto = ServidorFalso.responder
+        ServidorFalso.responder = { r in
+            guard r.httpMethod == "POST" else { return resto(r) }
+            pedido = r
+            return .success((200, #"{"token":"token-novo_1"}"#))
+        }
+        let m = modelo()
+        try await m.ligar(convite: convite)
+        XCTAssertEqual(cofre.salvo?.segredo, "https://novo.exemplo/token-novo_1")
+        XCTAssertNil(pendente.salvo)
+        XCTAssertFalse(m.temPendente)
+        XCTAssertEqual(m.modo, .ligado)
+        XCTAssertEqual(modelo().ultimoServidor, "novo.exemplo")
+        XCTAssertEqual(pedido?.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let corpo = try XCTUnwrap(pedido?.httpBodyStream)
+        corpo.open()
+        var bytes = [UInt8](repeating: 0, count: 200)
+        let n = corpo.read(&bytes, maxLength: 200)
+        XCTAssertEqual(String(decoding: bytes.prefix(n), as: UTF8.self), #"{"nome":"iPhone"}"#)
+        XCTAssertEqual(ServidorFalso.pedidos.first, post)
+        XCTAssertEqual(ServidorFalso.pedidos.filter { $0.hasPrefix("POST") }.count, 1)
+        XCTAssertTrue(Set(ServidorFalso.pedidos.dropFirst()).isSubset(of: Set(RotaDoPainel.allCases.map { "GET /token-novo_1/" + $0.rawValue })))
+    }
+
+    func testTrocaRecusadaNaoMudaNada() async throws {
+        let antigo = try EnderecoDoPainel(texto: texto)
+        cofre.salvo = antigo
+        let m = modelo()
+        let casos: [(Result<(Int, String), URLError>, any Error)] = [
+            (.success((404, "")), ErroDaLigacao.codigoRecusado), (.success((429, "")), ErroDaLigacao.muitasTentativas),
+            (.success((500, "")), ErroDaLigacao.semResposta(.foraDoAr)), (.success((302, "")), ErroDoPainel.respostaInvalida),
+            (.success((200, "<html>")), ErroDoPainel.respostaInvalida), (.success((200, "{}")), ErroDoPainel.respostaInvalida),
+            (.success((200, #"{"token":""}"#)), ErroDoPainel.respostaInvalida),
+            (.success((200, #"{"token":"../torque/abc"}"#)), ErroDoPainel.respostaInvalida),
+            (.failure(URLError(.notConnectedToInternet)), ErroDaLigacao.semResposta(.semInternet)),
+        ]
+        for (resposta, esperado) in casos {
+            ServidorFalso.pedidos = []
+            ServidorFalso.responder = { _ in resposta }
+            do { try await m.ligar(convite: convite); XCTFail("deveria falhar") } catch {
+                XCTAssertEqual(String(reflecting: error), String(reflecting: esperado))
+            }
+            XCTAssertEqual(ServidorFalso.pedidos, [post])
+            XCTAssertEqual(cofre.salvo, antigo)
+            XCTAssertNil(pendente.salvo)
+            XCTAssertFalse(m.ligando)
+        }
+    }
+
+    func testLeituraDuplaFazUmPOSTSo() async throws {
+        responderTudo()
+        responderTroca(.success((200, #"{"token":"token-novo_1"}"#)))
+        let m = modelo(), convite = convite
+        let leituras = (1...2).map { _ in Task { try await m.ligar(convite: convite) } }
+        for leitura in leituras { _ = await leitura.result }
+        XCTAssertEqual(ServidorFalso.pedidos.filter { $0.hasPrefix("POST") }, [post])
+        XCTAssertEqual(m.modo, .ligado)
+    }
+
+    func testFecharATelaNaoPerdeOToken() async throws {
+        responderTudo()
+        responderTroca(.success((200, #"{"token":"token-novo_1"}"#)))
+        let m = modelo(), convite = convite
+        let tela = Task { try await m.ligar(convite: convite) }
+        await Task.yield()
+        tela.cancel()
+        try await tela.value
+        XCTAssertEqual(cofre.salvo?.segredo, "https://novo.exemplo/token-novo_1")
+    }
+
+    func testTrocaDeEnderecoSoDepoisDoTeste() async throws {
+        responderTudo()
+        let m = modelo()
+        try await m.ligar(texto: texto)
+        let antigo = cofre.salvo
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? .success((200, #"{"token":"token-novo_1"}"#)) : .failure(URLError(.timedOut)) }
+        do { try await m.ligar(convite: convite); XCTFail("deveria falhar") } catch {
+            XCTAssertEqual(error as? ErroDaLigacao, .guardadoSemTeste(.foraDoAr))
+        }
+        XCTAssertEqual(cofre.salvo, antigo)
+        XCTAssertEqual(m.estado?.autonomiaKm, 175)
+        XCTAssertEqual(pendente.salvo?.segredo, "https://novo.exemplo/token-novo_1")
+
+        // Reaberto, ainda oferece o teste e não repete o POST.
+        let reaberto = modelo()
+        XCTAssertTrue(reaberto.temPendente)
+        ServidorFalso.pedidos = []
+        responderTudo()
+        try await reaberto.testarPendente()
+        XCTAssertEqual(cofre.salvo?.segredo, "https://novo.exemplo/token-novo_1")
+        XCTAssertNil(pendente.salvo)
+        XCTAssertFalse(reaberto.temPendente)
+        XCTAssertFalse(ServidorFalso.pedidos.contains { $0.hasPrefix("POST") })
+    }
+
+    func testTokenRecusadoNoTesteEDescartado() async throws {
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? .success((200, #"{"token":"token-novo_1"}"#)) : .success((404, "")) }
+        let m = modelo()
+        do { try await m.ligar(convite: convite); XCTFail("deveria falhar") } catch { XCTAssertEqual(error as? ErroDoPainel, .recusado) }
+        XCTAssertNil(cofre.salvo)
+        XCTAssertNil(pendente.salvo)
+        XCTAssertEqual(m.modo, .exemplo)
+    }
+
+    func testPrimeiraLigacaoSemRedeFicaComOToken() async throws {
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? .success((200, #"{"token":"token-novo_1"}"#)) : .failure(URLError(.timedOut)) }
+        let m = modelo()
+        do { try await m.ligar(convite: convite); XCTFail("deveria falhar") } catch {
+            XCTAssertEqual(error as? ErroDaLigacao, .guardadoSemTeste(.foraDoAr))
+        }
+        XCTAssertEqual(cofre.salvo?.segredo, "https://novo.exemplo/token-novo_1")
+        XCTAssertEqual(m.modo, .ligado)
+        XCTAssertEqual(m.erro, .foraDoAr)
+        XCTAssertNil(m.estado)
     }
 
     func testCofreFechadoNaoMostraExemplo() async {

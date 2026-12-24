@@ -32,11 +32,17 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
         segredo = url.absoluteString
     }
 
+    /// Só o host, com a porta quando houver. Não é segredo.
+    var servidor: String {
+        let partes = URLComponents(string: segredo)
+        return (partes?.host ?? "") + (partes?.port.map { ":\($0)" } ?? "")
+    }
+
     func url(de rota: RotaDoPainel) -> URL? {
         URL(string: segredo + "/" + rota.rawValue)
     }
 
-    private static func aceitaSemCriptografia(_ host: String) -> Bool {
+    static func aceitaSemCriptografia(_ host: String) -> Bool {
         #if DEBUG
         ["localhost", "127.0.0.1"].contains(host)
         #else
@@ -49,7 +55,7 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
     var customMirror: Mirror { Mirror(self, children: [:]) }
 }
 
-/// As únicas rotas que o app pode chamar, todas só de leitura.
+/// As únicas rotas que o `ClienteDoPainel` pode chamar, todas só de leitura.
 enum RotaDoPainel: String, CaseIterable, Sendable {
     case ultima
     case tanque = "v3/tanque"

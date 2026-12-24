@@ -8,8 +8,16 @@ final class ModeloDoInicio {
     private(set) var modo = Modo.exemplo
     private(set) var estado: EstadoDoCarro?
     private(set) var erro: ErroDoPainel?
+    /// Trocando ou testando um endereço. Só uma ligação por vez, para o código não ser gasto duas vezes.
+    private(set) var ligando = false
+    /// Há um endereço recebido por código que ainda não passou no teste.
+    private(set) var temPendente = false
+    /// Último servidor ligado, sem token, para já preencher o campo.
+    private(set) var ultimoServidor: String
 
     @ObservationIgnored private let cofre: any CofreDoEndereco
+    @ObservationIgnored private let cofrePendente: any CofreDoEndereco
+    @ObservationIgnored private let preferencias: UserDefaults
     @ObservationIgnored private let arquivo: ArquivoDaUltimaLeitura
     @ObservationIgnored private let configuracao: URLSessionConfiguration
     @ObservationIgnored private let watch: EnvioAoWatch?
@@ -20,17 +28,25 @@ final class ModeloDoInicio {
 
     init(
         cofre: any CofreDoEndereco = CofreNoKeychain(),
+        cofrePendente: any CofreDoEndereco = CofreNoKeychain.pendente,
+        preferencias: UserDefaults = .standard,
         arquivo: ArquivoDaUltimaLeitura = .padrao,
         configuracao: URLSessionConfiguration = ClienteDoPainel.configuracaoPadrao,
         watch: EnvioAoWatch? = nil
     ) {
         self.cofre = cofre
+        self.cofrePendente = cofrePendente
+        self.preferencias = preferencias
+        ultimoServidor = preferencias.string(forKey: Self.chaveDoServidor) ?? ""
         self.arquivo = arquivo
         self.configuracao = configuracao
         self.watch = watch
         watch?.ativar()
         abrirCofre()
+        temPendente = (try? cofrePendente.ler()) != nil
     }
+
+    private static let chaveDoServidor = "ultimoServidor"
 
     private func abrirCofre() {
         do {
@@ -80,14 +96,68 @@ final class ModeloDoInicio {
         if minha == geracao { emAndamento = nil }
     }
 
-    /// Só salva depois que o painel responde.
+    /// Endereço completo colado. Só salva depois que o painel responde.
     func ligar(texto: String) async throws {
         let endereco = try EnderecoDoPainel(texto: texto)
+        try await umaPorVez {
+            try await self.testar(endereco)
+            try await self.ativar(endereco)
+        }
+    }
+
+    /// Código lido do QR ou digitado. O servidor gasta o código ao responder, então o token é guardado antes do teste.
+    func ligar(convite: ConviteDeLigacao) async throws {
+        try await umaPorVez {
+            let endereco = try await TrocaDoCodigo(configuracao: self.configuracao).trocar(convite)
+            try self.cofrePendente.salvar(endereco)
+            self.temPendente = true
+            try await self.usarPendente(endereco)
+        }
+    }
+
+    func testarPendente() async throws {
+        try await umaPorVez {
+            guard let endereco = try self.cofrePendente.ler() else { return self.temPendente = false }
+            try await self.usarPendente(endereco)
+        }
+    }
+
+    /// Roda até o fim mesmo se a tela fechar: parar no meio perderia o token de um código já gasto.
+    private func umaPorVez(_ acao: @escaping @MainActor () async throws -> Void) async throws {
+        guard !ligando else { throw CancellationError() }
+        ligando = true
+        defer { ligando = false }
+        try await Task { try await acao() }.value
+    }
+
+    private func usarPendente(_ endereco: EnderecoDoPainel) async throws {
+        do {
+            try await testar(endereco)
+        } catch let erro as ErroDoPainel {
+            switch erro {
+            case .recusado, .respostaInvalida:
+                apagarPendente()
+                throw erro
+            case .semInternet, .foraDoAr, .conexaoInsegura, .cofre:
+                // Sem outro endereço em uso não há o que preservar: fica com o novo.
+                if modo == .exemplo { try await ativar(endereco) }
+                throw ErroDaLigacao.guardadoSemTeste(erro)
+            }
+        }
+        try await ativar(endereco)
+    }
+
+    private func testar(_ endereco: EnderecoDoPainel) async throws {
         let teste = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
         defer { teste.encerrar() }
         _ = try await teste.ler(.ultima, como: Resposta.Ultima.self)
-        try Task.checkCancellation()
+    }
+
+    private func ativar(_ endereco: EnderecoDoPainel) async throws {
         try cofre.salvar(endereco)
+        apagarPendente()
+        ultimoServidor = endereco.servidor
+        preferencias.set(ultimoServidor, forKey: Self.chaveDoServidor)
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         usar(endereco)
@@ -95,8 +165,16 @@ final class ModeloDoInicio {
         await atualizar(completo: true)
     }
 
+    private func apagarPendente() {
+        try? cofrePendente.apagar()
+        temPendente = (try? cofrePendente.ler()) != nil
+    }
+
     func desligar() async throws {
+        guard !ligando else { throw CancellationError() }
         try cofre.apagar()
+        try cofrePendente.apagar()
+        temPendente = false
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         trocarLeitor(LeitorDeExemplo())

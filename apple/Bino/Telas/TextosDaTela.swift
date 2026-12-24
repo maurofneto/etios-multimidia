@@ -23,6 +23,27 @@ extension EnderecoDoPainel.Invalido {
     }
 }
 
+extension ConviteDeLigacao.Invalido {
+    var mensagem: String {
+        switch self {
+        case .outroQR: "Este não é o código do painel."
+        case .servidor: "Digite só o endereço do painel, como carro.exemplo.com, sem nada depois."
+        case .codigo: "O código tem 8 letras ou números, como ABCD-EFGH."
+        }
+    }
+}
+
+extension ErroDaLigacao {
+    var mensagem: String {
+        switch self {
+        case .codigoRecusado: "O código venceu, já foi usado ou está errado. Gere outro no painel do carro."
+        case .muitasTentativas: "Foram muitas tentativas. Espere alguns minutos e gere outro código."
+        case .semResposta(let erro): "\(erro.mensagem) Tente de novo. Se o código não servir mais, gere outro no painel."
+        case .guardadoSemTeste(let erro): "O endereço novo está guardado, mas falta testar. \(erro.mensagem)"
+        }
+    }
+}
+
 extension EstadoDoCarro {
     func textoDaSituacao(em agora: Date, falado: Bool = false) -> String {
         switch situacao(em: agora) {

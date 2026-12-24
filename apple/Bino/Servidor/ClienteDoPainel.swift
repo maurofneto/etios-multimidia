@@ -76,7 +76,7 @@ struct ClienteDoPainel: Sendable {
 }
 
 /// O painel responde direto. Seguir um redirecionamento poderia levar o token a outro lugar.
-private final class SemRedirecionamento: NSObject, URLSessionTaskDelegate {
+final class SemRedirecionamento: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void

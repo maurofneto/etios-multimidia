@@ -11,6 +11,7 @@
 		090C4F795954DE133DA312FD /* InicioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5691292D8338E2D3580A0E96 /* InicioView.swift */; };
 		0C169C90426503DBDD5D58E0 /* ReceptorDoIPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B125055EA6A3804DAEE76C /* ReceptorDoIPhone.swift */; };
 		0E7F47D1DF70ABEEF21DCDE3 /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8BD7AA5638E93F2B8452EA /* Tema.swift */; };
+		16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */; };
 		1E099A76C0C6C79F224ABF91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A4F78CEB04B5510B304A2D73 /* Assets.xcassets */; };
 		1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */; };
 		28D9BF66FD85321D7EA070C2 /* EnvioAoWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D0CA21BE6F7EF790BAF25B /* EnvioAoWatch.swift */; };
@@ -27,7 +28,9 @@
 		C07CC2A07C2A4198FF1E5E31 /* Textos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895F1F61B04BC104EC6D13D6 /* Textos.swift */; };
 		C19372F88404EBD207A9C333 /* TextosDaTela.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C4B9CFAB3F4B7E80C57E04 /* TextosDaTela.swift */; };
 		C61A054DDB03D68CE1F66202 /* CofreDoEndereco.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6EF8EB30CFF5CC54D7A37CF /* CofreDoEndereco.swift */; };
+		D43C40EDB9CA7D48879A52ED /* ConviteDeLigacao.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */; };
 		D6A04153F756984EB2482E82 /* ConexaoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D00D96DDE1637B011068CA /* ConexaoView.swift */; };
+		DA6F0B98D7578AA8696B1096 /* TrocaDoCodigo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */; };
 		DB71D33AB02626138316085D /* BinoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF24AA7AD85F8FDAE42B895 /* BinoWatchApp.swift */; };
 		E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 784357A67D84AE10F0229584 /* ModeloDoInicio.swift */; };
 		E498F4CD4892C52EDA420220 /* ResumoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA18A77D8FFA2C5A98CDBC1 /* ResumoView.swift */; };
@@ -71,6 +74,7 @@
 		157020A918DCD647E714DC82 /* BinoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoApp.swift; sourceTree = "<group>"; };
 		1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDoPainel.swift; sourceTree = "<group>"; };
 		231B20B69078823B71A54985 /* Respostas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Respostas.swift; sourceTree = "<group>"; };
+		34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDeQR.swift; sourceTree = "<group>"; };
 		41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnderecoDoPainel.swift; sourceTree = "<group>"; };
 		5691292D8338E2D3580A0E96 /* InicioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InicioView.swift; sourceTree = "<group>"; };
 		6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDoServidor.swift; sourceTree = "<group>"; };
@@ -83,7 +87,9 @@
 		87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDoCarro.swift; sourceTree = "<group>"; };
 		88C4B9CFAB3F4B7E80C57E04 /* TextosDaTela.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextosDaTela.swift; sourceTree = "<group>"; };
 		895F1F61B04BC104EC6D13D6 /* Textos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Textos.swift; sourceTree = "<group>"; };
+		8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConviteDeLigacao.swift; sourceTree = "<group>"; };
 		90D00D96DDE1637B011068CA /* ConexaoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConexaoView.swift; sourceTree = "<group>"; };
+		93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrocaDoCodigo.swift; sourceTree = "<group>"; };
 		985B0F1412427C643D67F2A9 /* ResumoParaWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumoParaWatch.swift; sourceTree = "<group>"; };
 		9913A0FBEE09519DE2EC2426 /* BinoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoTests.swift; sourceTree = "<group>"; };
 		A4F78CEB04B5510B304A2D73 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -129,9 +135,11 @@
 			children = (
 				1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */,
 				A6EF8EB30CFF5CC54D7A37CF /* CofreDoEndereco.swift */,
+				8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */,
 				41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */,
 				6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */,
 				231B20B69078823B71A54985 /* Respostas.swift */,
+				93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */,
 			);
 			path = Servidor;
 			sourceTree = "<group>";
@@ -155,6 +163,7 @@
 			children = (
 				90D00D96DDE1637B011068CA /* ConexaoView.swift */,
 				5691292D8338E2D3580A0E96 /* InicioView.swift */,
+				34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */,
 				88C4B9CFAB3F4B7E80C57E04 /* TextosDaTela.swift */,
 			);
 			path = Telas;
@@ -350,11 +359,13 @@
 				EBA7890D2BB02526333F1700 /* ClienteDoPainel.swift in Sources */,
 				C61A054DDB03D68CE1F66202 /* CofreDoEndereco.swift in Sources */,
 				D6A04153F756984EB2482E82 /* ConexaoView.swift in Sources */,
+				D43C40EDB9CA7D48879A52ED /* ConviteDeLigacao.swift in Sources */,
 				4CC0C0C1D48E2662027BD2B5 /* EnderecoDoPainel.swift in Sources */,
 				28D9BF66FD85321D7EA070C2 /* EnvioAoWatch.swift in Sources */,
 				70D36C7C972F4A6E5982C05A /* EstadoDoCarro.swift in Sources */,
 				090C4F795954DE133DA312FD /* InicioView.swift in Sources */,
 				004DDB81EFC1ABB5194CDA61 /* LeitorDeExemplo.swift in Sources */,
+				16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */,
 				46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */,
 				1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */,
 				E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */,
@@ -363,6 +374,7 @@
 				0E7F47D1DF70ABEEF21DCDE3 /* Tema.swift in Sources */,
 				FA6A1E4F17E9981CE23EBC6D /* Textos.swift in Sources */,
 				C19372F88404EBD207A9C333 /* TextosDaTela.swift in Sources */,
+				DA6F0B98D7578AA8696B1096 /* TrocaDoCodigo.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -389,6 +401,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Bino;
+				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR Code do painel para ligar o app ao carro. Nenhuma imagem é guardada.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -594,6 +607,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Suporte/Debug-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Bino;
+				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR Code do painel para ligar o app ao carro. Nenhuma imagem é guardada.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (

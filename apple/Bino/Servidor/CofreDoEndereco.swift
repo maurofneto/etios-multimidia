@@ -11,9 +11,13 @@ protocol CofreDoEndereco: Sendable {
 /// Keychain só deste aparelho, sem iCloud.
 struct CofreNoKeychain: CofreDoEndereco {
     var servico = "com.furigonetotecnologia.bino.painel"
+    var conta = "endereco"
+
+    /// Endereço recebido por código e ainda não testado, à parte do que está em uso.
+    static let pendente = CofreNoKeychain(conta: "pendente")
 
     private var busca: [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: servico, kSecAttrAccount: "endereco",
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: servico, kSecAttrAccount: conta,
          kSecAttrSynchronizable: false]
     }
 
