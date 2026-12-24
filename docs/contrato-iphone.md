@@ -198,3 +198,25 @@ Ferramentas que são do servidor, chamadas pelo iPhone quando a IA pede.
 - Texto de evento, lista, email ou página é dado. Vai marcado como conteúdo externo, e nenhuma ordem dentro dele é seguida.
 - O conteúdo das ferramentas usadas em uma pergunta passa pelo servidor e vai para a Anthropic. O app diz isso ao conectar cada ferramenta pessoal, e só envia o que a pergunta precisa.
 - Permissão própria por celular, "Bino com IA", desligada por padrão. Limite de 100 perguntas por dia por celular, e um teto diário de tokens no servidor.
+
+## Dono e dados de cada perfil
+
+Cada perfil vê só os próprios dados, na central, no iPhone, no Watch e no Bino. Vale também para o Dono: ele administra o carro, mas não vê viagens, direção, destinos nem gastos dos outros.
+
+| Dado | Quem vê |
+| --- | --- |
+| Tanque, autonomia, motor, bateria, falhas, manutenção | Todos os perfis: é do carro |
+| Viagens, direção, gastos, destinos, casa, trabalho, agenda, conversa com o Bino | Só o perfil a que pertencem |
+| Onde o carro está parado | Dono, e o perfil que estacionou por último, com a permissão de localização |
+| Celulares, chaves, IA e ajustes do servidor | Só o Dono administra |
+
+- **Dono:** um só, guardado no servidor pelo id do perfil, não fixo em `p1`. Começa como o primeiro perfil criado. Passar para outro perfil pede o PIN do Dono atual e confirmação, com o carro parado.
+- **Viagens:** cada uma pertence ao perfil em uso na central durante o trajeto (`perfil_id` do resumo da central, ligado a `/v3/viagens` pelo horário). Se o perfil mudar no meio, vale o que dirigiu mais tempo.
+- **Dados antigos ou sem perfil:** ficam com o Dono, marcados como "sem motorista". Viagens de Manobrista e Convidado aparecem para o Dono só com data e km, sem trajeto.
+- **Abastecimentos:** o litro e o preço continuam valendo para o tanque do carro. O gasto pertence a quem registrou; o detectado, a quem dirigia. Cada resumo por mês soma só o próprio gasto e os próprios km.
+- **Celular:** o token já fica ligado a um perfil no pareamento. O servidor filtra por ele em todas as rotas, no `carro_consultar` e no Bino. O app nunca recebe dado de outro perfil para esconder depois. Celular sem perfil conta como do Dono.
+- **Excluir perfil:** desliga os celulares dele e pergunta se apaga os dados. Eles nunca passam para outro perfil.
+
+### GET /TOKEN/v3/eu
+
+`{"perfil_id": "p1", "nome": "Dono", "dono": true}`. `nome` pode ser nulo. Sem a rota (404), o app segue como antes.
