@@ -23,6 +23,8 @@ final class ModeloDoInicio {
     private(set) var destinos: ModeloDeDestinos?
     private(set) var direcao: ModeloDaDirecao?
     private(set) var comandos: ModeloDeComandos?
+    private(set) var agora: ModeloDoAgora?
+    let compromisso: ModeloDoCompromisso
     let ferramentas: CadastroDeFerramentas
     /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
     let servidorDeFabrica: String?
@@ -52,7 +54,9 @@ final class ModeloDoInicio {
         self.cofre = cofre
         self.cofrePendente = cofrePendente
         self.preferencias = preferencias
-        ferramentas = .padrao(preferencias: preferencias)
+        let ferramentas = CadastroDeFerramentas.padrao(preferencias: preferencias)
+        self.ferramentas = ferramentas
+        compromisso = ModeloDoCompromisso(agenda: { ferramentas.agendaLigada })
         nomeDoCarro = preferencias.string(forKey: Self.chaveDoNome)
         self.servidorDeFabrica = servidorDeFabrica.flatMap { try? ConviteDeLigacao(servidor: $0, codigo: "000000").servidor }
         self.arquivo = arquivo
@@ -99,6 +103,7 @@ final class ModeloDoInicio {
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
         direcao = ModeloDaDirecao(endereco: endereco, configuracao: configuracao)
         comandos = ModeloDeComandos(endereco: endereco, configuracao: configuracao)
+        agora = ModeloDoAgora(endereco: endereco, configuracao: configuracao)
         ferramentas.agendaNoCarro?.usar(endereco, configuracao: configuracao)
         ponte = PonteDoWatch(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         modo = .ligado
@@ -144,6 +149,14 @@ final class ModeloDoInicio {
             Task { [abastecimentos] in await abastecimentos.enviarOQueFalta() }
             if modo == .ligado { Task { [ferramentas] in await ferramentas.agendaNoCarro?.sincronizar(forcar: completo) } }
         }
+    }
+
+    /// O que muda depressa: rota, música e o caminho até o compromisso.
+    func atualizarAgora() async {
+        guard modo == .ligado else { return }
+        async let doCarro: Void? = agora?.atualizar()
+        async let daAgenda: Void = compromisso.atualizar(carro: estado?.localizacao)
+        _ = await (doCarro, daAgenda)
     }
 
     /// Verdadeiro se o acesso passou a outro perfil, com tudo o que era do anterior já apagado.
@@ -274,8 +287,9 @@ final class ModeloDoInicio {
         destinos?.encerrar()
         direcao?.encerrar()
         comandos?.encerrar()
+        agora?.encerrar()
         ponte?.encerrar()
-        (conversa, destinos, direcao, comandos, ponte) = (nil, nil, nil, nil, nil)
+        (conversa, destinos, direcao, comandos, agora, ponte) = (nil, nil, nil, nil, nil, nil)
     }
 
     private func apagarPendente() {

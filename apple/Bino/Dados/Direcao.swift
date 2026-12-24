@@ -93,6 +93,13 @@ extension Direcao.Viagem {
 
     var quem: String { Self.quem(motorista) }
 
+    static func jeito(_ trancos: Double) -> String { trancos <= 2 ? "Suave" : trancos <= 5 ? "Com alguns trancos" : "Brusca" }
+
+    /// Nulo quando a viagem não foi medida.
+    var jeito: String? {
+        medida != false && (freadas != nil || arrancadas != nil || curvas != nil) ? Self.jeito((freadas ?? 0) + (arrancadas ?? 0) + (curvas ?? 0)) : nil
+    }
+
     /// Em palavras, sem nota. Por exemplo: "Suave, 2 freadas fortes".
     var resumo: String {
         guard medida != false, freadas != nil || arrancadas != nil || curvas != nil else { return "Freadas e arrancadas não medidas" }
@@ -101,8 +108,7 @@ extension Direcao.Viagem {
             Self.contar(curvas, "curva forte", "curvas fortes"),
         ].compactMap(\.self)
         let total = Int((freadas ?? 0) + (arrancadas ?? 0) + (curvas ?? 0))
-        let jeito = total <= 2 ? "Suave" : total <= 5 ? "Com alguns trancos" : "Brusca"
-        return "\(jeito), \(partes.isEmpty ? "sem trancos fortes" : partes.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR"))))"
+        return "\(Self.jeito(Double(total))), \(partes.isEmpty ? "sem trancos fortes" : partes.formatted(.list(type: .and).locale(Locale(identifier: "pt_BR"))))"
     }
 
     /// O que vale contar além dos trancos.
@@ -126,5 +132,38 @@ extension Direcao.Viagem {
     private static func contar(_ n: Double?, _ um: String, _ varios: String) -> String? {
         guard let n, n >= 1 else { return nil }
         return "\(Int(n)) \(Int(n) == 1 ? um : varios)"
+    }
+}
+
+/// O jeito de dirigir em várias viagens, sem nota.
+struct ResumoDaDirecao: Equatable, Sendable {
+    var palavra: String
+    var frase: String
+    /// Nenhuma viagem medida nos últimos 7 dias: o resumo é das anteriores.
+    var antigo: Bool
+}
+
+extension Direcao {
+    func geral(em agora: Date) -> ResumoDaDirecao? {
+        let medidas = viagens.filter { $0.medida != false && ($0.freadas != nil || $0.arrancadas != nil) }
+        let recentes = medidas.filter { $0.inicio >= agora.timeIntervalSince1970 - 7 * 86_400 }
+        let usadas = recentes.isEmpty ? medidas : recentes
+        guard !usadas.isEmpty else { return nil }
+        func soma(_ campo: KeyPath<Viagem, Double?>) -> Double { usadas.reduce(0) { $0 + ($1[keyPath: campo] ?? 0) } }
+        let freadas = Int(soma(\.freadas))
+        // Os mesmos cortes de uma viagem só, na média por viagem.
+        let palavra = Viagem.jeito((soma(\.freadas) + soma(\.arrancadas) + soma(\.curvas)) / Double(usadas.count))
+        let contagem = usadas.allSatisfy { $0.freadas == nil } ? "Freadas não medidas" : freadas == 0 ? "Nenhuma freada forte" : "\(freadas) \(freadas == 1 ? "freada forte" : "freadas fortes")"
+        return .init(palavra: palavra, frase: "\(contagem) \(recentes.isEmpty ? "nas últimas viagens" : "na semana")", antigo: recentes.isEmpty)
+    }
+
+    /// A viagem medida que corresponde à da lista. As duas fontes marcam o começo com alguns minutos de diferença.
+    func viagem(de v: EstadoDoCarro.Viagem) -> Viagem? {
+        guard let fim = v.fim?.timeIntervalSince1970 else { return nil }
+        let inicio = v.inicio.timeIntervalSince1970
+        func junto(_ d: Viagem) -> Double { min(fim, d.fim) - max(inicio, d.inicio) }
+        guard let achada = viagens.max(by: { junto($0) < junto($1) }) else { return nil }
+        let menor = min(fim - inicio, achada.fim - achada.inicio)
+        return menor > 0 && junto(achada) >= menor / 2 ? achada : nil
     }
 }

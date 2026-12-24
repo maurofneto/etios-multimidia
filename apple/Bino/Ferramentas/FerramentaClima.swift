@@ -119,8 +119,14 @@ private extension Array { subscript(safe i: Int) -> Element? { indices.contains(
 
 @MainActor
 protocol LocalAproximado: AnyObject {
+    /// A pessoa ainda não respondeu ao pedido do sistema.
+    var semResposta: Bool { get }
     func pedirPermissao() async -> Bool
     func agora() async -> (lat: Double, lon: Double)?
+}
+
+extension LocalAproximado {
+    var semResposta: Bool { false }
 }
 
 /// Uma leitura por vez, só enquanto a pergunta está aberta.
@@ -129,13 +135,15 @@ final class LocalDoIPhone: NSObject, LocalAproximado {
     private var permissao: [CheckedContinuation<Bool, Never>] = []
     private var leitura: [CheckedContinuation<(lat: Double, lon: Double)?, Never>] = []
 
-    override init() {
+    init(preciso: Bool = false) {
         super.init()
-        gerente.desiredAccuracy = kCLLocationAccuracyReduced
+        gerente.desiredAccuracy = preciso ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyReduced
         gerente.delegate = self
     }
 
     private var pode: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(gerente.authorizationStatus) }
+
+    var semResposta: Bool { gerente.authorizationStatus == .notDetermined }
 
     func pedirPermissao() async -> Bool {
         guard gerente.authorizationStatus == .notDetermined else { return pode }

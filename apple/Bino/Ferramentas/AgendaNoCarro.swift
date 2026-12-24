@@ -118,7 +118,7 @@ final class AgendaNoCarro {
     }
 
     /// Tira links e emails, que podem dar acesso a uma reunião ou dizer quem foi convidado.
-    private static func limpar(_ texto: String, _ limite: Int) -> String {
+    static func limpar(_ texto: String, _ limite: Int) -> String {
         var t = texto
         if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             for achado in detector.matches(in: t, range: NSRange(t.startIndex..., in: t)).reversed() {

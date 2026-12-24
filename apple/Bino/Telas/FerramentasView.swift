@@ -8,7 +8,7 @@ enum TextosDaIA {
     }
 
     /// No aviso de conectar, a agenda também diz o que vai para o carro.
-    static func aoConectar(_ f: any Ferramenta) -> String { f is FerramentaAgenda ? explicacao + "\n\n" + AgendaNoCarro.explicacao + " Dá para desligar depois." : explicar(f) }
+    static func aoConectar(_ f: any Ferramenta) -> String { f is FerramentaAgenda ? explicacao + "\n\n" + AgendaNoCarro.explicacao + " Dá para desligar depois.\n\n" + ModeloDoCompromisso.explicacao : explicar(f) }
 
     static let explicacao = "O Bino usa a IA Claude, da Anthropic. Quando a pergunta precisar, o trecho lido passa pelo servidor do carro e vai para a Anthropic. Sem permitir, o Bino responde só com regras simples, no iPhone."
 }

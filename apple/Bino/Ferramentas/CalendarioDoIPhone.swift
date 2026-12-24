@@ -7,6 +7,8 @@ struct CompromissoDaAgenda: Equatable, Sendable {
     var diaInteiro: Bool
     var fim: Date?
     var local: String?
+    /// Só quando o local foi escolhido no mapa.
+    var ponto: EstadoDoCarro.Posicao?
 }
 
 struct ItemDaLista: Equatable, Sendable {
@@ -40,7 +42,8 @@ final class CalendarioDoIPhone: Calendario {
 
     func eventos(de: Date, ate: Date) -> [CompromissoDaAgenda] {
         loja.events(matching: loja.predicateForEvents(withStart: de, end: ate, calendars: nil))
-            .map { CompromissoDaAgenda(titulo: $0.title ?? "Sem título", inicio: $0.startDate, diaInteiro: $0.isAllDay, fim: $0.endDate, local: $0.location) }
+            .map { CompromissoDaAgenda(titulo: $0.title ?? "Sem título", inicio: $0.startDate, diaInteiro: $0.isAllDay, fim: $0.endDate, local: $0.location,
+                                       ponto: $0.structuredLocation?.geoLocation.map { .init(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }) }
             .sorted { $0.inicio < $1.inicio }
     }
 

@@ -24,16 +24,22 @@ struct AbastecimentoView: View {
             .refreshable { await Task { await modelo.atualizar() }.value }
             .navigationTitle("Tanque")
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
+            // Espaço para a última linha não ficar embaixo do botão.
+            .contentMargins(.bottom, modelo.podeRegistrar ? 84 : 0, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
                 if modelo.podeRegistrar {
-                    BotaoPrincipal(titulo: "Registrar abastecimento") {
-                        formulario = .init(rascunho: .init(combustivel: combustivelPadrao))
+                    Button { formulario = .init(rascunho: .init(combustivel: combustivelPadrao)) } label: {
+                        Image(systemName: "plus")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 60, height: 60)
+                            .background(Tema.botao, in: .circle)
+                            .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
-                    .padding(.bottom, 24)  // O botão do Bino sobe acima da barra.
-                    .frame(maxWidth: .infinity)
-                    .background(Tema.fundo)
+                    .buttonStyle(.plain)
+                    .padding(20)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .accessibilityLabel("Registrar abastecimento")
                 }
             }
             .sheet(item: $formulario) { f in
@@ -104,18 +110,61 @@ struct AbastecimentoView: View {
 private struct NoTanque: View {
     let estado: EstadoDoCarro
 
-    private var litros: String {
-        let nivel = estado.litrosNoTanque.flatMap { l in estado.capacidadeDoTanque.map { "\(Textos.numero(l, casas: 1)) de \(Textos.numero($0)) litros" } }
-        let media = estado.kmPorLitro.map { "média de \(Textos.numero($0, casas: 1)) km/l" }
-        return [nivel, media, estado.combustivel?.rawValue.lowercased()].compactMap(\.self).joined(separator: ", ")
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            CarroView(estado: estado)
-            TanqueGrande(estado: estado)
-            if !litros.isEmpty { Text(litros).foregroundStyle(Tema.secundario) }
+        CarroView(estado: estado)
+        HStack(spacing: 20) {
+            TanqueDesenhado(estado: estado, altura: 170)
+            VStack(alignment: .leading, spacing: 4) {
+                NumeroGrande(valor: estado.textoDoNivel ?? "–")
+                if let litros = estado.litrosNoTanque { Text("\(Textos.numero(litros, casas: 1)) litros").font(.headline) }
+                if let c = estado.capacidadeDoTanque {
+                    Text(["de \(Textos.numero(c))", estado.combustivel?.rawValue.lowercased()].compactMap(\.self).joined(separator: ", ")).foregroundStyle(Tema.secundario)
+                }
+                if estado.tanqueEstimado { Text("Nível estimado").font(.subheadline).foregroundStyle(Tema.secundario) }
+                if let r = estado.reservaDoTanque, r > 0 {
+                    HStack(spacing: 8) {
+                        Circle().fill(Tema.atencao).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Text("Reserva: \(Textos.numero(r, casas: 1)) litros").font(.subheadline).foregroundStyle(Tema.secundario)
+                    }
+                    .padding(.top, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .modifier(CartaoDoTanque())
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Autonomia").font(.subheadline).foregroundStyle(Tema.secundario)
+            if let km = estado.autonomiaKm {
+                NumeroGrande(valor: "\(Textos.kmAproximado(km))", unidade: "km").accessibilityLabel("Uns \(Textos.kmAproximado(km)) quilômetros")
+                if let cheio = estado.autonomiaCheio {
+                    Barrinha(parte: Double(km) / cheio, cor: estado.corDaBarraDoTanque)
+                    Text("Cheio: uns \(Textos.kmAproximado(Int(cheio))) km, estimado").font(.footnote).foregroundStyle(Tema.secundario)
+                }
+                if let nota = estado.notaDaAutonomia { Text(nota).font(.footnote).foregroundStyle(Tema.secundario) }
+            } else {
+                Text(Textos.semDado).font(.title3)
+            }
+        }
+        .modifier(CartaoDoTanque())
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Consumo médio").font(.subheadline).foregroundStyle(Tema.secundario)
+            if let k = estado.kmPorLitro {
+                NumeroGrande(valor: Textos.numero(k, casas: 1), unidade: "km/l").accessibilityLabel("\(Textos.numero(k, casas: 1)) quilômetros por litro")
+            } else {
+                Text("Ainda não medido").font(.title3)
+            }
+        }
+        .modifier(CartaoDoTanque())
+    }
+}
+
+private struct CartaoDoTanque: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.cartao, in: .rect(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
     }
 }
 

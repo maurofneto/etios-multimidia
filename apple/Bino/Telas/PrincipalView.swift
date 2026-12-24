@@ -8,8 +8,10 @@ enum TelaDoCarro: Hashable { case tanque, direcao, saude, central }
 /// Onde a pessoa está. O Bino e os atalhos mudam por aqui.
 @MainActor @Observable
 final class Navegacao {
-    enum Folha: Identifiable {
+    enum Folha: Hashable, Identifiable {
         case destino, registrar
+        /// Já com a busca feita. Nada vai para o carro sem o toque de enviar.
+        case destinoPara(String)
 
         var id: Self { self }
     }
@@ -62,6 +64,8 @@ struct PrincipalView: View {
         .sheet(item: $navegacao.folha) { folha in
             switch folha {
             case .destino: if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado) }
+            case .destinoPara(let local):
+                if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: .busca(local)) }
             case .registrar: RegistrarAbastecimentoView(modelo: modelo.abastecimentos, rascunho: .init(combustivel: modelo.abastecimentos.combustivelRecente ?? modelo.estado?.combustivel))
             }
         }
@@ -71,8 +75,11 @@ struct PrincipalView: View {
             var completo = true
             while !Task.isCancelled {
                 await modelo.atualizar(completo: completo)
+                await modelo.atualizarAgora()
                 completo = false
-                try? await Task.sleep(for: .seconds(30))
+                // O painel manda o andamento a cada 15 s.
+                let mudaDepressa = modelo.estado?.naEstrada(em: .now) == true || modelo.agora?.rota(em: .now) != nil || modelo.agora?.musica(em: .now) != nil
+                try? await Task.sleep(for: .seconds(mudaDepressa ? 15 : 30))
             }
         }
     }

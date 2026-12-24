@@ -14,8 +14,11 @@ struct LeitorDeExemplo: LeitorDoCarro {
             faixaKm: 350...470,
             kmPorLitro: 8.4,
             combustivel: .etanol,
-            viagens: [.init(inicio: agora, km: 11), .init(inicio: agora, km: 7)],
-            manutencao: Manutencao(itens: [.init(nome: "Troca de óleo e filtro", status: .ok, faltaKm: 4000)])
+            viagens: [
+                .init(inicio: agora.addingTimeInterval(-3600), km: 11, fim: agora.addingTimeInterval(-2100), kmPorLitro: 8.6, custo: 5.36, velocidadeMaxima: 62),
+                .init(inicio: agora.addingTimeInterval(-9000), km: 7, fim: agora.addingTimeInterval(-7900), kmPorLitro: 8.1, custo: 3.62, velocidadeMaxima: 54),
+            ],
+            manutencao: Manutencao(itens: [.init(nome: "Troca de óleo e filtro", status: .ok, faltaKm: 4000, cadaKm: 10000)])
         )
     }
 }

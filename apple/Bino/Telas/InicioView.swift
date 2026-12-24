@@ -35,23 +35,51 @@ struct InicioView: View {
         if let estado = modelo.estado {
             Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", inicial: modelo.perfil?.nomeLimpo?.first, estado: estado, agora: agora) { navegacao.escolher(.ajustes) }
             CarroView(estado: estado)
-            Button { navegacao.noInicio.append(.tanque) } label: { TanqueGrande(estado: estado).contentShape(.rect) }
-                .buttonStyle(.plain)
-                .accessibilityHint("Abre o tanque")
-            let escolhidos = Atalho.ler(atalhos)
-            if !escolhidos.isEmpty { AtalhosView(atalhos: escolhidos, ocupado: modelo.comandos?.ocupado == true, tocar: tocar) }
-            if let comandos = modelo.comandos { AndamentoDoComando(modelo: comandos) }
-            linhas(estado, agora)
-            if estado.situacao(em: agora) == .emMovimento {
-                Text("Se você é o motorista, deixe o celular guardado. O Bino do carro responde por voz.")
-                    .font(.footnote)
+            let rota = modelo.agora?.rota(em: agora)
+            if rota != nil || estado.naEstrada(em: agora) {
+                if let rota {
+                    CartaoDoPercurso(rota: rota, agora: agora)
+                } else if let viagem = estado.viagemAtual(em: agora) {
+                    CartaoDaViagemAtual(viagem: viagem, leitura: estado.leituraEm ?? agora)
+                }
+                Numeros(
+                    (estado.autonomiaKm.map { "\(Textos.kmAproximado($0))" }, "km de autonomia"),
+                    (estado.velocidade.map { Textos.numero($0) }, "km/h agora"),
+                    (estado.motorC.map { "\(Textos.numero($0))°" }, "no motor")
+                )
+                musica(agora)
+                compromisso(agora)
+                Text("Se você é o motorista, deixe o celular guardado e fale com o Bino pela tela do carro.")
+                    .font(.subheadline)
                     .foregroundStyle(Tema.secundario)
+            } else {
+                Button { navegacao.noInicio.append(.tanque) } label: { TanqueNoInicio(estado: estado) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Abre o tanque")
+                let escolhidos = Atalho.ler(atalhos)
+                if !escolhidos.isEmpty { AtalhosView(atalhos: escolhidos, ocupado: modelo.comandos?.ocupado == true, tocar: tocar) }
+                if let comandos = modelo.comandos { AndamentoDoComando(modelo: comandos) }
+                compromisso(agora)
+                musica(agora)
+                linhas(estado, agora)
             }
         } else if modelo.erro != nil {
             Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
             Button("Abrir Ajustes") { navegacao.escolher(.ajustes) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
         } else {
             ProgressView("Consultando o carro").frame(maxWidth: .infinity).padding(.top, 80)
+        }
+    }
+
+    @ViewBuilder private func musica(_ agora: Date) -> some View {
+        if let doCarro = modelo.agora, let m = doCarro.musica(em: agora) {
+            CartaoDaMusica(modelo: doCarro, musica: m, ocupado: modelo.comandos?.ocupado == true, tocar: modelo.comandos == nil ? nil : { confirmar = .midia_alternar })
+        }
+    }
+
+    @ViewBuilder private func compromisso(_ agora: Date) -> some View {
+        if modelo.modo == .ligado, let c = modelo.compromisso.proximo, c.inicio > agora {
+            CartaoDoCompromisso(modelo: modelo.compromisso, compromisso: c, agora: agora) { navegacao.folha = .destinoPara($0) }
         }
     }
 

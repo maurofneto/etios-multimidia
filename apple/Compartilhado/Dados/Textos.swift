@@ -18,6 +18,12 @@ enum Textos {
         }
     }
 
+    /// "menos de 1 min", "26 min", "1h25". Para tempo de viagem, em que os minutos contam.
+    static func duracao(_ segundos: TimeInterval) -> String {
+        let minutos = Int((max(0, segundos) / 60).rounded())
+        return minutos < 1 ? "menos de 1 min" : minutos < 60 ? "\(minutos) min" : "\(minutos / 60)h\(String(format: "%02d", minutos % 60))"
+    }
+
     /// Autonomia é estimativa: a partir de 50 km, arredonda para a dezena.
     static func kmAproximado(_ km: Int) -> Int {
         km < 50 ? max(0, km) : Int((Double(km) / 10).rounded()) * 10

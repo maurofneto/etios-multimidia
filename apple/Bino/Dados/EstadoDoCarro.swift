@@ -22,8 +22,9 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
         var custo: Double?
         /// Só na memória: diz por onde a pessoa anda, e não vai para o arquivo guardado no aparelho.
         var destino: String?
+        var velocidadeMaxima: Double?
 
-        private enum CodingKeys: String, CodingKey { case inicio, km, fim, kmPorLitro, custo }
+        private enum CodingKeys: String, CodingKey { case inicio, km, fim, kmPorLitro, custo, velocidadeMaxima }
 
         /// Em km/h, contando as paradas.
         var velocidadeMedia: Double? {
@@ -79,6 +80,19 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
         return (velocidade ?? 0) > 3 ? .emMovimento : .ligado
     }
 
+    /// A viagem em andamento. O fim dela é a leitura mais nova quando a lista chegou, e a lista só se renova a cada 2 min.
+    func viagemAtual(em agora: Date) -> Viagem? {
+        switch situacao(em: agora) {
+        case .emMovimento, .ligado: break
+        case .simulacao, .semNenhumaLeitura, .semLeituraHa: return nil
+        }
+        guard let ultima = viagens?.max(by: { $0.inicio < $1.inicio }), let fim = ultima.fim, agora.timeIntervalSince(fim) < 300 else { return nil }
+        return ultima
+    }
+
+    /// Parar no sinal não tira a tela de viagem.
+    func naEstrada(em agora: Date) -> Bool { situacao(em: agora) == .emMovimento || viagemAtual(em: agora) != nil }
+
     func viagensDeHoje(em agora: Date, calendario: Calendar = .current) -> (quantidade: Int, km: Double)? {
         guard let viagens else { return nil }
         let deHoje = viagens.filter { calendario.isDate($0.inicio, inSameDayAs: agora) }
@@ -122,6 +136,17 @@ struct Manutencao: Equatable, Sendable, Codable {
         var status: Status
         var faltaKm: Double?
         var faltaDias: Double?
+        var cadaKm: Double?
+        var cadaMeses: Double?
+
+        /// De 0 a 1, quanto do prazo já passou. Vale o que estiver mais perto de vencer.
+        var usado: Double? {
+            func parte(_ falta: Double?, _ total: Double?) -> Double? {
+                guard let falta, let total, total > 0 else { return nil }
+                return min(1, max(0, 1 - falta / total))
+            }
+            return [parte(faltaKm, cadaKm), parte(faltaDias, cadaMeses.map { $0 * 30.44 })].compactMap(\.self).max()
+        }
 
         /// Aproxima km em dias (cerca de 30 km por dia) só para ordenar.
         fileprivate var urgencia: Double {

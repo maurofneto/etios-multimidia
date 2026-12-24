@@ -50,6 +50,16 @@ final class FerramentaAgenda: Ferramenta {
         return .texto(linhas.joined(separator: "\n"))
     }
 
+    /// O próximo com hora marcada, até o fim de amanhã. O local vai sem links, que podem dar acesso a uma reunião.
+    func proximo(agora: Date) -> CompromissoDaAgenda? {
+        let c = Calendar.current
+        guard let fim = c.date(byAdding: .day, value: 2, to: c.startOfDay(for: agora)),
+              var achado = calendario.eventos(de: agora, ate: fim).first(where: { !$0.diaInteiro && $0.inicio > agora }) else { return nil }
+        let local = AgendaNoCarro.limpar(achado.local ?? "", 120)
+        achado.local = local.isEmpty ? nil : local
+        return achado
+    }
+
     func salvar(_ r: RascunhoDaFerramenta) async throws { try calendario.criarEvento(r) }
 
     static func dia(_ d: Date, agora: Date) -> String {

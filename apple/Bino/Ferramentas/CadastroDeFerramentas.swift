@@ -66,6 +66,11 @@ final class CadastroDeFerramentas {
            agendaNoCarro: AgendaNoCarro(calendario: calendario, preferencias: preferencias))
     }
 
+    /// Nula sem a pessoa ter conectado a Agenda.
+    var agendaLigada: FerramentaAgenda? {
+        ferramentas.lazy.compactMap { $0 as? FerramentaAgenda }.first { ligada($0) && $0.temAcesso }
+    }
+
     // MARK: Serviços adicionados pelo endereço
 
     /// O servidor do carro aceita 30 funções por pergunta, somando as do Bino.

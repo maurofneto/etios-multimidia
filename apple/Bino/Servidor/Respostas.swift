@@ -54,6 +54,7 @@ enum Resposta {
             let kml: Double?
             let custo: Double?
             let destino: String?
+            let max: Double?
         }
         let viagens: [Viagem]
     }
@@ -64,6 +65,8 @@ enum Resposta {
             let status: String?
             let falta_km: Double?
             let falta_dias: Double?
+            let cada_km: Double?
+            let cada_meses: Double?
         }
         let itens: [Item]
     }
@@ -121,7 +124,7 @@ extension EstadoDoCarro {
     mutating func aplicar(_ r: Resposta.Viagens) {
         viagens = r.viagens.map {
             Viagem(inicio: Date(timeIntervalSince1970: $0.ini), km: $0.km ?? 0, fim: $0.fim.map(Date.init(timeIntervalSince1970:)),
-                   kmPorLitro: $0.kml, custo: $0.custo, destino: $0.destino)
+                   kmPorLitro: $0.kml, custo: $0.custo, destino: $0.destino, velocidadeMaxima: $0.max)
         }
     }
 
@@ -133,7 +136,7 @@ extension EstadoDoCarro {
             case "vencido": .vencido
             default: .semDado
             }
-            return .init(nome: $0.nome, status: status, faltaKm: $0.falta_km, faltaDias: $0.falta_dias)
+            return .init(nome: $0.nome, status: status, faltaKm: $0.falta_km, faltaDias: $0.falta_dias, cadaKm: $0.cada_km, cadaMeses: $0.cada_meses)
         })
     }
 

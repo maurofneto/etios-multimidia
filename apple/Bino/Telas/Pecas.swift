@@ -77,55 +77,159 @@ struct LinhaDoCartao: View {
     }
 }
 
-struct Divisor: View {
-    var body: some View { Rectangle().fill(Tema.trilho).frame(height: 1).padding(.leading, 16) }
-}
+/// O número que manda na tela, com a unidade menor ao lado.
+struct NumeroGrande: View {
+    let valor: String
+    let unidade: String
+    @ScaledMetric private var tamanho: Double
 
-/// Autonomia grande, porcentagem e a barra com a marca da reserva.
-struct TanqueGrande: View {
-    let estado: EstadoDoCarro
-    @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 52.0
+    init(valor: String, unidade: String = "", base: Double = 52) {
+        (self.valor, self.unidade) = (valor, unidade)
+        _tamanho = ScaledMetric(wrappedValue: base, relativeTo: .largeTitle)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                if let km = estado.autonomiaKm {
-                    Text("\(Text("\(Textos.kmAproximado(km))").font(.system(size: tamanho, weight: .medium)).tracking(-1.5)) \(Text("km de autonomia").font(.title3).foregroundStyle(Tema.secundario))")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .accessibilityLabel("Uns \(Textos.kmAproximado(km)) quilômetros de autonomia")
-                } else {
-                    Text("Autonomia sem dado").font(.title2).foregroundStyle(Tema.secundario)
+        Text("\(Text(verbatim: valor).font(.system(size: tamanho, weight: .semibold)).tracking(-1.5)) \(Text(verbatim: unidade).font(.title3).foregroundStyle(Tema.secundario))")
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+    }
+}
+
+/// Até três números lado a lado num cartão. Com texto muito grande, um embaixo do outro.
+struct Numeros: View {
+    struct Item { let valor: String?, rotulo: String }
+    let itens: [Item]
+    @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
+
+    init(_ itens: (String?, String)...) { self.itens = itens.map { Item(valor: $0.0, rotulo: $0.1) } }
+
+    var body: some View {
+        let jeito = tamanhoDoTexto.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        jeito {
+            ForEach(itens, id: \.rotulo) { i in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: i.valor ?? "–").font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text(verbatim: i.rotulo).font(.footnote).foregroundStyle(Tema.secundario)
                 }
-                Spacer(minLength: 8)
-                if let nivel = estado.nivelDoTanque {
-                    Text("\(Int((nivel * 100).rounded()))%")
-                        .font(.title3)
-                        .foregroundStyle(Tema.secundario)
-                        .accessibilityLabel("Tanque em \(Int((nivel * 100).rounded())) por cento")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(i.rotulo): \(i.valor ?? Textos.semDado)")
             }
-            if let nivel = estado.nivelDoTanque {
-                Capsule().fill(Tema.trilho).frame(height: 6)
-                    .overlay {
-                        GeometryReader { g in
-                            Capsule().fill(nivel < 0.1 ? Tema.perigo : Tema.texto).frame(width: g.size.width * nivel)
-                            if let marca = estado.marcaDaReserva {
-                                RoundedRectangle(cornerRadius: 1).fill(Tema.atencao).frame(width: 3, height: 12).offset(x: g.size.width * marca - 1.5, y: -3)
-                            }
-                        }
-                    }
-                    .accessibilityHidden(true)
+        }
+        .padding(16)
+        .background(Tema.cartao, in: .rect(cornerRadius: 16))
+    }
+}
+
+struct Barrinha: View {
+    /// De 0 a 1.
+    let parte: Double
+    let cor: Color
+
+    var body: some View {
+        Capsule().fill(Tema.trilho).frame(height: 6)
+            .overlay { GeometryReader { g in Capsule().fill(cor).frame(width: g.size.width * min(1, max(0.02, parte))) } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Um tanque que esvazia de cima para baixo, com a marca da reserva.
+struct TanqueDesenhado: View {
+    let estado: EstadoDoCarro
+    let altura: Double
+
+    private struct Nivel: Shape {
+        let parte: Double
+        func path(in r: CGRect) -> Path {
+            let y = r.maxY - r.height * parte, onda = parte > 0.02 && parte < 0.98 ? r.height * 0.03 : 0
+            return Path { p in
+                p.move(to: .init(x: r.minX, y: y))
+                p.addCurve(to: .init(x: r.maxX, y: y), control1: .init(x: r.midX * 0.8, y: y - onda * 2), control2: .init(x: r.midX * 1.2, y: y + onda * 2))
+                p.addLine(to: .init(x: r.maxX, y: r.maxY))
+                p.addLine(to: .init(x: r.minX, y: r.maxY))
             }
-            if let nota { Text(nota).font(.subheadline).foregroundStyle(Tema.secundario).multilineTextAlignment(.leading) }
         }
     }
 
-    private var nota: String? {
-        if estado.autonomiaKm != nil, estado.autonomiaSemConsumoMedido { return "Estimativa inicial, ainda sem consumo medido" }
-        let partes = [estado.textoDaFaixa, estado.nivelDoTanque == nil ? "Tanque sem dado" : estado.tanqueEstimado ? "Nível do tanque estimado" : nil].compactMap(\.self)
-        return partes.isEmpty ? nil : partes.joined(separator: ". ")
+    private var cor: Color {
+        switch estado.nivelDoTanque ?? 1 {
+        case ..<0.1: Tema.perigo
+        case ..<0.25: Tema.atencao
+        default: Tema.texto
+        }
     }
+
+    var body: some View {
+        let corpo = altura * 0.88, largura = corpo * 0.7, forma = RoundedRectangle(cornerRadius: corpo * 0.14)
+        VStack(spacing: altura * 0.02) {
+            RoundedRectangle(cornerRadius: altura * 0.025).fill(Tema.secundario).frame(width: largura * 0.46, height: altura * 0.08)
+            ZStack {
+                Tema.trilho
+                if let nivel = estado.nivelDoTanque { Nivel(parte: nivel).fill(cor) }
+                if altura > 100, let reserva = estado.marcaDaReserva {
+                    Path { $0.move(to: .init(x: 0, y: corpo * (1 - reserva))); $0.addLine(to: .init(x: largura, y: corpo * (1 - reserva))) }
+                        .stroke(Tema.atencao, style: .init(lineWidth: 2, dash: [6, 5]))
+                }
+            }
+            .frame(width: largura, height: corpo)
+            .clipShape(forma)
+            .overlay { forma.stroke(Tema.secundario, lineWidth: max(1.5, altura * 0.018)) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension EstadoDoCarro {
+    var textoDoNivel: String? { nivelDoTanque.map { "\(Int(($0 * 100).rounded()))%" } }
+
+    /// Estimativa: o que rodaria com o tanque cheio, sem contar a reserva, como na conta da autonomia.
+    var autonomiaCheio: Double? {
+        guard let capacidadeDoTanque, let reservaDoTanque, let kmPorLitro, capacidadeDoTanque > reservaDoTanque, kmPorLitro > 0 else { return nil }
+        return (capacidadeDoTanque - reservaDoTanque) * kmPorLitro
+    }
+
+    var notaDaAutonomia: String? {
+        autonomiaKm != nil && autonomiaSemConsumoMedido ? "Estimativa inicial, ainda sem consumo medido" : textoDaFaixa
+    }
+}
+
+struct TanqueNoInicio: View {
+    let estado: EstadoDoCarro
+
+    var body: some View {
+        HStack(spacing: 18) {
+            VStack(spacing: 6) {
+                TanqueDesenhado(estado: estado, altura: 72)
+                Text(estado.textoDoNivel ?? "–")
+                    .font(.headline)
+                    .monospacedDigit()
+                    .accessibilityLabel(estado.textoDoNivel.map { "Tanque em \($0)" } ?? "Tanque sem dado")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                if let km = estado.autonomiaKm {
+                    NumeroGrande(valor: "\(Textos.kmAproximado(km))", unidade: "km restantes")
+                        .accessibilityLabel("Uns \(Textos.kmAproximado(km)) quilômetros restantes")
+                } else {
+                    Text("Autonomia sem dado").font(.title3).foregroundStyle(Tema.secundario)
+                }
+                if let nivel = estado.nivelDoTanque { Barrinha(parte: nivel, cor: estado.corDaBarraDoTanque) }
+                if let nota = estado.notaDaAutonomia { Text(nota).font(.footnote).foregroundStyle(Tema.secundario).multilineTextAlignment(.leading) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .background(Tema.cartao, in: .rect(cornerRadius: 16))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension EstadoDoCarro {
+    var corDaBarraDoTanque: Color { (nivelDoTanque ?? 1) < 0.1 ? Tema.perigo : Tema.texto }
+}
+
+struct Divisor: View {
+    var body: some View { Rectangle().fill(Tema.trilho).frame(height: 1).padding(.leading, 16) }
 }
 
 /// O que aconteceu com o último comando enviado.

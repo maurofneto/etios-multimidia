@@ -27,13 +27,7 @@ struct DirecaoView: View {
             if dados.viagens.isEmpty {
                 ContentUnavailableView("Nenhuma viagem ainda", systemImage: "steeringwheel", description: Text("As próximas viagens aparecem aqui."))
             } else {
-                if let ultima = dados.viagens.first {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(ultima.resumo).font(.title2.weight(.semibold))
-                        Text("Na última viagem, \(ultima.quando)").foregroundStyle(Tema.secundario)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                StatusDaDirecao(geral: dados.geral(em: .now), soMeus: soMeus)
                 if !dados.semana.isEmpty {
                     Bloco(titulo: soMeus ? "Sua semana" : "Esta semana") {
                         ForEach(Array(dados.semana.enumerated()), id: \.offset) { SemanaView(semana: $0.element, eu: eu) }
@@ -50,6 +44,28 @@ struct DirecaoView: View {
         } else if modelo.erro == nil {
             ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
         }
+    }
+}
+
+private struct StatusDaDirecao: View {
+    let geral: ResumoDaDirecao?
+    let soMeus: Bool
+    @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 46.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(geral?.antigo == true ? "Últimas viagens" : soMeus ? "Sua semana" : "Esta semana").foregroundStyle(Tema.secundario)
+            Text(geral.map { "Direção \($0.palavra.lowercased())" } ?? "Sem medida")
+                .font(.system(size: tamanho, weight: .bold))
+                .tracking(-1)
+                .foregroundStyle(geral == nil ? Tema.secundario : geral?.palavra == "Suave" ? Tema.ok : Tema.atencao)
+                .minimumScaleFactor(0.5)
+            Text(geral?.frase ?? "Freadas e arrancadas ainda não foram medidas")
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.cartao, in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -85,9 +101,7 @@ private extension SemanaView {
     func barra(_ nome: String, _ valor: Double, de maior: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             LabeledContent(nome, value: Textos.numero(valor, casas: 1)).font(.subheadline)
-            Capsule().fill(Tema.trilho).frame(height: 6).overlay {
-                GeometryReader { g in Capsule().fill(Tema.texto).frame(width: g.size.width * min(1, max(0, valor / maior))) }
-            }
+            Barrinha(parte: valor / maior, cor: valor < 2 ? Tema.ok : Tema.atencao)
         }
     }
 }
@@ -120,8 +134,6 @@ private struct ViagemView: View {
     let viagem: Direcao.Viagem
     let eu: String?
 
-    private var eventos: [Direcao.Viagem.Evento] { viagem.eventos ?? [] }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -137,24 +149,7 @@ private struct ViagemView: View {
                     numero("Velocidade máxima", viagem.vmax, "km/h")
                     numero("Consumo", viagem.kml, "km/l", casas: 1)
                 }
-                if let area = viagem.area {
-                    Map(initialPosition: .region(MKCoordinateRegion(
-                        center: .init(latitude: area.lat, longitude: area.lon), span: .init(latitudeDelta: area.altura, longitudeDelta: area.largura)
-                    ))) {
-                        ForEach(Array(eventos.enumerated()), id: \.offset) { _, e in
-                            if let p = e.ponto {
-                                Marker("\(e.nome), \(Direcao.Viagem.hora(e.t))", systemImage: "exclamationmark", coordinate: .init(latitude: p.lat, longitude: p.lon))
-                                    .tint(e.qual == .freada ? Tema.perigo : Tema.atencao)
-                            }
-                        }
-                    }
-                    .frame(height: 280)
-                    .clipShape(.rect(cornerRadius: 16))
-                } else if !eventos.isEmpty {
-                    Text("Para ver os pontos no mapa, com o carro parado, abra no painel Ajustes > Conexões > Celulares e ligue \"vê onde estacionou\" neste iPhone.")
-                        .font(.footnote)
-                        .foregroundStyle(Tema.secundario)
-                }
+                MapaDosEventos(viagem: viagem)
             }
             .padding(20)
             .frame(maxWidth: 640)
@@ -170,7 +165,35 @@ private struct ViagemView: View {
     }
 }
 
-private extension Direcao.Viagem {
+/// Onde foram as freadas e arrancadas. Precisa da permissão de localização.
+struct MapaDosEventos: View {
+    let viagem: Direcao.Viagem
+
+    private var eventos: [Direcao.Viagem.Evento] { viagem.eventos ?? [] }
+
+    var body: some View {
+        if let area = viagem.area {
+            Map(initialPosition: .region(MKCoordinateRegion(
+                center: .init(latitude: area.lat, longitude: area.lon), span: .init(latitudeDelta: area.altura, longitudeDelta: area.largura)
+            ))) {
+                ForEach(Array(eventos.enumerated()), id: \.offset) { _, e in
+                    if let p = e.ponto {
+                        Marker("\(e.nome), \(Direcao.Viagem.hora(e.t))", systemImage: "exclamationmark", coordinate: .init(latitude: p.lat, longitude: p.lon))
+                            .tint(e.qual == .freada ? Tema.perigo : Tema.atencao)
+                    }
+                }
+            }
+            .frame(height: 280)
+            .clipShape(.rect(cornerRadius: 16))
+        } else if !eventos.isEmpty {
+            Text("Para ver os pontos no mapa, com o carro parado, abra no painel Ajustes > Conexões > Celulares e ligue \"vê onde estacionou\" neste iPhone.")
+                .font(.footnote)
+                .foregroundStyle(Tema.secundario)
+        }
+    }
+}
+
+extension Direcao.Viagem {
     var quando: String { "\(Textos.dia(Date(timeIntervalSince1970: inicio))), \(Self.hora(inicio))" }
 
     static func hora(_ t: Double) -> String {

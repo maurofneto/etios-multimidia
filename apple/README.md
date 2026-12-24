@@ -58,6 +58,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - "Ver no Mapas" usa `/v3/estacionado`, que tem permissão própria no painel. Sem ela, o Início continua funcionando.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - A pergunta por voz vira texto no próprio iPhone. Se ele não reconhecer pt-BR sozinho, ou sem a permissão de Reconhecimento de Fala, a gravação vai só ao servidor do carro, que não a guarda, e a tela avisa.
+- O Início mostra a rota e a música da tela do carro (`/v3/agora`) e o próximo compromisso, se a Agenda estiver conectada. O caminho até ele sai do Mapas da Apple, no iPhone, que recebe o local do compromisso e a posição do carro ou do iPhone.
 - Agenda, Listas e Clima funcionam no iPhone, e a pessoa conecta cada um em Ajustes do Bino. Sem a IA, as perguntas sobre eles não vão ao servidor do carro, a não ser quando a pergunta foi gravada para ele transcrever. O Open-Meteo recebe só a cidade ou a posição arredondada para uma casa decimal.
 - Com a IA ligada no painel, a pergunta e o resultado das ferramentas usadas passam pelo servidor do carro e vão para a Anthropic. Agenda, Listas e Email só entram com um aceite separado. A localização do iPhone e a do carro nunca entram. O laço fica em `Bino/IA/ConversaComIA.swift`, com até 6 rodadas, e a conversa fica só na memória.
 - Resultado de ferramenta vai marcado como conteúdo externo. A IA só prepara rascunhos, e nada é salvo nem enviado sem o toque da pessoa.
@@ -76,7 +77,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - Uma ação só abre a tela preenchida. Salvar e enviar dependem do toque da pessoa.
 - Os comandos para a central são uma lista fechada, em `Bino/Servidor/ClienteDeComandos.swift`, que também consulta o estado em `/v3/comandos/ID`. A central ainda pergunta a quem está no carro.
 - A conversa fica na memória e acaba quando o app fecha. O texto do servidor aparece como texto puro.
-- A busca só acontece quando a pessoa pede, porque o servidor limita as buscas por hora. O app não usa a localização do iPhone.
+- A busca só acontece quando a pessoa pede, porque o servidor limita as buscas por hora. Essa busca não usa a localização do iPhone.
 
 ## Pastas
 
