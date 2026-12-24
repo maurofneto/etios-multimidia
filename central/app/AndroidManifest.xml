@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.etios.central"
-    android:versionCode="19"
-    android:versionName="0.19">
+    android:versionCode="20"
+    android:versionName="0.20">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="25" />
 
@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
-        android:label="Etios"
+        android:label="Bino"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -41,7 +41,7 @@
         <service android:name=".ObdService" android:exported="false" />
 
         <!-- Só para ler a mídia tocando (o usuário libera em "Acesso a notificações"). -->
-        <service android:name=".Notificacoes" android:label="Etios: mídia no painel"
+        <service android:name=".Notificacoes" android:label="Bino: mídia no painel"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

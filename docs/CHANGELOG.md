@@ -1,11 +1,17 @@
-# Histórico de versões do app Etios
+# Histórico de versões do app Bino
+
+O app da central se chamava Etios até a 0.19; a partir da 0.20 se chama Bino. O carro continua sendo um Toyota Etios 2018.
+
+## 0.20 (24/12/2026)
+- O app passa a se chamar Bino: o nome muda na lista de apps e no aviso da central.
+- Atualiza por cima, sem perder nada.
 
 ## 0.19 (24/12/2026)
 - Pergunta ao carro quais dados ele tem e manda a lista ao homelab.
 - Passa a ler mais dados do motor em rodízio (acelerador, ar de admissão, pressão do coletor, ajustes de mistura, ignição, temperatura ambiente e outros), sem atrasar rotação e velocidade.
 
 ## 0.18 (24/12/2026)
-- Corrige a música que ficava baixa e o Copiloto mudo até fechar o app: o volume sempre volta depois de cada fala.
+- Corrige a música que ficava baixa e o Bino mudo até fechar o app: o volume sempre volta depois de cada fala.
 - Ajustes → Sobre → Áudio: "Reiniciar áudio" e o diagnóstico dos últimos 30 minutos.
 
 ## 0.17 (24/12/2026)
@@ -16,10 +22,10 @@
 - Um toque abre o app; vídeo só com o carro parado.
 
 ## 0.15 (23/12/2026)
-- A voz do Copiloto e das curvas sai pelo canal de navegação: mais alta e separada da música.
+- A voz do Bino e das curvas sai pelo canal de navegação: mais alta e separada da música.
 
 ## 0.14 (23/12/2026)
-- Botão Falar do Copiloto: toque para falar, toque de novo para enviar.
+- Botão Falar do Bino: toque para falar, toque de novo para enviar.
 - Mapa mais rápido, sem piscar.
 
 ## 0.13

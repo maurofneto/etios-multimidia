@@ -1,4 +1,4 @@
-# App Android da central
+# Bino: app Android da central
 
 App Android (Java puro, sem Gradle) que roda na central: lê o OBD (ELM327 por Bluetooth), o GPS, a mídia e as notificações, mostra o painel numa WebView e toca a voz.
 

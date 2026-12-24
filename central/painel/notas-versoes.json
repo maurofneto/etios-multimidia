@@ -13,7 +13,7 @@
    "v": "0.18",
    "data": "24/12/2026",
    "notas": [
-    "Corrige a música que ficava baixa e o Copiloto mudo até fechar o app: o volume sempre volta depois de cada fala.",
+    "Corrige a música que ficava baixa e o Bino mudo até fechar o app: o volume sempre volta depois de cada fala.",
     "Ajustes → Sobre → Áudio: \"Reiniciar áudio\" e o diagnóstico dos últimos 30 minutos."
    ]
   },
@@ -36,14 +36,14 @@
    "v": "0.15",
    "data": "23/12/2026",
    "notas": [
-    "A voz do Copiloto e das curvas sai pelo canal de navegação: mais alta e separada da música."
+    "A voz do Bino e das curvas sai pelo canal de navegação: mais alta e separada da música."
    ]
   },
   {
    "v": "0.14",
    "data": "23/12/2026",
    "notas": [
-    "Botão Falar do Copiloto: toque para falar, toque de novo para enviar.",
+    "Botão Falar do Bino: toque para falar, toque de novo para enviar.",
     "Mapa mais rápido, sem piscar."
    ]
   },

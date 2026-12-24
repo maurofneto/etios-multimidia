@@ -1,6 +1,6 @@
-# Painel web e servidor
+# Bino: painel web e servidor
 
-Receptor (`app.py`, Python sem dependências) e painel (`painel3.html`, ES5, 1024x600). Guarda as leituras em SQLite, calcula consumo e autonomia, faz rotas, lê a agenda, roda o Copiloto (veja `ferramentas.md`) e recebe os logs do painel.
+Receptor (`app.py`, Python sem dependências) e painel (`painel3.html`, ES5, 1024x600). Guarda as leituras em SQLite, calcula consumo e autonomia, faz rotas, lê a agenda, roda o Bino (o copiloto) (veja `ferramentas.md`) e recebe os logs do painel.
 
 ```
 cp .env.example .env   # preencha CARRO_TOKEN e CARRO_BASE

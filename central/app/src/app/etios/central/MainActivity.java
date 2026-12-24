@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         col.setBackgroundColor(Color.rgb(11, 11, 12));
         col.setPadding(dp(28), dp(20), dp(28), dp(20));
 
-        col.addView(texto("Etios · conexão com o homelab", 26, true));
+        col.addView(texto("Bino · conexão com o homelab", 26, true));
         ind = new Indicadores(this);
         col.addView(ind, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         tStatus = texto("", 18, false);

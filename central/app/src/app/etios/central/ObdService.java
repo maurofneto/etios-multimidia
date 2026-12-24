@@ -138,7 +138,7 @@ public class ObdService extends Service {
         Intent abrir = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, abrir, 0);
         Notification n = new Notification.Builder(this)
-                .setContentTitle("Etios conectado ao homelab")
+                .setContentTitle("Bino conectado ao homelab")
                 .setContentText("Lendo o OBD e enviando ao painel")
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
                 .setContentIntent(pi).setOngoing(true).build();

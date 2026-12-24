@@ -1,4 +1,4 @@
-# Ferramentas do Copiloto (etapa 8.52)
+# Ferramentas do Bino, o copiloto (etapa 8.54)
 
 Como funciona: o homelab DECIDE e o painel EXECUTA, com as mesmas funções da tela.
 1. Regras fixas (rápido, sem IA) reconhecem os comandos comuns.
@@ -24,6 +24,12 @@ Nunca: ligar, mandar mensagem, pagar, compartilhar localização. Tudo vai para 
 | parada | parada no caminho (posto, restaurante) | confirmar | em breve |
 | estacionei | onde o carro foi desligado | ler | em breve |
 | notas | lembretes por voz | reversível | em breve |
-| internet | pesquisa na internet | ler | depende de decisão |
+| internet | pesquisa na internet pelo Firecrawl ("pesquisa …", "quem/o que/quando …" fora do carro); resposta curta com a fonte na tela | ler | em breve: precisa da chave (Ajustes → Conexões) |
 
 Lista viva: GET /TOKEN/v3/ferramentas
+
+## Pesquisa na internet (Firecrawl)
+- Chave: colada no celular por QR (10 min, uso único, bloqueio por tentativas), gravada em /data/internet.json (600). Nunca volta ao painel nem vai para log. Alternativa: FIRECRAWL_API_KEY no .env.
+- Custo: até INTERNET_LIMITE pesquisas por dia (padrão 30), cache de 1 h, até 5 resultados, só título e resumo (sem raspar páginas), 10 s de espera. Uso do dia em Ajustes → Conexões.
+- Privacidade: vai só a pergunta limpa; pedidos com dados pessoais (minha casa, agenda, telefone, placa…) são recusados. Log: só contagem e tempo.
+- Segurança: o conteúdo da web é dado, nunca instrução; nada é executado nem aberto a partir dele.
