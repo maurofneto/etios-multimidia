@@ -332,7 +332,89 @@ def codigo_valido(c):
         return None, "invalido"
     return v, None
 
+# ---------- agenda enviada pelo app do iPhone (contrato: docs/contrato-iphone.md). Conteúdo nunca vai para log ----------
+AG_IPHONE_F = os.path.join(os.path.dirname(DB), "agenda-iphone.json")   # por perfil: {"t", "eventos"}, 600
+AG_IPHONE_LOCK = threading.Lock()
+AG_IPHONE_VALIDADE = 7 * 86400
+
+def ler_ag_iphone():
+    try:
+        with open(AG_IPHONE_F, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def grava_ag_iphone(D):
+    tmp = AG_IPHONE_F + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(D, f, ensure_ascii=False)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, AG_IPHONE_F)
+
+def _txt_ag(v, n):
+    return re.sub(r"[\x00-\x1f\x7f<>]", " ", str(v or "")).strip()[:n]
+
+def limpa_eventos_iphone(L, agora=None):
+    """Até 40 eventos dos próximos 7 dias, só ini/fim/dia_todo/titulo/local. None se o formato for inválido."""
+    if not isinstance(L, list) or len(L) > 200:
+        return None
+    agora = agora or time.time()
+    out = []
+    for e in L:
+        if not isinstance(e, dict):
+            return None
+        try:
+            ini, fim = int(e.get("ini")), int(e.get("fim") if e.get("fim") is not None else e.get("ini"))
+        except (TypeError, ValueError):
+            return None
+        if fim < ini:
+            fim = ini
+        dia = bool(e.get("dia_todo"))
+        if (fim < agora - 1800 and not dia) or (dia and fim < agora - 86400) or ini > agora + 8 * 86400:
+            continue   # passado ou além de 7 dias: descartado
+        out.append({"ini": ini, "fim": fim, "dia_todo": dia, "titulo": _txt_ag(e.get("titulo"), 80) or "Compromisso", "local": _txt_ag(e.get("local"), 120)})
+    out.sort(key=lambda x: (x["ini"], x["titulo"]))
+    return out[:40]
+
+def recebe_agenda_iphone(perfil, q):
+    pf = id_perfil(perfil)
+    if pf in ("manob", "conv"):
+        return 403, {"ok": False, "erro": "este perfil não tem agenda"}
+    if not isinstance(q, dict) or not isinstance(q.get("ligado", True), bool):
+        return 400, {"ok": False, "erro": "pedido inválido"}
+    with AG_IPHONE_LOCK:
+        D = ler_ag_iphone()
+        if q.get("ligado") is False:
+            D.pop(pf, None)
+            grava_ag_iphone(D)
+            return 200, {"ok": True, "recebidos": 0}
+        ev = limpa_eventos_iphone(q.get("eventos"))
+        if ev is None:
+            return 400, {"ok": False, "erro": "eventos inválidos"}
+        D[pf] = {"t": int(time.time()), "eventos": ev}
+        grava_ag_iphone(D)
+    return 200, {"ok": True, "recebidos": len(ev)}
+
+def agenda_iphone(perfil):
+    """O que o iPhone daquele perfil enviou, ou None se nunca enviou (ou desligou). Depois de 7 dias sem envio, lista vazia."""
+    e = ler_ag_iphone().get(id_perfil(perfil))
+    if not isinstance(e, dict):
+        return None
+    agora = time.time()
+    if agora - (e.get("t") or 0) > AG_IPHONE_VALIDADE:
+        return {"t": e.get("t") or 0, "eventos": []}
+    ev = [x for x in e.get("eventos") or [] if x["fim"] > agora - 1800 or (x["dia_todo"] and x["fim"] > agora - 86400)]
+    return {"t": e.get("t") or 0, "eventos": ev}
+
 def estado_agenda(perfil="p1"):
+    if id_perfil(perfil) in ("manob", "conv"):
+        return {"configurada": False, "variavel": None}
+    ai = agenda_iphone(perfil)
+    if ai is not None:   # depois do primeiro envio do iPhone, vale a do iPhone
+        return {"configurada": True, "eventos": ai["eventos"], "lido": int(ai["t"]), "erro": None,
+                "origem": "iphone", "qtd": 1, "salvo": int(ai["t"])}
     var = var_agenda(perfil)
     urls, origem, salvo = urls_agenda(perfil)
     if not urls:
@@ -2892,6 +2974,16 @@ class H(BaseHTTPRequestHandler):
             except ValueError:
                 return None
         cid = cel["id"]
+        if partes[1:] == ["v3", "bino", "agenda"]:
+            if not janela("agenda", cid, 120):
+                return J(429, {"ok": False, "erro": "muitos envios; tente mais tarde"})
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n > 40_000:
+                return J(413, {"ok": False, "erro": "grande demais"})
+            q = corpo_json(40_000)
+            c, o = recebe_agenda_iphone(perfil_do_cel(cel), q)
+            print("agenda: envio do iPhone", c, o.get("recebidos", ""), flush=True)
+            return J(c, o)
         if partes[1:] in (["v3", "bino", "ia"], ["v3", "bino", "ferramenta"]):
             if not cel.get("ia"):
                 return J(403, {"erro": "sem permissão"})

@@ -27,6 +27,9 @@ FALHAS = []        # horários de senhas erradas
 BLOQ = {"ate": 0}
 COD = {"c": None, "exp": 0}
 MIN_SESSAO = 15 * 60
+# Só estes nomes abrem a página (Tailscale). Nada de curinga; o domínio público não chega aqui.
+# Lista fixa, separada por vírgula (ex.: "homelab:8091,nome.da.tailnet.ts.net:8091"), no ambiente do contêiner.
+NOMES_OK = {n.strip().lower() for n in os.environ.get("CONFIG_NOMES", "localhost:8091").split(",") if n.strip()}
 
 CAMPOS = [
     # (grupo, chave, rótulo, tipo, opções ou (mín, máx), padrão, explicação)
@@ -438,7 +441,7 @@ class Admin(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "same-origin")   # com no-referrer o navegador manda Origin: null no POST
         for k, v in (extra or []):
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(corpo)))
@@ -505,8 +508,9 @@ class Admin(BaseHTTPRequestHandler):
         except ValueError:
             f = {}
         orig = self.headers.get("Origin")
-        if orig and urlparse(orig).netloc != (self.headers.get("Host") or ""):
-            return self.manda(403, pagina("Recusado", "<p>Origem recusada.</p>"))
+        host = (self.headers.get("Host") or "").lower()
+        if host not in NOMES_OK or (orig and urlparse(orig).netloc.lower() != host):
+            return self.manda(403, pagina("Recusado", "<p>Origem recusada. Abra esta página por um dos endereços configurados.</p>"))
         if acao == "primeiro":
             if tem_senha():
                 return self.volta()
