@@ -69,6 +69,7 @@ extension ModeloDeAbastecimentos.Falha {
         switch self {
         case .registro(.dados(let motivo)): RecusaDoRegistro.dados(motivo).mensagem
         case .registro(.semPermissao): RecusaDoRegistro.semPermissao.mensagem
+        case .registro(.centralDesligada): "A central está desligada."
         case .registro(.muitos): "Muitos registros seguidos, tente mais tarde."
         case .registro(.semAcesso): ErroDoPainel.recusado.mensagem
         case .registro(.semResposta(let erro)): erro.mensagem
@@ -161,6 +162,7 @@ extension ErroDoEnvio {
         case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou esta pergunta."
         case .semPermissao: "Este iPhone não pode perguntar ao Bino."
         case .semAcesso: ErroDoPainel.recusado.mensagem
+        case .centralDesligada: "A central está desligada."
         case .muitos: "Muitas perguntas seguidas, tente mais tarde."
         case .semResposta(let erro): erro.mensagem
         }
@@ -172,6 +174,7 @@ extension ErroDoEnvio {
         case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou este destino."
         case .semPermissao: "Este iPhone não pode enviar destinos."
         case .semAcesso: ErroDoPainel.recusado.mensagem
+        case .centralDesligada: "A central está desligada."
         case .muitos: "Muitos envios seguidos, tente mais tarde."
         case .semResposta(let erro): "\(erro.mensagem) Não sei se o destino chegou. Pode enviar de novo: ele não se repete."
         }
@@ -197,6 +200,30 @@ extension EstadoDoCarro {
         case .andando: "Aparece quando estacionar"
         case .semPermissao: "Libere no painel"
         case .parado, nil: Textos.semDado
+        }
+    }
+}
+
+extension ErroDoEnvio {
+    var mensagemDoComando: String {
+        switch self {
+        case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou este comando."
+        case .semPermissao: "Este iPhone não pode mandar comandos. Com o carro parado, abra no painel Ajustes > Conexões > Celulares e ligue \"comandos\"."
+        case .semAcesso: ErroDoPainel.recusado.mensagem
+        case .centralDesligada: "A central está desligada."
+        case .muitos: "Muitos comandos seguidos, tente mais tarde."
+        case .semResposta(let erro): "\(erro.mensagem) Não sei se o comando chegou. Pode enviar de novo: ele não se repete."
+        }
+    }
+}
+
+extension ComandoEnviado.Estado {
+    var texto: String {
+        switch self {
+        case .aguardando: "Esperando a central. Falta tocar em Fazer no carro."
+        case .feito: "Feito na central."
+        case .recusado: "Recusado na central."
+        case .vencido: "Venceu sem resposta. Envie de novo se ainda precisar."
         }
     }
 }

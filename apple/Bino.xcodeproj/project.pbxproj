@@ -15,6 +15,7 @@
 		16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */; };
 		1E099A76C0C6C79F224ABF91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A4F78CEB04B5510B304A2D73 /* Assets.xcassets */; };
 		1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */; };
+		25DD308744EAF481132B2430 /* ClienteDeComandos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154B595BD275F6548872A4AA /* ClienteDeComandos.swift */; };
 		28D9BF66FD85321D7EA070C2 /* EnvioAoWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D0CA21BE6F7EF790BAF25B /* EnvioAoWatch.swift */; };
 		3A712A7540251C83C41A42BE /* EnvioAoPainel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CA3D46DE2342BCB98395B5 /* EnvioAoPainel.swift */; };
 		46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */; };
@@ -86,6 +87,7 @@
 
 /* Begin PBXFileReference section */
 		072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDaConversa.swift; sourceTree = "<group>"; };
+		154B595BD275F6548872A4AA /* ClienteDeComandos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDeComandos.swift; sourceTree = "<group>"; };
 		157020A918DCD647E714DC82 /* BinoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoApp.swift; sourceTree = "<group>"; };
 		1C6D6BD2B1A29E2B58193175 /* Conversa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversa.swift; sourceTree = "<group>"; };
 		1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDoPainel.swift; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 			isa = PBXGroup;
 			children = (
 				9B160875FFC4E68C258C8DA1 /* ArquivoDosGuardados.swift */,
+				154B595BD275F6548872A4AA /* ClienteDeComandos.swift */,
 				1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */,
 				A6EF8EB30CFF5CC54D7A37CF /* CofreDoEndereco.swift */,
 				8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */,
@@ -413,6 +416,7 @@
 				779D8655A5A2064DD9627A38 /* BinoApp.swift in Sources */,
 				59B4CEBE6901C19448618A0D /* BinoView.swift in Sources */,
 				BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */,
+				25DD308744EAF481132B2430 /* ClienteDeComandos.swift in Sources */,
 				EBA7890D2BB02526333F1700 /* ClienteDoPainel.swift in Sources */,
 				C61A054DDB03D68CE1F66202 /* CofreDoEndereco.swift in Sources */,
 				E4F93E28CC163083D8CE94AC /* ConectarView.swift in Sources */,

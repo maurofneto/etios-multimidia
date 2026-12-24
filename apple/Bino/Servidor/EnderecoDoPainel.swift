@@ -42,6 +42,12 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
         return partes.url
     }
 
+    /// O id vem do servidor: só letras e números entram no endereço.
+    func url(doComando id: String) -> URL? {
+        guard (1...40).contains(id.count), id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        return URL(string: segredo + "/" + RotaDeEnvio.comandos.rawValue + "/" + id)
+    }
+
     func url(de rota: RotaDeEnvio) -> URL? { URL(string: segredo + "/" + rota.rawValue) }
 
     /// Só host e porta, sem o token.

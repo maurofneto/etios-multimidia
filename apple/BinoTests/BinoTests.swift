@@ -35,7 +35,7 @@ final class EnderecoTests: XCTestCase {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
                        ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos",
                         "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado"])
-        XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos"])
+        XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos", "v3/comandos"])
     }
 }
 
@@ -838,7 +838,8 @@ final class RespostaDoBinoTests: XCTestCase {
         XCTAssertEqual(try acao(#"{"f":"destino","texto":" posto de combustível "}"#), .destino(texto: "posto de combustível"))
         XCTAssertEqual(try acao(#"{"f":"destino","fav":"casa"}"#), .favorito(.casa))
         XCTAssertEqual(try acao(#"{"f":"abrir_tela","tela":"combustivel"}"#), .abrirTela(.combustivel))
-        for ruim in [#"{"f":"apagar_tudo"}"#, #"{"f":"destino"}"#, #"{"f":"destino","texto":" "}"#, #"{"f":"destino","fav":"escola"}"#,
+        XCTAssertEqual(try acao(#"{"f":"comando","cmd":"tema_escuro","texto":"Tela escura"}"#), .comando(.tema_escuro, texto: "Tela escura"))
+        for ruim in [#"{"f":"comando","cmd":"destravar","texto":"x"}"#, #"{"f":"comando","cmd":"tema_escuro"}"#, #"{"f":"apagar_tudo"}"#, #"{"f":"destino"}"#, #"{"f":"destino","texto":" "}"#, #"{"f":"destino","fav":"escola"}"#,
                      #"{"f":"abrir_tela","tela":"outra"}"#, "{}", "7", #""abrir""#] {
             XCTAssertNil(try acao(ruim), ruim)
         }
@@ -933,6 +934,72 @@ final class ConversaTests: XCTestCase {
         await antigo.atualizar()
         XCTAssertTrue(antigo.semRota)
         XCTAssertFalse(antigo.semPermissao)
+    }
+}
+
+@MainActor
+final class ComandoTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    nonisolated(unsafe) private var corpos: [[String: Any]] = []
+
+    /// Conversa que já tem um comando esperando o toque.
+    private func conversa(_ post: @escaping () -> Result<(Int, String), URLError>, estados: [String] = []) async -> ModeloDaConversa {
+        nonisolated(unsafe) var fila = estados
+        ServidorFalso.responder = { r in
+            let rota = r.url!.path.replacingOccurrences(of: "/abc123/v3/", with: "")
+            switch (r.httpMethod, rota) {
+            case ("POST", "bino/pergunta"):
+                return .success((200, #"{"ok":true,"resposta":"Tela escura?","fonte":"ferramenta","acao":{"f":"comando","cmd":"tema_escuro","texto":"Tela escura"}}"#))
+            case ("POST", "comandos"):
+                self.corpos.append(lerCorpo(r))
+                return post()
+            case ("GET", "comandos/c1"): return .success((200, #"{"id":"c1","estado":"\#(fila.isEmpty ? "aguardando" : fila.removeFirst())"}"#))
+            default: return .success((200, #"{"pode_perguntar":true}"#))
+            }
+        }
+        let m = ModeloDaConversa(endereco: endereco, configuracao: ServidorFalso.configuracao, consulta: .milliseconds(5))
+        await m.perguntar("tela escura")
+        return m
+    }
+
+    override func setUp() async throws { ServidorFalso.pedidos = [] }
+
+    func testSoVaiComOToqueEAcompanha() async throws {
+        for (estados, fim) in [(["aguardando", "feito"], ComandoEnviado.Estado.feito), (["recusado"], .recusado), (["vencido"], .vencido), ([], .vencido)] {
+            corpos = []
+            let m = await conversa({ .success((200, #"{"id":"c1","cmd":"tema_escuro","estado":"aguardando"}"#)) }, estados: estados)
+            XCTAssertEqual(corpos.count, 0)
+            XCTAssertEqual(m.falas[0].comando, .parado)
+            await m.enviarComando(da: m.falas[0].id)
+            XCTAssertEqual(m.falas[0].comando, .terminou(fim))
+            XCTAssertEqual(corpos.count, 1)
+            XCTAssertEqual(Set(corpos[0].keys), ["pedido", "cmd"])
+            XCTAssertEqual(corpos[0]["cmd"] as? String, "tema_escuro")
+        }
+    }
+
+    func testErros() async {
+        for (codigo, esperado) in [(409, ErroDoEnvio.centralDesligada), (403, .semPermissao), (429, .muitos), (404, .semAcesso)] {
+            let m = await conversa { .success((codigo, "{}")) }
+            await m.enviarComando(da: m.falas[0].id)
+            XCTAssertEqual(m.falas[0].comando, .problema(esperado.mensagemDoComando))
+        }
+    }
+
+    func testSemRespostaRepeteOMesmoPedido() async {
+        nonisolated(unsafe) var respostas: [Result<(Int, String), URLError>] = [
+            .failure(URLError(.timedOut)), .success((200, #"{"id":"c1","estado":"feito"}"#)),
+        ]
+        let m = await conversa { respostas.removeFirst() }
+        await m.enviarComando(da: m.falas[0].id)
+        await m.enviarComando(da: m.falas[0].id)
+        XCTAssertEqual(m.falas[0].comando, .terminou(.feito))
+        XCTAssertEqual(corpos[0]["pedido"] as? String, corpos[1]["pedido"] as? String)
+    }
+
+    func testIdEstranhoNaoViraEndereco() {
+        XCTAssertEqual(endereco.url(doComando: "c1")?.path, "/abc123/v3/comandos/c1")
+        for id in ["", "../ultima", "c1/x", "c1?a=1", String(repeating: "c", count: 41)] { XCTAssertNil(endereco.url(doComando: id), id) }
     }
 }
 

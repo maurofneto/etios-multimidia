@@ -45,7 +45,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao`, `/v3/abastecimentos`, `/v3/estacionado`, `/v3/bino`, `/v3/destinos` e `/v3/busca`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
 - Com o app aberto, lê a última leitura, o lugar onde parou e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
-- `POST` só em duas partes: a troca do código (`TrocaDoCodigo.swift`) e as rotas de `RotaDeEnvio` (`EnvioAoPainel.swift`), que seguem `docs/contrato-iphone.md`: abastecimento, pergunta ao Bino e destino. Sem rede, o abastecimento fica no iPhone e é reenviado com o mesmo `pedido`, que o servidor guarda uma vez só.
+- `POST` só em duas partes: a troca do código (`TrocaDoCodigo.swift`) e as rotas de `RotaDeEnvio` (`EnvioAoPainel.swift`), que seguem `docs/contrato-iphone.md`: abastecimento, pergunta ao Bino, destino e comando. Sem rede, o abastecimento fica no iPhone e é reenviado com o mesmo `pedido`, que o servidor guarda uma vez só.
 - "Ver no Mapas" usa `/v3/estacionado`, que tem permissão própria no painel. Sem ela, o Início continua funcionando.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro.
@@ -54,6 +54,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 
 - As respostas do Bino são lidas só em `Bino/Dados/Conversa.swift`. Ação desconhecida é ignorada.
 - Uma ação só abre a tela preenchida. Salvar e enviar dependem do toque da pessoa.
+- Os comandos para a central são uma lista fechada, em `Bino/Servidor/ClienteDeComandos.swift`, que também consulta o estado em `/v3/comandos/ID`. A central ainda pergunta a quem está no carro.
 - A conversa fica na memória e acaba quando o app fecha. O texto do servidor aparece como texto puro.
 - A busca só acontece quando a pessoa pede, porque o servidor limita as buscas por hora. O app não usa a localização do iPhone.
 

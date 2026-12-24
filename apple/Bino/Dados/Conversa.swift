@@ -56,9 +56,11 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
     case destino(texto: String)
     case favorito(Favorito)
     case abrirTela(Tela)
+    /// Só mostra um botão. Quem envia é a pessoa.
+    case comando(Comando, texto: String)
 
     struct Desconhecida: Error {}
-    private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela }
+    private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela, cmd }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Chave.self)
@@ -79,6 +81,10 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
         case "abrir_tela":
             guard let tela = Tela(rawValue: try c.decode(String.self, forKey: .tela)) else { throw Desconhecida() }
             self = .abrirTela(tela)
+        case "comando":
+            let texto = try c.decode(String.self, forKey: .texto).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !texto.isEmpty else { throw Desconhecida() }
+            self = .comando(try c.decode(Comando.self, forKey: .cmd), texto: String(texto.prefix(80)))
         default:
             throw Desconhecida()
         }

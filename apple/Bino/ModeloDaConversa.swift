@@ -4,12 +4,15 @@ import Observation
 /// Conversa com o Bino. Fica só na memória e acaba quando o app fecha ou a conexão muda.
 @MainActor @Observable
 final class ModeloDaConversa {
+    enum EnvioDeComando: Equatable { case parado, enviando, aguardando, terminou(ComandoEnviado.Estado), problema(String) }
+
     struct Fala: Identifiable, Equatable {
         enum Resultado: Equatable { case esperando, veio(RespostaDoBino), problema(String) }
 
         let id = UUID()
         let pergunta: String
         var resultado = Resultado.esperando
+        var comando = EnvioDeComando.parado
     }
 
     private(set) var situacao: SituacaoDoBino?
@@ -18,10 +21,16 @@ final class ModeloDaConversa {
 
     @ObservationIgnored private let cliente: ClienteDoPainel
     @ObservationIgnored private let envio: EnvioAoPainel
+    @ObservationIgnored private let comandos: ClienteDeComandos
+    @ObservationIgnored private let consulta: Duration
+    /// Guardado quando não se sabe se chegou: a nova tentativa repete o mesmo pedido.
+    @ObservationIgnored private var incertos: [Fala.ID: PedidoDeComando] = [:]
     @ObservationIgnored private var encerrado = false
 
-    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration) {
+    init(endereco: EnderecoDoPainel, configuracao: URLSessionConfiguration, consulta: Duration = .seconds(2)) {
+        self.consulta = consulta
         cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
+        comandos = ClienteDeComandos(endereco: endereco, configuracao: configuracao)
         // A IA parada leva uns 12 s para acordar e mais um tempo para responder.
         let paciente = configuracao.copy() as! URLSessionConfiguration
         paciente.timeoutIntervalForRequest = 60
@@ -83,10 +92,48 @@ final class ModeloDaConversa {
         return nil
     }
 
+    /// Chamado só pelo toque da pessoa. Acompanha até a central responder ou o comando vencer.
+    func enviarComando(da id: Fala.ID) async {
+        guard let fala = falas.first(where: { $0.id == id }), case .veio(let r) = fala.resultado, case .comando(let cmd, _) = r.acao,
+              fala.comando != .enviando, fala.comando != .aguardando
+        else { return }
+        marcar(id, .enviando)
+        // Tarefa própria: fechar a tela não cancela o envio nem o acompanhamento.
+        await Task {
+            let pedido = incertos[id] ?? PedidoDeComando(cmd: cmd)
+            do {
+                let enviado = try await comandos.enviar(pedido)
+                incertos[id] = nil
+                await acompanhar(enviado, da: id)
+            } catch {
+                let erro = error as? ErroDoEnvio ?? .semResposta(.foraDoAr)
+                if case .semResposta = erro { incertos[id] = pedido } else { incertos[id] = nil }
+                marcar(id, .problema(erro.mensagemDoComando))
+            }
+        }.value
+    }
+
+    /// O comando vale 30 s no servidor. Depois de 20 consultas sem resposta final, conta como vencido.
+    private func acompanhar(_ enviado: ComandoEnviado, da id: Fala.ID) async {
+        var estado = enviado.estado
+        marcar(id, estado == .aguardando ? .aguardando : .terminou(estado))
+        for _ in 0..<20 where estado == .aguardando && !encerrado {
+            try? await Task.sleep(for: consulta)
+            estado = await comandos.estado(de: enviado.id) ?? estado
+        }
+        marcar(id, .terminou(estado == .aguardando ? .vencido : estado))
+    }
+
+    private func marcar(_ id: Fala.ID, _ novo: EnvioDeComando) {
+        guard !encerrado, let i = falas.firstIndex(where: { $0.id == id }) else { return }
+        falas[i].comando = novo
+    }
+
     func encerrar() {
         encerrado = true
         falas = []
         cliente.encerrar()
         envio.encerrar()
+        comandos.encerrar()
     }
 }

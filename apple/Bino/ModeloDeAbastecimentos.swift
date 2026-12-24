@@ -111,7 +111,7 @@ final class ModeloDeAbastecimentos {
             // A tela ainda está aberta com o que foi digitado: corrige ali.
             try? guardar(fila.filter { $0.id != pedido.id })
             throw .registro(resultado!)
-        case .muitos?, .semAcesso?, .semResposta?:
+        case .muitos?, .semAcesso?, .semResposta?, .centralDesligada?:
             return .guardado
         }
     }
@@ -149,7 +149,7 @@ final class ModeloDeAbastecimentos {
             case nil: enviou = true
             case .dados(let motivo)?: marcar(item.id, recusa: .dados(motivo))
             case .semPermissao?: marcar(item.id, recusa: .semPermissao)
-            case .muitos?, .semAcesso?, .semResposta?: return enviou
+            case .muitos?, .semAcesso?, .semResposta?, .centralDesligada?: return enviou
             }
         }
         return enviou

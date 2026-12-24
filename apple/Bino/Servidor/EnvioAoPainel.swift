@@ -7,6 +7,8 @@ enum ErroDoEnvio: Error, Equatable {
     case semPermissao
     /// 404: o painel não conhece mais este iPhone.
     case semAcesso
+    /// 409, só nos comandos: sem a central ligada, ninguém faria o que foi pedido.
+    case centralDesligada
     /// 429: o servidor limita os envios por hora em cada celular.
     case muitos
     /// Sem saber se o servidor recebeu. Repetir o mesmo pedido é seguro.
@@ -18,6 +20,7 @@ enum RotaDeEnvio: String, CaseIterable, Sendable {
     case abastecimentos = "v3/abastecimentos"
     case pergunta = "v3/bino/pergunta"
     case destinos = "v3/destinos"
+    case comandos = "v3/comandos"
 }
 
 /// Faz POST nas rotas de `RotaDeEnvio` e nada mais. Fica fora do `ClienteDoPainel`, que continua fazendo apenas GET.
@@ -59,6 +62,7 @@ struct EnvioAoPainel: Sendable {
             throw ErroDoEnvio.dados(motivo.flatMap { $0.isEmpty ? nil : String($0.prefix(120)) })
         case 403: throw ErroDoEnvio.semPermissao
         case 401, 404: throw ErroDoEnvio.semAcesso
+        case 409: throw ErroDoEnvio.centralDesligada
         case 429: throw ErroDoEnvio.muitos
         default: throw ErroDoEnvio.semResposta(.foraDoAr)
         }

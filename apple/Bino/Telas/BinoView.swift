@@ -99,6 +99,7 @@ struct BinoView: View {
             FalaView(
                 fala: fala, acordando: conversa.acordando,
                 abrir: { acao in Task { await abrir(acao, pelaPessoa: true) } },
+                enviarComando: { Task { await conversa.enviarComando(da: fala.id) } },
                 repetir: conversa.podePerguntar && !conversa.pensando ? { Task { await seguir(await conversa.perguntarDeNovo(fala)) } } : nil
             )
             .id(fala.id)
@@ -177,6 +178,7 @@ struct BinoView: View {
         case .abrirTela(.destino): aberta = .destino(nil)
         case .abrirTela(.ajustes): aberta = .conexao
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): if pelaPessoa { fechar() }
+        case .comando: break
         }
     }
 }
@@ -185,6 +187,7 @@ private struct FalaView: View {
     let fala: ModeloDaConversa.Fala
     let acordando: Bool
     let abrir: (AcaoDoBino) -> Void
+    let enviarComando: () -> Void
     let repetir: (() -> Void)?
 
     var body: some View {
@@ -219,13 +222,49 @@ private struct FalaView: View {
             if r.podeErrar {
                 Text("O Bino pode errar. Confira o que for importante.").font(.footnote).foregroundStyle(Tema.secundario)
             }
-            if let acao = r.acao {
+            if case .comando(_, let texto) = r.acao {
+                ComandoView(texto: texto, envio: fala.comando, enviar: enviarComando)
+            } else if let acao = r.acao {
                 Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
             }
         case .problema(let mensagem):
             Label(mensagem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo)
             if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
         }
+    }
+}
+
+private struct ComandoView: View {
+    let texto: String
+    let envio: ModeloDaConversa.EnvioDeComando
+    let enviar: () -> Void
+
+    private var andamento: String? {
+        switch envio {
+        case .parado: nil
+        case .enviando: "Enviando"
+        case .aguardando: ComandoEnviado.Estado.aguardando.texto
+        case .terminou(let estado): estado.texto
+        case .problema(let mensagem): mensagem
+        }
+    }
+
+    private var podeEnviar: Bool {
+        switch envio {
+        case .enviando, .aguardando, .terminou(.feito): false
+        default: true
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: texto).fontWeight(.semibold)
+            if let andamento { Text(verbatim: andamento).font(.subheadline).foregroundStyle(Tema.secundario) }
+            if podeEnviar {
+                Button("Enviar para a central", action: enviar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
+            }
+        }
+        .onChange(of: andamento) { _, novo in if let novo { AccessibilityNotification.Announcement(novo).post() } }
     }
 }
 
@@ -237,6 +276,7 @@ private extension AcaoDoBino {
         case .abrirTela(.combustivel): "Abrir Abastecimento"
         case .abrirTela(.ajustes): "Abrir Conexão"
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): "Ver no Início"
+        case .comando: "Enviar para a central"
         }
     }
 }
