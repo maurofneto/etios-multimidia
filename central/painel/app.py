@@ -901,10 +901,10 @@ FERRAMENTAS = [
     {"nome": "horas", "desc": "horas e data", "args": "", "risco": "ler", "status": "ativo"},
     {"nome": "carro", "desc": "tanque, autonomia, motor, bateria, manutenção, gastos, agenda, quanto falta", "args": "", "risco": "ler", "status": "ativo"},
     {"nome": "volume", "desc": "volume da mídia e da voz, mudo", "args": "", "risco": "reversivel", "status": "em breve (ponte do app)"},
-    {"nome": "abastecimento", "desc": "registrar abastecimento por voz", "args": "litros, preço", "risco": "confirmar", "status": "em breve"},
+    {"nome": "abastecimento", "desc": "registrar abastecimento por voz", "args": "litros, preço", "risco": "confirmar", "status": "ativo"},
     {"nome": "parada", "desc": "adicionar parada no caminho (posto, restaurante)", "args": "tipo", "risco": "confirmar", "status": "em breve"},
     {"nome": "estacionei", "desc": "onde o carro foi desligado", "args": "", "risco": "ler", "status": "em breve"},
-    {"nome": "notas", "desc": "lembretes e notas por voz", "args": "texto", "risco": "reversivel", "status": "em breve"},
+    {"nome": "notas", "desc": "lembretes e notas por voz", "args": "texto, hora", "risco": "reversivel", "status": "ativo"},
     {"nome": "internet", "desc": "pesquisar na internet", "args": "consulta", "risco": "ler", "status": "em breve: precisa da chave do Firecrawl (Ajustes, Conexões)"},
 ]
 TELAS = {"inicio": "inicio", "mapa": "mapa", "viagem": "viagem", "viagens": "viagem", "carro": "carro", "midia": "midia", "musica": "midia", "ajustes": "ajustes", "configuracoes": "ajustes", "configuracao": "ajustes"}
@@ -936,6 +936,97 @@ def _acao_destino(dest, f):
     nome = re.sub(r"^(o|a|os|as)\s+", "", dest.strip(" .,!?"), flags=re.I)[:80]
     return {"f": "navegar", "destino": nome, "nome": nome}, f"Levar para {nome}?"
 
+def _hm(ts):
+    try:
+        return _dt.datetime.fromtimestamp(ts, _ZI("America/Sao_Paulo")).strftime("%H:%M")
+    except Exception:
+        return time.strftime("%H:%M", time.localtime(ts))
+
+def _numbr(x):
+    return float(x.replace(",", ".")) if x else None
+
+def cop_abasteci(t):
+    """'abasteci 30 litros a 4,19 de etanol' -> pede confirmação; quem grava é o painel, depois do Sim."""
+    lit = re.search(r"(\d+(?:[.,]\d+)?) ?(?:l\b|litros?)", t)
+    pre = re.search(r"(?:a|por|de|com o litro a)\s*(?:r\$\s*)?(\d{1,2}[.,]\d{1,3})(?! ?(?:l\b|litros?))", t)
+    tot = re.search(r"(\d+(?:[.,]\d{1,2})?) ?reais", t)
+    a = ler_ajustes()
+    comb = "gasolina" if "gasolina" in t else "etanol" if ("etanol" in t or "alcool" in t) else a.get("combustivel") or "etanol"
+    litros, preco, total = _numbr(lit.group(1)) if lit else None, _numbr(pre.group(1)) if pre else None, _numbr(tot.group(1)) if tot else None
+    if preco is None and litros and total:
+        preco = round(total / litros, 3)
+    if preco is None:
+        preco = a.get(comb)
+    if litros is None and total and preco:
+        litros = round(total / preco, 2)
+    if not litros or not preco or not (0 < litros <= 150) or not (0.5 <= preco <= 20):
+        return "Diga assim: abasteci 30 litros a 4,19 de etanol.", None
+    cheio = bool(re.search(r"cheio|completei|enchi", t))
+    tot = round(litros * preco, 2)
+    def br(v, n=2):
+        return ("%." + str(n) + "f") % v
+    fala = "Registrar " + br(litros, 1).replace(".", ",").replace(",0", "") + " litros de " + comb + " a " + br(preco).replace(".", ",") + ", total de " + br(tot).replace(".", ",") + " reais" + (", tanque cheio" if cheio else "") + "?"
+    return fala, {"f": "abastecer", "litros": round(litros, 2), "preco_litro": round(preco, 3), "combustivel": comb, "cheio": cheio, "confirmar": True}
+
+def cop_estacionado():
+    p = estacionado()
+    if not p:
+        return "Ainda não tenho a posição de onde o carro parou.", None
+    if p.get("andando"):
+        return "O carro está andando agora.", {"f": "nada"}
+    return "O carro está parado desde as " + _hm(p["t"]) + ". O lugar fica guardado no homelab.", {"f": "nada"}
+
+def estacionado():
+    """Última posição do GPS da central antes de parar de mandar leituras (carro desligado há mais de 3 min)."""
+    with db() as c:
+        rows = c.execute("SELECT recebido, dados FROM leituras WHERE sessao != 'simulacao' ORDER BY id DESC LIMIT 60").fetchall()
+    if not rows:
+        return None
+    if time.time() - rows[0][0] < 180:
+        return {"andando": True}
+    for t, d in rows:
+        d = json.loads(d)
+        lat, lon = num(d.get("kff1006")), num(d.get("kff1005"))
+        if lat is not None and lon is not None and not (lat == 0 and lon == 0):
+            return {"t": int(rows[0][0]), "lat": round(lat, 5), "lon": round(lon, 5), "precisao": num(d.get("kff1239"))}
+    return None
+
+LEMB_F = os.path.join(os.path.dirname(DB), "lembretes.json")
+
+def ler_lembretes():
+    try:
+        with open(LEMB_F, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return []
+
+def grava_lembretes(L):
+    tmp = LEMB_F + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(L[-30:], fh, ensure_ascii=False)
+    os.replace(tmp, LEMB_F)
+
+def cop_lembrete(texto, m):
+    oque = m.group(3).strip()
+    # recupera o texto com acento a partir da frase original, se der
+    orig = re.search(re.escape(oque).replace("a", "[aáàâã]").replace("e", "[eéê]").replace("i", "[ií]").replace("o", "[oóôõ]").replace("u", "[uú]").replace("c", "[cç]"), texto, flags=re.I)
+    oque = (orig.group(0) if orig else oque)[:80]
+    n, mm, uni = int(m.group(5)), int(m.group(6) or 0), (m.group(7) or "")
+    agora = _agora_sp()
+    if m.group(4) in ("em", "daqui a", "daqui") and (uni.startswith("min") or uni.startswith("h")):
+        quando = time.time() + (n * 60 if uni.startswith("min") else n * 3600 + mm * 60)
+    elif m.group(4) in ("as", "a") and 0 <= n <= 23 and 0 <= mm <= 59:
+        alvo = agora.replace(hour=n, minute=mm, second=0, microsecond=0)
+        if alvo <= agora:
+            alvo = alvo + _dt.timedelta(days=1)
+        quando = alvo.timestamp()
+    else:
+        return "Diga assim: me lembra de calibrar os pneus às 18h, ou em 20 minutos.", None
+    L = [x for x in ler_lembretes() if not x.get("feito")]
+    L.append({"id": "l%d" % int(time.time() * 1000), "quando": int(quando), "texto": oque, "feito": False})
+    grava_lembretes(L)
+    return "Combinado: às " + _hm(quando) + " eu lembro de " + oque + ".", {"f": "nada"}
+
 def cop_ferramenta(texto, f):
     """Comandos: devolve (resposta, acao) ou None. Só ferramentas da lista; nada de texto livre executado."""
     t = _sem_acento(texto).strip(" .,!?")
@@ -950,10 +1041,22 @@ def cop_ferramenta(texto, f):
         return r, ({"f": "fonte", "site": site} if site else None)
     if re.search(r"\b(aumenta|abaixa|diminui|sobe|baixa|aumentar|abaixar|diminuir)\b.{0,15}\b(volume|som|musica|audio)\b|\b(volume)\b", t):
         return "Ainda não mexo no volume. Isso chega com a próxima ponte do app.", None
-    if re.search(r"\babasteci\b", t):
-        return "Ainda não registro abastecimento por voz. Isso vem em breve.", None
-    if re.search(r"onde (eu )?(estacionei|parei o carro|deixei o carro)", t):
-        return "Ainda não guardo onde o carro foi estacionado. Isso vem em breve.", None
+    if re.search(r"\b(abasteci|enchi o tanque|completei o tanque|coloquei \d)", t):
+        return cop_abasteci(t)
+    if re.search(r"onde (eu )?(estacionei|parei o carro|deixei o carro)|onde (esta|ficou) o carro", t):
+        return cop_estacionado()
+    m = re.search(r"\b(me )?lembr\w* (de |que )?(.+?) (as|a|em|daqui a|daqui) (\d{1,2})(?:[:h ](\d{2}))?\s*(h|hora|horas|min|minuto|minutos)?\s*$", t)
+    if m and re.search(r"\blembr", t):
+        return cop_lembrete(texto, m)
+    if re.search(r"\b(quais|meus|tem) lembretes?\b|\blembretes\b", t):
+        L = [x for x in ler_lembretes() if not x.get("feito")]
+        if not L:
+            return "Você não tem lembretes.", {"f": "nada"}
+        return "Lembretes: " + "; ".join(_hm(x["quando"]) + ", " + x["texto"] for x in L[:5]) + ".", {"f": "nada"}
+    if re.search(r"\b(adiciona|coloca|faz|inclui)\w* (uma )?parada\b.*\bposto", t):
+        return "Mostrei os postos no caminho; toque em um para ir até ele.", {"f": "postos"}
+    if re.search(r"\b(adiciona|coloca|faz|inclui)\w* (uma )?parada\b", t):
+        return "Ainda não junto paradas na rota; por enquanto consigo mostrar os postos no caminho.", None
     if re.search(r"\b(que horas|horas agora|que hora)\b", t):
         return "São " + _agora_sp().strftime("%H:%M") + ".", {"f": "nada"}
     if re.search(r"\b(que dia (e )?hoje|data de hoje|hoje e que dia)\b", t):
@@ -1403,7 +1506,9 @@ def registra_abastecimento(novo, origem):
     agora = time.time()
     if t is None:
         t = agora
-    if t > agora + 120 or t < agora - 30 * 86400:
+    if agora < t <= agora + 300:
+        t = agora   # relógio do celular um pouco adiantado: vale como agora
+    if t > agora + 300 or t < agora - 30 * 86400:
         return _erro("data: nem no futuro nem com mais de 30 dias")
     posto = novo.get("posto")
     if posto is not None and (not isinstance(posto, str) or len(posto) > 60):
@@ -1446,6 +1551,139 @@ def registra_abastecimento(novo, origem):
             pass
     return 200, json.dumps(_item_abast(rec), ensure_ascii=False)
 
+# ---------- celular: Bino, destino, comandos, localização (8.62) ----------
+CEL_JAN = collections.defaultdict(list)   # (tipo, id) -> horários
+CEL_PERG_ATIVO = set()
+DEST_F = os.path.join(os.path.dirname(DB), "destinos.json")
+DEST_LOCK = threading.Lock()
+CMDS = collections.OrderedDict()           # só em memória: comando nunca fica guardado
+PAINEL_VISTO = {"t": 0}
+try:
+    MAPA_BBOX = tuple(float(x) for x in os.environ.get("MAPA_BBOX", "-25.4,-53.2,-19.7,-44.1").split(","))
+except ValueError:
+    MAPA_BBOX = (-25.4, -53.2, -19.7, -44.1)
+CENTRO_MAPA = (-23.55, -46.63)
+CMDS_OK = {"midia_alternar": "Tocar ou pausar a música", "midia_proxima": "Próxima música", "midia_anterior": "Música anterior",
+           "voz_normal": "Voz do mapa normal", "voz_menos": "Voz do mapa falando menos", "voz_alertas": "Voz do mapa só com alertas",
+           "voz_mudo": "Voz do mapa muda", "tema_claro": "Tela clara", "tema_escuro": "Tela escura", "tema_auto": "Tela automática",
+           "cancelar_rota": "Encerrar a rota"}
+
+def janela(tipo, cid, n, seg=3600):
+    agora = time.time()
+    L = [x for x in CEL_JAN[(tipo, cid)] if x > agora - seg]
+    if len(L) >= n:
+        CEL_JAN[(tipo, cid)] = L
+        return False
+    L.append(agora)
+    CEL_JAN[(tipo, cid)] = L
+    return True
+
+def na_area(lat, lon):
+    return lat is not None and lon is not None and MAPA_BBOX[0] <= lat <= MAPA_BBOX[2] and MAPA_BBOX[1] <= lon <= MAPA_BBOX[3]
+
+def ler_dest():
+    try:
+        with open(DEST_F, encoding="utf-8") as fh:
+            D = json.load(fh)
+            return D if isinstance(D, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def grava_dest(D):
+    tmp = DEST_F + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(D, fh, ensure_ascii=False)
+    os.replace(tmp, DEST_F)
+    try:
+        os.chmod(DEST_F, 0o600)
+    except OSError:
+        pass
+
+def _dest_vence(D):
+    p = D.get("pendente")
+    if p and time.time() - p.get("t", 0) > 12 * 3600:
+        e = D.setdefault("envios", {}).get(p.get("cel"))
+        if e and e.get("id") == p.get("id"):
+            e["estado"] = "vencido"
+        D["pendente"] = None
+    return D
+
+def envio_publico(e):
+    if not e:
+        return None
+    e = dict(e)
+    if e.get("estado") in ("aguardando", "mostrado") and time.time() - e.get("t", 0) > 12 * 3600:
+        e["estado"] = "vencido"
+    return {k: e.get(k) for k in ("id", "nome", "t", "estado")}
+
+def apaga_pedidos_do_celular(cid, so_destino=False, so_comando=False):
+    if not so_comando:
+        with DEST_LOCK:
+            D = ler_dest()
+            if (D.get("pendente") or {}).get("cel") == cid:
+                D["pendente"] = None
+            if not so_destino:
+                D.get("envios", {}).pop(cid, None)
+            grava_dest(D)
+    if not so_destino:
+        for c in list(CMDS.values()):
+            if c["cel"] == cid and c["estado"] == "aguardando":
+                c["estado"] = "vencido"
+
+def cmd_publico(c):
+    if c["estado"] == "aguardando" and time.time() - c["t"] > 30:
+        c["estado"] = "vencido"
+    return {"id": c["id"], "cmd": c["cmd"], "estado": c["estado"]}
+
+def cmd_pendente():
+    for c in reversed(list(CMDS.values())):
+        if cmd_publico(c)["estado"] == "aguardando":
+            return c
+    return None
+
+def pode_local(cel):
+    return bool(cel.get("local")) and cel.get("perfil") in (None, "p1")
+
+CEL_TELAS = {"inicio": "inicio", "viagem": "viagens", "viagens": "viagens", "carro": "manutencao", "ajustes": "ajustes", "mapa": "destino"}
+
+def cop_filtro_celular(resp, acao, cel):
+    """Bino no celular: só ações da lista do contrato; nada executa na central sem o toque da pessoa no app."""
+    if not acao:
+        return resp, None, None
+    f = acao.get("f")
+    if f == "fonte":
+        return resp, None, acao.get("site")
+    if f == "nada":
+        return resp, None, None
+    if f == "abastecer":
+        txt = resp[len("Registrar "):].rstrip("?") if resp.startswith("Registrar ") else ""
+        return ("Preenchi o abastecimento: " + txt + ". Confira e toque em Salvar.") if txt else resp, \
+            {"f": "abastecimento", "litros": acao.get("litros"), "preco_litro": acao.get("preco_litro"), "combustivel": acao.get("combustivel")}, None
+    if f == "navegar":
+        if acao.get("fav") in ("casa", "trab"):
+            return "Quer enviar " + ("Casa" if acao["fav"] == "casa" else "Trabalho") + " para a central?", {"f": "destino", "fav": acao["fav"]}, None
+        if acao.get("destino"):
+            return "Quer enviar " + str(acao.get("nome") or acao["destino"])[:80] + " para a central?", {"f": "destino", "texto": str(acao["destino"])[:80]}, None
+        return resp, None, None
+    if f == "postos":
+        return "Busque um posto e envie para a central.", {"f": "destino", "texto": "posto de combustível"}, None
+    if f == "abrir_tela" and acao.get("tela") in CEL_TELAS:
+        return resp or "Abrindo.", {"f": "abrir_tela", "tela": CEL_TELAS[acao["tela"]]}, None
+    cmd = None
+    if f == "midia" and acao.get("cmd") in ("alternar", "proxima", "anterior"):
+        cmd = "midia_" + acao["cmd"]
+    elif f == "voz_mapa" and acao.get("modo") in ("normal", "menos", "alertas", "mudo"):
+        cmd = "voz_" + acao["modo"]
+    elif f == "tema" and acao.get("modo") in ("claro", "escuro", "auto"):
+        cmd = "tema_" + acao["modo"]
+    elif f == "cancelar_rota":
+        cmd = "cancelar_rota"
+    if cmd:
+        if not cel.get("cmd"):
+            return "Este celular não tem permissão para mandar comandos à central. Dá para ligar em Ajustes, no carro.", None, None
+        return CMDS_OK[cmd] + "? Toque em Enviar para a central.", {"f": "comando", "cmd": cmd, "texto": CMDS_OK[cmd]}, None
+    return "Isso só funciona no carro.", None, None
+
 def limite_escrita(cid):
     agora = time.time()
     L = [x for x in CEL_ESCRITAS.get(cid, []) if x > agora - 3600]
@@ -1470,16 +1708,17 @@ def cop_mem():
     except Exception:
         return {}
 
-def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=True):
+def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=True, cel=None):
     """Pipeline completo. Devolve dict com texto, resposta, fonte e tempos (s)."""
     agora = time.time()
     while COP_HIST and agora - COP_HIST[0] > 60:
         COP_HIST.popleft()
-    if len(COP_HIST) >= 8:
+    if len(COP_HIST) >= 8 and cel is None:
         return {"ok": False, "erro": "muitas perguntas; espere um minuto"}
     if not COP_LOCK.acquire(timeout=5):
         return {"ok": False, "erro": "copiloto ocupado"}
-    COP_HIST.append(agora)
+    if cel is None:
+        COP_HIST.append(agora)
     T = {}
     try:
         if audio:
@@ -1494,8 +1733,20 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         if not texto:
             return {"ok": False, "erro": "não ouvi nada", "tempos": T}
         t = time.time(); f = cop_contexto(h, perfil, ctx or {}); T["contexto"] = round(time.time() - t, 2)
+        if cel is not None:
+            f.pop("agenda", None)   # agenda pelo celular: só com cartão próprio
         t = time.time(); acao = None; fonte = "regra"
-        fr = cop_ferramenta(texto, f)
+        tq0 = _sem_acento(texto.lower())
+        if cel is not None and re.search(r"\blembr\w* (de |que )", tq0):
+            fr = ("Lembretes novos, por enquanto, só pelo Bino do carro.", None)
+        elif cel is not None and re.search(r"\b(agenda|compromisso|reuniao|evento)", tq0):
+            fr = ("A agenda ainda não aparece no celular.", None)
+        elif cel is not None and re.search(r"onde (eu )?(estacionei|parei o carro|deixei o carro)|onde (esta|ficou) o carro", tq0):
+            r0 = cop_estacionado()
+            fr = (r0[0].replace(" O lugar fica guardado no homelab.", "") + (" Veja no mapa do app." if pode_local(cel) and "parado desde" in r0[0] else ""),
+                  {"f": "abrir_tela", "tela": "inicio"} if pode_local(cel) and "parado desde" in r0[0] else None)
+        else:
+            fr = cop_ferramenta(texto, f)
         if fr is not None:
             resp, acao = fr; fonte = "ferramenta"
         else:
@@ -1530,6 +1781,10 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
             if not resp:
                 resp = "Não consegui responder agora."
         T["resposta"] = round(time.time() - t, 2)
+        site = None
+        if cel is not None:
+            resp, acao, site = cop_filtro_celular(resp, acao, cel)
+            com_voz = False
         b64 = None
         if com_voz and resp:
             t = time.time()
@@ -1545,6 +1800,9 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         print(f"copiloto: fonte={fonte} tempos={T} mem={mem}", flush=True)
         if acao:
             print("copiloto: acao=" + str(acao.get("f")), flush=True)
+        if cel is not None:
+            fo = "ferramenta" if fonte.startswith("ferramenta") else "ia" if fonte.startswith("falhou") else fonte
+            return {"ok": True, "texto": texto, "resposta": resp, "fonte": fo, "acao": acao, "site": site, "audio": None}
         return {"ok": True, "texto": texto, "resposta": resp, "fonte": fonte, "tempos": T, "mem": mem, "audio": b64, "acao": acao}
     finally:
         COP_LOCK.release()
@@ -1806,6 +2064,39 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(estado_direcao(None if pf in (None, "p1") else pf), ensure_ascii=False), "application/json")
             if partes[1:] == ["v3", "abastecimentos"]:
                 return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), cel_do_token(partes[0]).get("abast")), ensure_ascii=False), "application/json")
+            cel = cel_do_token(partes[0])
+            J = lambda c, o: self.send(c, json.dumps(o, ensure_ascii=False), "application/json")
+            if partes[1:] == ["v3", "bino"]:
+                e = cop_estado()
+                return J(200, {"pode_perguntar": bool(cel.get("perguntar")), "voz": e["voz"], "ia": e["ia"], "ia_pronta": e["ia_pronta"]})
+            if partes[1:] == ["v3", "destinos"]:
+                D = ler_dest()
+                fv = D.get("favs") or {}
+                return J(200, {"pode_enviar": bool(cel.get("destino")), "casa": bool(fv.get("casa")), "trab": bool(fv.get("trab")),
+                               "envio": envio_publico((D.get("envios") or {}).get(cel["id"]))})
+            if partes[1:] == ["v3", "busca"]:
+                if not cel.get("destino"):
+                    return J(403, {"erro": "sem permissão"})
+                if not janela("busca", cel["id"], 30):
+                    return J(429, {"erro": "muitas buscas; tente mais tarde"})
+                q = dict(parse_qsl(urlparse(self.path).query))
+                la = lo = None
+                m = re.fullmatch(r"\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*", q.get("perto", ""))
+                if m:
+                    la, lo = float(m.group(1)), float(m.group(2))
+                if not na_area(la, lo):
+                    la, lo = CENTRO_MAPA
+                r = self.busca(q.get("q", "")[:80], la, lo)
+                return J(200, {"itens": [{k: i.get(k) for k in ("nome", "tipo", "info", "lat", "lon")} for i in (r.get("itens") or [])[:8]], "pronto": r.get("pronto", True)})
+            if partes[1:] == ["v3", "estacionado"]:
+                if not pode_local(cel):
+                    return J(403, {"erro": "sem permissão"})
+                return J(200, estacionado() or {})
+            if len(partes) == 4 and partes[1:3] == ["v3", "comandos"]:
+                c = CMDS.get(partes[3])
+                if not c or c["cel"] != cel["id"]:
+                    return J(404, {"erro": "não encontrado"})
+                return J(200, cmd_publico(c))
             if len(partes) == 3 and partes[1] == "v3" and partes[2] in LEITURA_V3:
                 return self.v3([partes[2]])
             return self.send(404, "não encontrado")
@@ -2013,6 +2304,127 @@ class H(BaseHTTPRequestHandler):
             r["perfil"] = pf["nome"]
         return self.send(200, json.dumps(r, ensure_ascii=False), "application/json")
 
+    def post_celular(self, partes, cel):
+        J = lambda c, o: self.send(c, json.dumps(o, ensure_ascii=False), "application/json")
+        def corpo_json(n=2048):
+            try:
+                return json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0) or 0), n)) or b"{}")
+            except ValueError:
+                return None
+        cid = cel["id"]
+        if partes[1:] == ["v3", "bino", "pergunta"]:
+            if not cel.get("perguntar"):
+                return J(403, {"erro": "sem permissão"})
+            ct = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            audio = texto = None
+            if ct.startswith("audio/"):
+                if n > 2_000_000:
+                    return J(413, {"erro": "áudio grande demais"})
+                if ct not in ("audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac"):
+                    return J(400, {"erro": "formato de áudio não aceito"})
+                audio = self.rfile.read(n)   # só em memória; vai para a transcrição e some
+            else:
+                q = corpo_json(4096)
+                if not isinstance(q, dict) or not isinstance(q.get("texto"), str):
+                    return J(400, {"erro": "texto inválido"})
+                texto = q["texto"].strip()
+                if not texto:
+                    return J(400, {"erro": "texto vazio"})
+                if len(texto) > 300:
+                    return J(400, {"erro": "texto longo demais (até 300 caracteres)"})
+            if cid in CEL_PERG_ATIVO:
+                return J(429, {"erro": "espere a resposta anterior"})
+            if not janela("perg", cid, 20):
+                return J(429, {"erro": "limite de 20 perguntas por hora"})
+            if not janela("perg", "*", 60):
+                return J(429, {"erro": "muitas perguntas agora; tente mais tarde"})
+            CEL_PERG_ATIVO.add(cid)
+            try:
+                print("bino: pergunta do celular", "(voz)" if audio else "(texto)", flush=True)
+                r = cop_pergunta(self, cel.get("perfil"), texto=texto, audio=audio, ctype=ct, ctx={}, com_voz=False, cel=cel)
+            finally:
+                CEL_PERG_ATIVO.discard(cid)
+                audio = None
+            if not r.get("ok"):
+                return J(200, {"ok": False, "erro": r.get("erro") or "não consegui responder agora"})
+            return J(200, r)
+        if partes[1:] == ["v3", "destinos"]:
+            if not cel.get("destino"):
+                return J(403, {"erro": "sem permissão"})
+            q = corpo_json()
+            if not isinstance(q, dict):
+                return J(400, {"erro": "json inválido"})
+            pedido = str(q.get("pedido") or "")
+            if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", pedido):
+                return J(400, {"erro": "pedido inválido"})
+            with DEST_LOCK:
+                D = _dest_vence(ler_dest())
+                env = D.setdefault("envios", {})
+                ped = D.setdefault("pedidos", {})
+                if ped.get(pedido) and (env.get(cid) or {}).get("id") == ped[pedido]:
+                    return J(200, envio_publico(env[cid]))
+                fav = q.get("fav")
+                if fav is not None:
+                    if fav not in ("casa", "trab"):
+                        return J(400, {"erro": "fav inválido"})
+                    if not (D.get("favs") or {}).get(fav):
+                        return J(400, {"erro": "casa não salva" if fav == "casa" else "trabalho não salvo"})
+                    nome, la, lo = ("Casa" if fav == "casa" else "Trabalho"), None, None
+                else:
+                    nome = re.sub(r"[\x00-\x1f<>]", "", str(q.get("nome") or "")).strip()[:80]
+                    la, lo = num(q.get("lat")), num(q.get("lon"))
+                    if not nome:
+                        return J(400, {"erro": "nome vazio"})
+                    if not na_area(la, lo):
+                        return J(400, {"erro": "fora da área do mapa"})
+                if not janela("dest", cid, 6):
+                    return J(429, {"erro": "limite de 6 envios por hora"})
+                agora = int(time.time())
+                ant = D.get("pendente")
+                if ant:
+                    e = env.get(ant.get("cel"))
+                    if e and e.get("id") == ant.get("id"):
+                        e["estado"] = "vencido"
+                eid = "e%d" % int(time.time() * 1000)
+                D["pendente"] = {"id": eid, "cel": cid, "cel_nome": cel.get("nome") or "celular", "nome": nome, "lat": la, "lon": lo, "fav": fav, "t": agora}
+                env[cid] = {"id": eid, "nome": nome, "t": agora, "estado": "aguardando"}
+                ped[pedido] = eid
+                while len(ped) > 100:
+                    ped.pop(next(iter(ped)))
+                grava_dest(D)
+            print("destino: pedido de um celular", flush=True)
+            return J(200, envio_publico(env[cid]))
+        if partes[1:] == ["v3", "comandos"]:
+            if not cel.get("cmd"):
+                return J(403, {"erro": "sem permissão"})
+            q = corpo_json()
+            if not isinstance(q, dict):
+                return J(400, {"erro": "json inválido"})
+            pedido = str(q.get("pedido") or "")
+            if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", pedido):
+                return J(400, {"erro": "pedido inválido"})
+            for c in CMDS.values():
+                if c["pedido"] == pedido and c["cel"] == cid:
+                    return J(200, cmd_publico(c))
+            cmd = q.get("cmd")
+            if cmd not in CMDS_OK:
+                return J(400, {"erro": "comando desconhecido"})
+            if time.time() - PAINEL_VISTO["t"] > 60:
+                return J(409, {"erro": "central desligada"})
+            if not janela("cmd", cid, 20):
+                return J(429, {"erro": "limite de 20 comandos por hora"})
+            for c in CMDS.values():
+                if c["estado"] == "aguardando":
+                    c["estado"] = "vencido"
+            c = {"id": "c%d" % int(time.time() * 1000), "pedido": pedido, "cel": cid, "cel_nome": cel.get("nome") or "celular", "cmd": cmd, "t": time.time(), "estado": "aguardando"}
+            CMDS[c["id"]] = c
+            while len(CMDS) > 50:
+                CMDS.popitem(last=False)
+            print("comando: " + cmd + " de um celular", flush=True)
+            return J(200, cmd_publico(c))
+        return self.send(404, "não encontrado")
+
     def do_POST(self):
         partes = [p for p in urlparse(self.path).path.split("/") if p]
         if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
@@ -2033,7 +2445,7 @@ class H(BaseHTTPRequestHandler):
                     c, corpo = registra_abastecimento(novo, "celular")
                     print("abastecimento: registro do celular", c, flush=True)
                     return self.send(c, corpo, "application/json")
-                return self.send(404, "não encontrado")
+                return self.post_celular(partes, cel)
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "log" and ok_token(partes[0]):
             return self.grava_log()
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "diag-mapa" and ok_token(partes[0]):
@@ -2062,14 +2474,23 @@ class H(BaseHTTPRequestHandler):
                     L = ler_celulares()
                     for c in L:
                         if c.get("id") == str(q.get("id")):
-                            c["abast"] = q.get("abast") is True
+                            for k in ("abast", "perguntar", "destino", "cmd", "local"):
+                                if k in q:
+                                    c[k] = q.get(k) is True
+                            if c.get("perfil") not in (None, "p1"):
+                                c["local"] = False   # localização: só celular do Dono
                     grava_celulares(L)
-                print("parear: permissão de abastecimento alterada", flush=True)
+                if q.get("destino") is False:
+                    apaga_pedidos_do_celular(str(q.get("id")), so_destino=True)
+                if q.get("cmd") is False:
+                    apaga_pedidos_do_celular(str(q.get("id")), so_comando=True)
+                print("parear: permissão alterada", flush=True)
                 return self.send(200, json.dumps({"ok": True}), "application/json")
             if partes[3] == "remover":
                 with PAR_LOCK:
                     L = [c for c in ler_celulares() if c.get("id") != str(q.get("id"))]
                     grava_celulares(L)
+                apaga_pedidos_do_celular(str(q.get("id")))
                 print("parear: celular removido", flush=True)
                 return self.send(200, json.dumps({"ok": True}), "application/json")
             return self.send(404, "não encontrado")
@@ -2172,6 +2593,48 @@ class H(BaseHTTPRequestHandler):
                 json.dump(a, f)
             os.replace(tmp, AJUSTES)
             return self.send(200, json.dumps(a), "application/json")
+        if len(partes) == 4 and partes[1] == "v3" and partes[2] == "celpedidos" and ok_token(partes[0]):
+            try:
+                q = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0) or 0), 1024)) or b"{}")
+            except ValueError:
+                q = {}
+            if partes[3] == "favs":
+                with DEST_LOCK:
+                    D = ler_dest()
+                    D["favs"] = {"casa": q.get("casa") is True, "trab": q.get("trab") is True}
+                    grava_dest(D)
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            if partes[3] == "resposta":
+                est = q.get("estado")
+                if q.get("tipo") == "destino" and est in ("mostrado", "aceito", "recusado"):
+                    with DEST_LOCK:
+                        D = ler_dest()
+                        p = D.get("pendente")
+                        if p and p.get("id") == str(q.get("id")):
+                            e = D.setdefault("envios", {}).get(p["cel"])
+                            if e and e.get("id") == p["id"]:
+                                e["estado"] = est
+                            if est != "mostrado":
+                                D["pendente"] = None
+                            grava_dest(D)
+                elif q.get("tipo") == "comando" and est in ("feito", "recusado"):
+                    c = CMDS.get(str(q.get("id")))
+                    if c and c["estado"] == "aguardando":
+                        c["estado"] = est
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            return self.send(404, "não encontrado")
+        if partes[2:] == ["lembretes", "feito"] and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 512)
+                q = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                q = {}
+            L = ler_lembretes()
+            for x in L:
+                if x.get("id") == str(q.get("id")) or q.get("todos") is True:
+                    x["feito"] = True
+            grava_lembretes([x for x in L if not x.get("feito") or time.time() - x["quando"] < 86400])
+            return self.send(200, json.dumps({"ok": True}), "application/json")
         if partes[2:] == ["abastecimentos"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
             try:
                 n = min(int(self.headers.get("Content-Length", 0)), 1024)
@@ -2310,12 +2773,24 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({"ferramentas": L}, ensure_ascii=False), "application/json")
         if resto == ["internet"]:
             return self.send(200, json.dumps(estado_internet()), "application/json")
+        if resto == ["celpedidos"]:
+            PAINEL_VISTO["t"] = time.time()
+            D = _dest_vence(ler_dest())
+            p = D.get("pendente")
+            c = cmd_pendente()
+            return self.send(200, json.dumps({"destino": p, "comando": None if not c else {"id": c["id"], "cmd": c["cmd"], "texto": CMDS_OK[c["cmd"]], "cel_nome": c["cel_nome"], "t": int(c["t"])}}, ensure_ascii=False), "application/json")
+        if resto == ["lembretes"]:
+            agora = time.time()
+            return self.send(200, json.dumps({"vencidos": [x for x in ler_lembretes() if not x.get("feito") and x["quando"] <= agora],
+                                              "proximos": [x for x in ler_lembretes() if not x.get("feito") and x["quando"] > agora]}, ensure_ascii=False), "application/json")
+        if resto == ["estacionado"]:
+            return self.send(200, json.dumps(estacionado() or {}), "application/json")
         if resto == ["direcao"]:
             return self.send(200, json.dumps(estado_direcao(), ensure_ascii=False), "application/json")
         if resto == ["abastecimentos"]:
             return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), True), ensure_ascii=False), "application/json")
         if resto == ["celulares"]:
-            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
+            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perguntar": bool(c.get("perguntar")), "destino": bool(c.get("destino")), "cmd": bool(c.get("cmd")), "local": bool(c.get("local")), "dono": c.get("perfil") in (None, "p1"), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
         if resto == ["consumo"]:
             return self.send(200, json.dumps(self.consumo()), "application/json")
         if resto == ["tanque"]:

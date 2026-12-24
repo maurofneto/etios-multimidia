@@ -1,6 +1,14 @@
 {
- "publicada": "0.21",
+ "publicada": "0.22",
  "versoes": [
+  {
+   "v": "0.22",
+   "data": "24/12/2026",
+   "notas": [
+    "Conta freadas e arrancadas fortes e guarda onde aconteceram (só no seu servidor). Dá para desligar em Ajustes → Geral. Manobrista e Convidado nunca.",
+    "Atualiza por cima, sem perder nada."
+   ]
+  },
   {
    "v": "0.21",
    "data": "24/12/2026",
