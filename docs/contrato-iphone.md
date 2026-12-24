@@ -90,7 +90,7 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 ### O que o Bino faz pelo celular
 
 - Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
-- `acao` só pode ser `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` ou `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `combustivel`, `direcao`, `viagens` ou `manutencao`. A primeira só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
+- `acao` só pode ser uma das ações desta seção. Exemplos: `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` e `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `inicio`, `combustivel`, `direcao`, `viagens`, `manutencao`, `destino` ou `ajustes`. A de abastecimento só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
 - Pedido de rota devolve `{"f": "destino", "texto": "Rua Exemplo, 100"}` ou `{"f": "destino", "fav": "casa"}` (`casa` ou `trab`). O app abre "Enviar destino" já preenchido, e só o toque da pessoa em "Enviar para a central" envia. O Bino nunca envia nem muda a rota.
 - O Bino do celular faz tudo o que faz na central. A tabela abaixo diz como cada pedido vira ação no app.
 
