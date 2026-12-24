@@ -246,3 +246,25 @@ Token do celular. O perfil é o do token, nunca vem no corpo. A lista substitui 
 
 - Chave "Mostrar no carro" na ferramenta Agenda, com o texto do que é enviado. Liga junto com a agenda e pode ser desligada.
 - Envia ao abrir o app, ao voltar para ele e quando a agenda muda com o app aberto. Com o app fechado não há garantia de envio.
+
+## Chaves da IA e da pesquisa pelo app
+
+A IA do Bino e a pesquisa na internet se conectam no app, só pelo Dono. A central deixa de ter essas conexões em Ajustes. A chave continua guardada só no servidor: o app envia uma vez e não a salva.
+
+### POST /TOKEN/v3/bino/chave
+
+`{"servico": "ia", "chave": "..."}`, com `servico` igual a `ia` (Anthropic) ou `internet` (Firecrawl). `"chave": null` desconecta.
+
+- Só celular pareado ao perfil que é o Dono. Celular sem perfil não vale aqui. Os outros recebem 403.
+- O servidor testa a chave antes de guardar e responde `{"ok": true}` ou `{"ok": false, "motivo": "chave_recusada"}`. Poucas tentativas por hora (429).
+- A chave nunca volta em resposta nenhuma, não vai para log e não entra em mensagem de erro.
+- Só por HTTPS.
+
+### GET /TOKEN/v3/bino/chaves
+
+Só o Dono. `{"ia": {"conectada": false, "origem": null}, "internet": {"conectada": true, "origem": "app"}}`. `origem` igual a `env` significa chave no arquivo do servidor: o app mostra, mas não apaga.
+
+### No app
+
+- Em Ajustes do Bino, o Dono vê "IA" e "Pesquisa na internet", com campo de chave protegido, Conectar e Desconectar (com confirmação). Outros perfis não veem. Rota ausente (404): o app esconde a seção.
+- A permissão "Bino com IA" de cada celular continua sendo dada no painel, em Ajustes > Conexões > Celulares.
