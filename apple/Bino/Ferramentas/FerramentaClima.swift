@@ -48,7 +48,7 @@ final class FerramentaClima: Ferramenta {
         let p = try JSONDecoder().decode(Pedido.self, from: argumentos)
         let ponto: (nome: String, lat: Double, lon: Double)
         if let c = p.cidade ?? cidadeSalva { ponto = try await achar(c) } else {
-            guard let aqui = await local.agora() else { throw FalhaDaFerramenta("Não consegui a sua região. Diga a cidade ou salve uma em Ferramentas.") }
+            guard let aqui = await local.agora() else { throw FalhaDaFerramenta("Não consegui a sua região. Diga a cidade ou salve uma em Ajustes do Bino.") }
             ponto = ("Na sua região", Self.arredondar(aqui.lat), Self.arredondar(aqui.lon))
         }
         let r = try await ler(Previsao.self, "https://api.open-meteo.com/v1/forecast", [

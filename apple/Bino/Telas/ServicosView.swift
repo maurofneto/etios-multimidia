@@ -1,18 +1,5 @@
 import SwiftUI
 
-struct ServicoLinha: View {
-    let servico: FerramentaServico
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label { Text(verbatim: servico.nome) } icon: { Image(systemName: servico.icone) }.font(.headline)
-            Text(verbatim: "\(servico.guardado.site), \(servico.guardado.ligadas.count) \(servico.guardado.ligadas.count == 1 ? "função ligada" : "funções ligadas")")
-                .font(.subheadline).foregroundStyle(Tema.secundario)
-            if !servico.guardado.avisos.isEmpty { Text("Uma função mudou e foi desligada.").font(.subheadline).foregroundStyle(Tema.perigo) }
-        }
-    }
-}
-
 struct AdicionarServicoView: View {
     let cadastro: CadastroDeFerramentas
     @Environment(\.dismiss) private var fechar

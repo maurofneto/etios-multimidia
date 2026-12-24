@@ -90,7 +90,7 @@ final class FerramentaEmail: Ferramenta {
     func executar(_ funcao: String, argumentos: Data, agora: Date) async throws -> ResultadoDaFerramenta {
         let d = JSONDecoder()
         if funcao == "email_escrever" { return .acao(.email(EmailPreparado(try d.decode(Escrita.self, from: argumentos)))) }
-        guard let conta else { throw FalhaDaFerramenta("Conecte Email em Ferramentas.") }
+        guard let conta else { throw FalhaDaFerramenta("Conecte Email em Ajustes do Bino.") }
         do {
             switch funcao {
             case "email_listar":
@@ -116,7 +116,7 @@ final class FerramentaEmail: Ferramenta {
     }
 
     private func sessao<T: Sendable>(_ c: ContaDeEmail, _ uso: @Sendable (ClienteIMAP) async throws -> T) async throws -> T {
-        guard let p = provedores.first(where: { $0.id == c.provedor }) else { throw FalhaDaFerramenta("Conecte Email de novo em Ferramentas.") }
+        guard let p = provedores.first(where: { $0.id == c.provedor }) else { throw FalhaDaFerramenta("Conecte Email de novo em Ajustes do Bino.") }
         do {
             return try await ClienteIMAP.sessao(servidor: p.servidor, porta: p.porta, usuario: c.usuario, senha: c.senha, parametros: parametros(), uso)
         } catch let e as FalhaDoEmail { throw e } catch let e as FalhaDaFerramenta { throw e } catch { throw FalhaDaFerramenta("O provedor de email não aceitou o pedido.") }

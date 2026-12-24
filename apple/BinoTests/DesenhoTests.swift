@@ -71,4 +71,17 @@ final class DesenhoTests: XCTestCase {
         n.escolher(.inicio)
         XCTAssertEqual(n.noInicio, [.tanque], "mudar de aba guarda onde a pessoa estava")
     }
+
+    func testLinhaDoBino() {
+        for i in 0..<LinhaDoBino.pontos {
+            XCTAssertEqual(LinhaDoBino.ponto(i, .parado, 1).altura, 4)
+            for estado in [LinhaDoBino.Estado.parado, .ouvindo, .pensando, .falando] {
+                for t in [nil, 0.3, 12.7] {
+                    let p = LinhaDoBino.ponto(i, estado, t)
+                    XCTAssertTrue((4...40).contains(p.altura) && (0.09...1).contains(p.opacidade), "\(estado) \(i)")
+                }
+            }
+        }
+        XCTAssertGreaterThan((0..<LinhaDoBino.pontos).map { LinhaDoBino.ponto($0, .ouvindo, nil).altura }.max()!, 12, "sem movimento, ouvir ainda parece onda")
+    }
 }

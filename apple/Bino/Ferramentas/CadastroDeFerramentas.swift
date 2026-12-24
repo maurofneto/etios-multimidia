@@ -186,7 +186,7 @@ final class CadastroDeFerramentas {
               let funcao = f.funcoes.first(where: { $0.nome == chamada.funcao })
         else { return nil }
         // Desligada também responde aqui: a pergunta pessoal não vai ao servidor por engano.
-        guard ligada(f) else { return RespostaLocal(texto: "Para isso, conecte \(f.nome) em Ferramentas.", ferramenta: f.nome, faltaConectar: true) }
+        guard ligada(f) else { return RespostaLocal(texto: "Para isso, conecte \(f.nome) em Ajustes do Bino.", ferramenta: f.nome, faltaConectar: true) }
         do {
             switch try await f.executar(chamada.funcao, argumentos: chamada.argumentos, agora: agora) {
             case .texto(let texto, let fonte): return RespostaLocal(texto: texto, ferramenta: f.nome, fonte: fonte)
@@ -203,7 +203,7 @@ final class CadastroDeFerramentas {
     }
 
     func salvar(_ rascunho: RascunhoDaFerramenta, em nome: String) async throws {
-        guard let f = ferramentas.first(where: { $0.nome == nome }), ligada(f) else { throw FalhaDaFerramenta("Conecte \(nome) em Ferramentas.") }
+        guard let f = ferramentas.first(where: { $0.nome == nome }), ligada(f) else { throw FalhaDaFerramenta("Conecte \(nome) em Ajustes do Bino.") }
         try await f.salvar(rascunho)
     }
 }

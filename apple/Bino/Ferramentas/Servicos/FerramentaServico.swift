@@ -111,7 +111,7 @@ final class FerramentaServico: Ferramenta {
         return resposta
     }
 
-    static func mudou(_ f: FuncaoDoServico) -> String { "A função \"\(f.titulo)\" mudou no serviço e foi desligada. Confira em Ferramentas." }
+    static func mudou(_ f: FuncaoDoServico) -> String { "A função \"\(f.titulo)\" mudou no serviço e foi desligada. Confira em Ajustes do Bino." }
 
     private func conferir(_ lista: [FuncaoDoServico]) {
         disponiveis = lista

@@ -52,9 +52,11 @@ struct BinoView: View {
             .navigationTitle("Bino")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { aberta = .ferramentas } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("Ajustes do Bino")
+                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { aberta = .ferramentas } label: { Image(systemName: "gearshape") }.accessibilityLabel("Ferramentas")
+                    Button { fechar() } label: { Image(systemName: "xmark") }.accessibilityLabel("Fechar")
                 }
             }
             .safeAreaInset(edge: .bottom) { if conversa.podePerguntar { campo } }
@@ -76,6 +78,8 @@ struct BinoView: View {
             }
         }
         .tint(Tema.acao)
+        // O Bino é sempre escuro, mesmo com o app claro.
+        .preferredColorScheme(.dark)
         .task(id: fase) { if fase == .active { await conversa.atualizar() } }
         .onChange(of: fase) { _, nova in if nova == .background { calar() } }
         .onDisappear { calar() }
@@ -86,7 +90,7 @@ struct BinoView: View {
             ContentUnavailableView("Em breve", systemImage: "bubble.left.and.text.bubble.right", description: Text("O painel do carro ainda não tem esta parte."))
         } else if let erro = conversa.erro {
             Aviso(texto: erro.mensagem, cor: Tema.perigo)
-            Button("Tentar de novo") { Task { await conversa.atualizar() } }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+            Button("Tentar de novo") { Task { await conversa.atualizar() } }.buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
         } else if conversa.situacao == nil {
             ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
         }
@@ -94,25 +98,12 @@ struct BinoView: View {
             Bloco(titulo: "Para perguntar por aqui") {
                 Text("Com o carro parado, abra no painel Ajustes > Conexões > Celulares e ligue \"perguntas ao Bino\" neste iPhone.")
                     .foregroundStyle(Tema.secundario)
-                Button("Já liguei") { Task { await conversa.atualizar() } }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+                Button("Já liguei") { Task { await conversa.atualizar() } }.buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
             }
         }
         if conversa.comIA, !modelo.ferramentas.semResposta.isEmpty { AceiteDaIA(cadastro: modelo.ferramentas) }
         if conversa.falas.isEmpty, conversa.podePerguntar {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Pergunte sobre o carro, a agenda, o clima ou um caminho.").foregroundStyle(Tema.secundario)
-                ForEach(Self.sugestoes, id: \.self) { sugestao in
-                    Button { perguntar(sugestao) } label: {
-                        Text(sugestao)
-                            .foregroundStyle(Tema.acao)
-                            .padding(.horizontal, 16)
-                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                            .background(Tema.cartao, in: .rect(cornerRadius: 14))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            Text("Pergunte sobre o carro, a agenda, o clima ou um caminho.").font(.title2.weight(.medium)).foregroundStyle(Tema.secundario)
         }
         ForEach(conversa.falas) { fala in
             FalaView(
@@ -128,44 +119,58 @@ struct BinoView: View {
         }
     }
 
+    private var estadoDaLinha: LinhaDoBino.Estado {
+        if voz.ouvindo { .ouvindo } else if locutor.falando { .falando } else if conversa.pensando { .pensando } else { .parado }
+    }
+
     private var campo: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 10) {
             if let problema = voz.problema { Text(problema).font(.footnote).foregroundStyle(Tema.perigo) }
-            if locutor.falando {
-                Button { locutor.parar() } label: { EstadoDoBino(texto: "Respondendo. Toque para parar", simbolo: "speaker.wave.2.fill") }
-                    .buttonStyle(.plain)
+            if voz.ouvindo {
+                Text(verbatim: voz.modo == .gravando ? "Ouvindo. A gravação vai só ao servidor do carro." : voz.texto.isEmpty ? "Pode falar." : voz.texto)
+                    .foregroundStyle(voz.texto.isEmpty ? Tema.secundario : Tema.texto)
+                    .multilineTextAlignment(.center)
             }
-            if voz.ouvindo { escuta } else { escrita }
+            LinhaDoBino(estado: estadoDaLinha)
+            if voz.ouvindo {
+                escuta
+            } else {
+                if locutor.falando { Button("Parar de falar") { locutor.parar() }.frame(minHeight: 44).foregroundStyle(Tema.acao) }
+                if !digitando, !conversa.pensando { sugestoes }
+                escrita
+            }
         }
-        .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
         .background(Tema.fundo)
     }
 
-    private var escuta: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            Button("Cancelar") { voz.cancelar() }.frame(minHeight: 44).foregroundStyle(Tema.acao)
-            VStack(alignment: .leading, spacing: 4) {
-                EstadoDoBino(texto: "Ouvindo", simbolo: "waveform")
-                if voz.modo == .gravando {
-                    Text("A gravação vai só ao servidor do carro.").font(.footnote).foregroundStyle(Tema.secundario)
-                } else {
-                    Text(verbatim: voz.texto.isEmpty ? "Pode falar." : voz.texto)
-                        .foregroundStyle(voz.texto.isEmpty ? Tema.secundario : Tema.texto)
+    private var sugestoes: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Self.sugestoes, id: \.self) { sugestao in
+                    Button { perguntar(sugestao) } label: {
+                        Text(sugestao)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Tema.cartao, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Tema.cartao, in: .rect(cornerRadius: 22))
-            Button { voz.terminar() } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(Tema.acao)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel("Parar de ouvir e perguntar")
+            .padding(.horizontal, 16)
         }
+        .scrollIndicators(.hidden)
+    }
+
+    private var escuta: some View {
+        HStack {
+            Button("Cancelar") { voz.cancelar() }.frame(minHeight: 52).foregroundStyle(Tema.acao)
+            Spacer()
+            BotaoRedondo(icone: "arrow.up") { voz.terminar() }.accessibilityLabel("Parar de ouvir e perguntar")
+        }
+        .padding(.horizontal, 16)
     }
 
     private var escrita: some View {
@@ -176,7 +181,8 @@ struct BinoView: View {
                 .submitLabel(.send)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(Tema.cartao, in: .rect(cornerRadius: 22))
+                .frame(minHeight: 52)
+                .background(Tema.cartao, in: .rect(cornerRadius: 26))
                 .onChange(of: texto) { _, novo in
                     // Num campo de várias linhas, a tecla de enviar chega como quebra de linha.
                     if novo.hasSuffix("\n") {
@@ -186,15 +192,11 @@ struct BinoView: View {
                         texto = String(novo.prefix(PerguntaAoBino.limite))
                     }
                 }
-            Button { if texto.isEmpty { ouvir() } else { enviar() } } label: {
-                Image(systemName: texto.isEmpty ? "mic.circle.fill" : "arrow.up.circle.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(podeTocar ? Tema.acao : Tema.secundario)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .disabled(!podeTocar)
-            .accessibilityLabel(texto.isEmpty ? "Perguntar por voz" : "Perguntar")
+            BotaoRedondo(icone: texto.isEmpty ? "mic.fill" : "arrow.up") { if texto.isEmpty { ouvir() } else { enviar() } }
+                .disabled(!podeTocar)
+                .accessibilityLabel(texto.isEmpty ? "Perguntar por voz" : "Perguntar")
         }
+        .padding(.horizontal, 16)
     }
 
     private func ouvir() {
@@ -280,6 +282,23 @@ struct BinoView: View {
     }
 }
 
+private struct BotaoRedondo: View {
+    let icone: String
+    let acao: () -> Void
+    @Environment(\.isEnabled) private var ativo
+
+    var body: some View {
+        Button(action: acao) {
+            Image(systemName: icone)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(ativo ? .white : Tema.secundario)
+                .frame(width: 52, height: 52)
+                .background(ativo ? Tema.botao : Tema.trilho, in: .circle)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct FalaView: View {
     let fala: ModeloDaConversa.Fala
     let acordando: Bool
@@ -291,31 +310,31 @@ private struct FalaView: View {
     let repetir: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             Text(verbatim: fala.pergunta)
-                .foregroundStyle(.white)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Tema.botao, in: .rect(cornerRadius: 18))
+                .background(Tema.trilho, in: .rect(cornerRadius: 18))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.leading, 40)
                 .accessibilityLabel("Você: \(fala.pergunta)")
-            VStack(alignment: .leading, spacing: 10) { resultado }
-                .padding(14)
-                .background(Tema.cartao, in: .rect(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 12) { resultado }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    /// Resposta curta fica grande; a longa, num tamanho que ainda cabe na tela.
+    private static func letra(_ texto: String) -> Font { texto.count <= 140 ? .title.weight(.medium) : texto.count <= 320 ? .title3 : .body }
+
     @ViewBuilder private var resultado: some View {
         switch fala.resultado {
         case .esperando:
-            if let pedido = fala.confirmacao { CartaoDoServico(pedido: pedido, responder: responderCartao) } else { EstadoDoBino(texto: fala.andamento ?? (acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando"), simbolo: "sparkles") }
+            if let pedido = fala.confirmacao { CartaoDoServico(pedido: pedido, responder: responderCartao) } else { Text(fala.andamento ?? (acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando")).foregroundStyle(Tema.secundario) }
         case .veio(let r):
             // Texto puro: o que vem do servidor não vira link nem formatação.
-            Text(verbatim: r.resposta.isEmpty ? "Pronto." : r.resposta).textSelection(.enabled)
+            Text(verbatim: r.resposta.isEmpty ? "Pronto." : r.resposta).font(Self.letra(r.resposta)).textSelection(.enabled)
             if let ferramenta = r.ferramenta {
-                Text("Usou: \(ferramenta)").font(.footnote).foregroundStyle(Tema.secundario)
+                Text("Usei \(ferramenta)").font(.footnote).foregroundStyle(Tema.secundario)
             }
             if let site = r.site { Text(verbatim: "Fonte: \(site)").font(.footnote).foregroundStyle(Tema.secundario) }
             if r.podeErrar {
@@ -325,20 +344,20 @@ private struct FalaView: View {
             avisoSemIA
         case .local(let r):
             // Texto puro: título de evento ou de lista não vira link nem ação.
-            Text(verbatim: r.texto).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto).textSelection(.enabled)
+            Text(verbatim: r.texto).font(Self.letra(r.texto)).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto).textSelection(.enabled)
             if let rascunho = r.rascunho { RascunhoView(rascunho: rascunho, salvamento: fala.salvamento, salvar: salvar) }
             if r.faltaConectar {
-                Button("Abrir Ferramentas", action: conectar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
-                if let repetir { Button("Já conectei", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
+                Button("Abrir Ajustes do Bino", action: conectar).buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
+                if let repetir { Button("Já conectei", action: repetir).buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao) }
             } else if !r.ferramenta.isEmpty {
-                Text("Usou: \(r.ferramenta)\(r.fonte.map { ". Dados: \($0)" } ?? "")").font(.footnote).foregroundStyle(Tema.secundario)
+                Text("Usei \(r.ferramenta)\(r.fonte.map { ". Dados: \($0)" } ?? "")").font(.footnote).foregroundStyle(Tema.secundario)
             }
             if r.ia, !r.falhou { Text("O Bino pode errar. Confira o que for importante.").font(.footnote).foregroundStyle(Tema.secundario) }
             botaoDaAcao
             avisoSemIA
         case .problema(let mensagem):
             Label(mensagem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo)
-            if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
+            if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao) }
         }
     }
 }
@@ -348,7 +367,7 @@ private extension FalaView {
         if case .comando(_, let texto) = fala.acao {
             ComandoView(texto: texto, envio: fala.comando, enviar: enviarComando)
         } else if let acao = fala.acao {
-            Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+            Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
         }
     }
 
@@ -365,28 +384,12 @@ private struct AceiteDaIA: View {
         let nomes = cadastro.semResposta.map(\.nome).formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))
         Bloco(titulo: "A IA do Bino pode usar \(nomes)?") {
             Text(TextosDaIA.explicacao).foregroundStyle(Tema.secundario)
-            Button { responder(true) } label: { Text("Permitir").foregroundStyle(.white) }.buttonStyle(.borderedProminent).tint(Tema.botao)
-            Button("Não permitir") { responder(false) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+            Button { responder(true) } label: { Text("Permitir").foregroundStyle(.white) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Tema.botao)
+            Button("Não permitir") { responder(false) }.buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
         }
     }
 
     private func responder(_ sim: Bool) { for f in cadastro.semResposta { cadastro.responderAceite(sim, para: f) } }
-}
-
-/// Ouvindo, pensando ou respondendo.
-private struct EstadoDoBino: View {
-    let texto: String
-    let simbolo: String
-    @Environment(\.accessibilityReduceMotion) private var semMovimento
-
-    var body: some View {
-        Label(texto, systemImage: simbolo)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Tema.acao)
-            .symbolEffect(.variableColor.iterative, isActive: !semMovimento)
-            .frame(minHeight: 28)
-            .contentShape(.rect)
-    }
 }
 
 /// O cartão já vem preenchido, e a pessoa ajusta antes de salvar.
@@ -420,7 +423,7 @@ private struct RascunhoView: View {
             case .salvando: ProgressView()
             case .parado, .problema:
                 if case .problema(let p) = salvamento { Text(p).foregroundStyle(Tema.perigo) }
-                Button { salvar(rascunho) } label: { Text("Salvar").foregroundStyle(pronto ? .white : Tema.secundario) }.buttonStyle(.borderedProminent).tint(Tema.botao).disabled(!pronto)
+                Button { salvar(rascunho) } label: { Text("Salvar").foregroundStyle(pronto ? .white : Tema.secundario) }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(Tema.botao).disabled(!pronto)
             }
         }
     }
@@ -453,7 +456,7 @@ private struct ComandoView: View {
             Text(verbatim: texto).fontWeight(.semibold)
             if let andamento { Text(verbatim: andamento).font(.subheadline).foregroundStyle(Tema.secundario) }
             if podeEnviar {
-                Button("Enviar para a central", action: enviar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
+                Button("Enviar para a central", action: enviar).buttonStyle(.bordered).buttonBorderShape(.capsule).foregroundStyle(Tema.acao)
             }
         }
         .onChange(of: andamento) { _, novo in if let novo { AccessibilityNotification.Announcement(novo).post() } }

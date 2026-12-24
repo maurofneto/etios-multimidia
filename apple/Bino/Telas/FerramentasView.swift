@@ -8,34 +8,92 @@ enum TextosDaIA {
     static let explicacao = "O Bino usa a IA Claude, da Anthropic. Quando a pergunta precisar, o trecho lido passa pelo servidor do carro e vai para a Anthropic. Sem permitir, o Bino responde só com regras simples, no iPhone."
 }
 
-/// O que o Bino pode usar. Fica no app, e não na central.
+/// Ajustes do Bino: o que ele pode usar. Fica no app, e não na central.
 struct FerramentasView: View {
     let cadastro: CadastroDeFerramentas
     @State private var adicionando = false
+    @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
+
+    private var doBino: [any Ferramenta] { cadastro.ferramentas.filter { !($0 is FerramentaServico) } }
+    private var ligadas: Int { cadastro.ferramentas.count { cadastro.ligada($0) } }
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(cadastro.ferramentas.filter { !($0 is FerramentaServico) }, id: \.id) { FerramentaLinha(ferramenta: $0, cadastro: cadastro) }
-            } footer: {
-                Text("Com a IA ligada, a pergunta e o que a ferramenta usada devolver vão para a Anthropic, pelo servidor do carro. A localização do iPhone e a do carro nunca vão. O Bino só cria eventos e lembretes depois do seu toque em Salvar, nunca envia email sozinho e nunca apaga nada. Para retirar uma permissão do iPhone, abra Ajustes > Apps > Bino.")
-            }
-            if cadastro.podeAdicionar {
-                Section {
-                    ForEach(cadastro.servicos, id: \.id) { s in
-                        NavigationLink { ServicoView(servico: s, cadastro: cadastro) } label: { ServicoLinha(servico: s) }
+        Pagina(espaco: 16) {
+            Text(ligadas == 1 ? "1 ferramenta ligada" : "\(ligadas) ferramentas ligadas").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: tamanhoDoTexto.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                ForEach(doBino, id: \.id) { f in
+                    NavigationLink { DetalheDaFerramenta(ferramenta: f, cadastro: cadastro) } label: { CartaoDaFerramenta(ferramenta: f, ligada: cadastro.ligada(f)) }
+                }
+                ForEach(cadastro.servicos, id: \.id) { s in
+                    NavigationLink { ServicoView(servico: s, cadastro: cadastro) } label: { CartaoDaFerramenta(ferramenta: s, ligada: cadastro.ligada(s)) }
+                }
+                if cadastro.podeAdicionar {
+                    Button { adicionando = true } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").font(.title3)
+                            Text("Ligar outra").fontWeight(.medium)
+                        }
+                        .foregroundStyle(Tema.acao)
+                        .frame(maxWidth: .infinity, minHeight: 124)
+                        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Tema.secundario.opacity(0.6), style: .init(lineWidth: 1, dash: [5, 4])) }
+                        .contentShape(.rect)
                     }
-                    Button("Adicionar ferramenta") { adicionando = true }.foregroundStyle(Tema.acao)
-                } header: {
-                    Text("Adicionadas por você")
-                } footer: {
-                    Text("Para serviços que oferecem um endereço MCP. Antes de cada chamada, o Bino mostra o que vai sair.")
+                    .accessibilityHint("Para serviços que oferecem um endereço MCP")
                 }
             }
+            .buttonStyle(.plain)
+            Text("Com a IA ligada, a pergunta e o que a ferramenta usada devolver vão para a Anthropic, pelo servidor do carro. A localização do iPhone e a do carro nunca vão. O Bino só cria eventos e lembretes depois do seu toque em Salvar, nunca envia email sozinho e nunca apaga nada. Nas ferramentas que você liga pelo endereço, ele mostra o que vai sair antes de cada chamada. Para retirar uma permissão do iPhone, abra Ajustes > Apps > Bino.")
+                .font(.footnote)
+                .foregroundStyle(Tema.secundario)
         }
         .sheet(isPresented: $adicionando) { AdicionarServicoView(cadastro: cadastro) }
-        .navigationTitle("Ferramentas")
+        .navigationTitle("Ajustes do Bino")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct CartaoDaFerramenta: View {
+    let ferramenta: any Ferramenta
+    let ligada: Bool
+
+    private var servico: ServicoGuardado? { (ferramenta as? FerramentaServico)?.guardado }
+
+    private var estado: String {
+        if let servico { return "\(servico.site), \(servico.ligadas.count) \(servico.ligadas.count == 1 ? "função ligada" : "funções ligadas")" }
+        return switch ferramenta.ligacao {
+        case .sempre: "Sempre ligada"
+        case .emBreve: "Em breve"
+        case .conectavel: ligada ? "Ligada" : "Desligada"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: ferramenta.icone).font(.title3).foregroundStyle(ligada ? Tema.acao : Tema.secundario)
+            Spacer(minLength: 8)
+            Text(verbatim: ferramenta.nome).fontWeight(.semibold)
+            Text(verbatim: estado).font(.subheadline).foregroundStyle(ligada ? Tema.ok : Tema.secundario)
+            if servico?.avisos.isEmpty == false { Text("Uma função mudou e foi desligada.").font(.subheadline).foregroundStyle(Tema.perigo) }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 124, alignment: .leading)
+        .background(Tema.cartao, in: .rect(cornerRadius: 16))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DetalheDaFerramenta: View {
+    let ferramenta: any Ferramenta
+    let cadastro: CadastroDeFerramentas
+
+    var body: some View {
+        Form { FerramentaLinha(ferramenta: ferramenta, cadastro: cadastro).listRowBackground(Tema.cartao) }
+            .scrollContentBackground(.hidden)
+            .background(Tema.fundo.ignoresSafeArea())
+            .navigationTitle(ferramenta.nome)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
