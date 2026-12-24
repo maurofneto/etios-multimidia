@@ -589,7 +589,8 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.66 · 24/12';
+var VERSAO_PAINEL='etapa 8.67 · 24/12';
+var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
 /* ---------- escala 1024x600 para qualquer tela ---------- */
@@ -864,7 +865,7 @@ function copiloto(){
 /* troca automática de estado */
 /* histórico de viagens: calculado no homelab a partir das leituras gravadas */
 var VIAGENS=null,viagensEm=0,VTAB=null,VSEL=0,PERC={};
-function carregaViagens(ja){if(!ja&&Date.now()-viagensEm<60000)return;viagensEm=Date.now();get(BASE+'/v3/viagens',function(r){if(r&&r.viagens){VIAGENS=r.viagens;if(tab==='viagem')listaViagens();}});}
+function carregaViagens(ja){if(!ja&&Date.now()-viagensEm<60000)return;viagensEm=Date.now();get(BASE+'/v3/viagens?perfil='+encodeURIComponent(PERFIL),function(r){if(r&&r.viagens){VIAGENS=r.viagens;if(tab==='viagem')listaViagens();}});}
 function nomeLugar(pt){if(!pt)return null;var F=lerLS('favoritos',{}),c=[['Casa',F.casa],['Trabalho',F.trab]],R=lerLS('recentes',[]);for(var i=0;i<R.length;i++)c.push([R[i].nome,R[i]]);
  for(i=0;i<c.length;i++)if(c[i][1]&&distM(pt[0],pt[1],c[i][1].lat,c[i][1].lon)<250)return c[i][0];return null;}
 function listaViagens(){
@@ -934,6 +935,7 @@ function tick(){try{buscaSugPosto();mostraSugMapa();if(tab==='inicio')atualizaEt
  });
 }
 get(BASE+'/v3/ajustes',function(a){if(a)AJ=a;render();dirApp();});
+carregaDono();
 
 /* ---------- toques ---------- */
 function alvo(e,attr){var el=e.target;while(el&&el!==document){if(el.getAttribute&&el.getAttribute(attr)!==null)return el;el=el.parentNode;}return null;}
@@ -979,6 +981,8 @@ document.addEventListener('click',function(e){
  if((a=alvo(e,'data-teldel'))){e.preventDefault();var ti=+a.getAttribute('data-teldel'),TF=lerLS('telFav',[]);confirma('Tirar '+(TF[ti]||{}).nome+' dos favoritos?','O contato continua no celular.','Tirar',function(){TF.splice(ti,1);salvaLS('telFav',TF);render();});return;}
  if((a=alvo(e,'data-pfusa'))){e.preventDefault();usaPerfil(a.getAttribute('data-pfusa'));return;}
  if((a=alvo(e,'data-pfed'))){e.preventDefault();editaPerfil(a.getAttribute('data-pfed'));return;}
+ if((a=alvo(e,'data-pfpassa'))){e.preventDefault();passaDono();return;}
+ if((a=alvo(e,'data-pfdono'))){e.preventDefault();passaDonoPara(a.getAttribute('data-pfdono'));return;}
  if(e.target.id==='topo-p'){e.preventDefault();var sg=e.target.getAttribute('data-sug');if(sg)usaPerfil(sg);else{tab='ajustes';AJSEC='perfis';render();}return;}
  if(e.target.id==='dtc-ler'){e.preventDefault();DTC_PEDIDO=Date.now();try{EtiosApp.dtcLer();}catch(x){}falhas();return;}
  if(e.target.id==='dtc-apaga'){e.preventDefault();confirma('Apagar os códigos de falha?','Apaga os códigos e a luz de injeção no carro. Se o defeito continuar, eles voltam. Se vai levar à oficina, anote os códigos antes. Faça com o carro parado e a ignição ligada.','Apagar',function(){DTC_PEDIDO=Date.now();try{EtiosApp.dtcApagar('apagar');}catch(x){}toast('Pedido enviado ao carro.');falhas();});return;}
@@ -1197,7 +1201,7 @@ var MT=null,MA=null,arrasto=null,buscaT=0,seguir=true;window.__NAV=function(){re
 /* botões que não dependem do mapa (Início, Ajustes, viagem guiada): ligados já ao abrir */
 function ligaGerais(){
  var TQL=20;function mostraTQ(){$('aj-tq-l').textContent=TQL+' L';}
- function enviaTQ(o){$('aj-tq-s').textContent='salvando…';post(BASE+'/v3/abasteci',o,function(t){if(t&&t.pct!==undefined){TQ=t;$('aj-tq-s').textContent='salvo';render();}else $('aj-tq-s').textContent='não deu para salvar';});}
+ function enviaTQ(o){$('aj-tq-s').textContent='salvando…';o.perfil=PERFIL;post(BASE+'/v3/abasteci',o,function(t){if(t&&t.pct!==undefined){TQ=t;$('aj-tq-s').textContent='salvo';render();}else $('aj-tq-s').textContent='não deu para salvar';});}
  $('tq-menos').onclick=function(e){e.preventDefault();TQL=Math.max(5,TQL-5);mostraTQ();};
  $('tq-mais').onclick=function(e){e.preventDefault();TQL=Math.min(80,TQL+5);mostraTQ();};
  $('tq-cheio').onclick=function(e){e.preventDefault();enviaTQ({cheio:true});};
@@ -1396,7 +1400,7 @@ var COP_OUVE=0,COP_T=null;
 function temMicApp(){var A=window.EtiosApp;return !!(A&&A.gravar&&A.gravarParar);}
 function ctxCop(){var c={};try{if(NAV&&ROTA){c.destino=ROTA.para&&ROTA.para.nome||'';c.km_restantes=Math.round(kmRestante()*10)/10;if(ETA_M!==null){c.min_restantes=Math.round(ETA_M);var d=new Date(Date.now()+ETA_M*60000);c.chegada=d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes();}}var au=autonomia();if(au)c.autonomia_km=Math.round(au);var nv=nivel();if(nv!==null)c.tanque=Math.round(nv);}catch(e){}return c;}
 function micCop(){var A=window.EtiosApp,b=$('cop-mic');
- if(COP_OUVE){clearTimeout(COP_T);COP_OUVE=0;copMic('pensa');$('cop-rt').textContent='Enviando sua pergunta…';$('cop-rr').textContent='';$('cop-r').style.display='block';try{A.gravarParar(PERFIL==='manob'?'p1':PERFIL,JSON.stringify(ctxCop()));}catch(e){}return;}
+ if(COP_OUVE){clearTimeout(COP_T);COP_OUVE=0;copMic('pensa');$('cop-rt').textContent='Enviando sua pergunta…';$('cop-rr').textContent='';$('cop-r').style.display='block';try{A.gravarParar(PERFIL,JSON.stringify(ctxCop()));}catch(e){}return;}
  if(A.microfone&&A.microfone()!=='ok'){try{A.pedeMicrofone();}catch(e){}toast('Permita o microfone na central e toque de novo.');return;}
  var r='';try{r=A.gravar();}catch(e){r='erro';}if(r!=='ok'){toast('Não consegui ligar o microfone ('+r+').');return;}
  copGuarda();COP_OUVE=1;copMic('ouve');$('cop-w').style.display='none';$('cop-ri').innerHTML=copIco('ia',22);$('cop-rt').textContent='Ouvindo… fale a pergunta';$('cop-rr').textContent='';$('cop-r').style.display='block';COP_T=setTimeout(function(){if(COP_OUVE)micCop();},9000);}
@@ -1425,7 +1429,7 @@ function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '
  if(a.f==='midia'){if(window.EtiosApp&&EtiosApp.midiaComando){try{EtiosApp.midiaComando(a.cmd);}catch(e){}setTimeout(function(){try{leMidia();render();}catch(e){}},500);}else fala('O app desta central ainda não controla a música.',true,'pedido');return;}
  if(a.f==='abrir_tela'){tab=a.tela;render();return;}
  if(a.f==='abastecer'){var pd='voz-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e9).toString(36);
-  post(BASE+'/v3/abastecimentos',{pedido:pd,litros:a.litros,preco_litro:a.preco_litro,combustivel:a.combustivel,cheio:!!a.cheio},function(r){
+  post(BASE+'/v3/abastecimentos',{perfil:PERFIL,pedido:pd,litros:a.litros,preco_litro:a.preco_litro,combustivel:a.combustivel,cheio:!!a.cheio},function(r){
    if(r&&r.id){toast('Abastecimento registrado.');lg('cop','abastecimento registrado por voz');try{carregaTanque&&carregaTanque(true);}catch(e){}}
    else{toast('Não consegui registrar o abastecimento.');fala('Não consegui registrar o abastecimento.',true,'pedido');}});return;}
  if(a.f==='tema'){setTema(a.modo);aplicaTema();render();return;}
@@ -1591,7 +1595,7 @@ function perfilDe(id){var P=perfis();for(var i=0;i<P.length;i++)if(P[i].id===id)
 function btCon(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].conectado;return false;}
 function btNome(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].nome;return 'celular';}
 function hashPin(p){var h=5381,s='etios:'+p;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h>>>0);}
-function trocaPerfil(id){PERFIL=id;dirApp();try{localStorage.setItem('perfil',id);}catch(e){}var pd=null;try{pd=JSON.parse(localStorage.getItem(chaveLS('proxDest'))||'null');}catch(e){}PROX_DEST=pd&&Date.now()-pd.t<3*3600*1000?pd.d:null;
+function trocaPerfil(id){PERFIL=id;VIAGENS=null;viagensEm=0;dirApp();try{localStorage.setItem('perfil',id);}catch(e){}var pd=null;try{pd=JSON.parse(localStorage.getItem(chaveLS('proxDest'))||'null');}catch(e){}PROX_DEST=pd&&Date.now()-pd.t<3*3600*1000?pd.d:null;
  VTAB=null;AGD=null;carregaAgenda();if(aplicaTema()&&window.rotTemaG)rotTemaG();toast(id==='manob'?'Modo manobrista: casa, trabalho, recentes e viagens escondidos.':'Perfil: '+perfilDe(id).nome);render();}
 function usaPerfil(id){if(id===PERFIL)return;if(id==='manob'){trocaPerfil(id);return;}var p=perfilDe(id);if(!p)return;
  if(p.mac&&btCon(p.mac)){trocaPerfil(id);return;}if(!p.pin){trocaPerfil(id);return;}
@@ -1603,15 +1607,26 @@ function pilulaPerfil(){var el=$('topo-p');var P=perfis();var multi=P.length>1||
  if(sug){el.style.display='block';el.style.background=TC('#0a84ff');el.style.color='#fff';el.textContent=sug.nome+' conectado · trocar';el.setAttribute('data-sug',sug.id);return;}
  el.removeAttribute('data-sug');el.style.display='block';el.style.background=PERFIL==='manob'?TC('#ffb020'):'';el.style.color=PERFIL==='manob'?'#1a1200':'';
  el.textContent=PERFIL==='manob'?'Manobrista':(perfilDe(PERFIL)||{nome:''}).nome;}
+function carregaDono(){get(BASE+'/v3/dono',function(r){if(r&&r.perfil&&r.perfil!==DONO){DONO=r.perfil;salvaLSg('dono',DONO);render();}});}
+/* passar o Dono: pede o PIN do Dono atual (se tiver) e confirma; o servidor recusa com o carro andando */
+function passaDono(){var P=perfis().filter(function(x){return x.id!==DONO;});if(!P.length){toast('Crie outro perfil primeiro.');return;}
+ var h='';for(var i=0;i<P.length;i++)h+='<a href="#" class="btn2" data-pfdono="'+P[i].id+'" style="display:block;margin:8px 0;padding:14px">'+esc(P[i].nome)+'</a>';
+ $('ff-t').textContent='Passar o Dono para…';$('ff-x').style.display='none';$('ff-c').innerHTML=h+'<div class="sub" style="font-size:13px;margin-top:8px">O Dono administra o carro: celulares, chaves e ajustes do servidor. Cada perfil continua vendo só os próprios dados.</div>';FF_OK=function(){return true;};$('ff').style.display='flex';}
+function passaDonoPara(id){var d=perfilDe(DONO),n=perfilDe(id);if(!n)return;$('ff').style.display='none';
+ function vai(){confirma('Passar o Dono para '+n.nome+'?','Você deixa de administrar o carro. Suas viagens e gastos continuam seus.','Passar',function(){
+  post(BASE+'/v3/dono',{perfil:id,nome:n.nome},function(r){if(r&&r.perfil===id){DONO=id;salvaLSg('dono',DONO);toast(n.nome+' agora é o Dono.');render();}else toast(r&&r.erro?r.erro.charAt(0).toUpperCase()+r.erro.slice(1)+'.':'Não deu para passar o Dono agora.');});});}
+ if(d&&d.pin){pedePin(d.nome,'PIN de '+d.nome+' para passar o Dono',function(v){if(hashPin(v)===d.pin){PIN_ERROS=0;setTimeout(vai,50);return true;}PIN_ERROS++;if(PIN_ERROS>=3){PIN_ATE=Date.now()+60000;PIN_ERROS=0;toast('PIN errado 3 vezes: espere 1 minuto.');return true;}toast('PIN errado.');return false;});return;}
+ vai();}
 function perfisAj(){var P=perfis(),h='',i;
  for(i=0;i<P.length;i++){var p=P[i],on=p.id===PERFIL,con=p.mac&&btCon(p.mac);
-  h+='<div class="aj"><span style="width:12px;height:12px;border-radius:6px;margin-right:14px;background:'+(con?TC('#30d158'):TC('#3a3a3c'))+'"></span><div class="f1"><div style="font-size:19px;font-weight:600">'+esc(p.nome)+'</div><div class="sub" style="font-size:13px">'+(p.mac?esc(btNome(p.mac))+(con?' · conectado':' · desconectado'):'sem celular')+' · '+(p.pin?'com PIN':'sem PIN')+'</div></div>'
+  h+='<div class="aj"><span style="width:12px;height:12px;border-radius:6px;margin-right:14px;background:'+(con?TC('#30d158'):TC('#3a3a3c'))+'"></span><div class="f1"><div style="font-size:19px;font-weight:600">'+esc(p.nome)+'</div><div class="sub" style="font-size:13px">'+(p.id===DONO?'Dono · ':'')+(p.mac?esc(btNome(p.mac))+(con?' · conectado':' · desconectado'):'sem celular')+' · '+(p.pin?'com PIN':'sem PIN')+'</div></div>'
    +(on?'<span class="sub" style="margin-right:10px">Em uso</span><a href="#" class="btn2 pessoal" data-pfed="'+p.id+'">Editar</a>':'<a href="#" class="btn2" data-pfusa="'+p.id+'" style="background:#0a84ff;background:var(--k0a84ff);color:#fff;font-weight:600">Usar</a>')+'</div>';}
  h+='<div class="aj"><span style="width:12px;height:12px;border-radius:6px;margin-right:14px;background:#ffb020;background:var(--kffb020)"></span><div class="f1"><div style="font-size:19px;font-weight:600">Manobrista</div><div class="sub" style="font-size:13px">sem PIN · esconde casa, trabalho, recentes, viagens e favoritos</div></div>'+(PERFIL==='manob'?'<span class="sub">Em uso</span>':'<a href="#" class="btn2" data-pfusa="manob">Usar</a>')+'</div>';
  if(P.length<4&&PERFIL!=='manob')h+='<div class="aj"><a href="#" class="btn2" data-pfed="novo">+ Novo perfil</a></div>';
+ if(PERFIL===DONO&&P.length>1)h+='<div class="aj"><div class="f1"><div style="font-size:17px">Dono do carro</div><div class="sub" style="font-size:13px">Pede o seu PIN e o carro parado</div></div><a href="#" class="btn2" data-pfpassa="1">Passar para outro perfil</a></div>';
  if($('pf-lista')._h!==h){$('pf-lista').innerHTML=h;$('pf-lista')._h=h;}}
 function editaPerfil(id){var P=perfis(),p=id==='novo'?{id:'p'+Date.now(),nome:'',mac:'',pin:''}:perfilDe(id);if(!p)return;var pin=p.pin,mac=p.mac;leBt();
- $('ff-t').textContent=id==='novo'?'Novo perfil':'Editar perfil';$('ff-x').style.display=id!=='novo'&&id!=='p1'?'block':'none';
+ $('ff-t').textContent=id==='novo'?'Novo perfil':'Editar perfil';$('ff-x').style.display=id!=='novo'&&id!==DONO?'block':'none';
  function corpo(){var h='<input id="ff-nome" placeholder="Nome" value="'+esc(p.nome)+'" style="'+INP+'"><div class="lbl" style="margin:14px 0 6px">Celular deste perfil (dispensa o PIN)</div><div style="max-height:150px;overflow:auto">';
   var L=[{nome:'Nenhum',mac:''}].concat(BT);for(var i=0;i<L.length;i++)h+='<a href="#" data-pfmac="'+L[i].mac+'" class="row" style="min-height:48px;padding:0 12px;border-radius:10px;margin-bottom:4px;background:'+(L[i].mac===mac?TC('#0f2a52'):TC('#26262b'))+'"><span class="f1" style="font-size:17px">'+esc(L[i].nome)+'</span><span class="sub" style="font-size:13px">'+(L[i].conectado?'conectado':'')+'</span></a>';
   if(!BT.length)h+='<div class="sub" style="font-size:13px">'+(REC&&REC.bt?'Celular não disponível nesta central · <a href="#" data-explica="btperfil" style="color:#0a84ff;color:var(--k0a84ff)">por quê?</a>':'A lista de celulares precisa do app 0.9.')+'</div>';
@@ -1622,7 +1637,7 @@ function editaPerfil(id){var P=perfis(),p=id==='novo'?{id:'p'+Date.now(),nome:''
  corpo();
  FF_OK=function(){var nm=$('ff-nome').value.trim();if(!nm){toast('Dê um nome ao perfil.');return false;}var Q=perfis(),achou=false;for(var i=0;i<Q.length;i++){if(Q[i].mac===mac&&mac&&Q[i].id!==p.id)Q[i].mac='';if(Q[i].id===p.id){Q[i].nome=nm.slice(0,20);Q[i].mac=mac;Q[i].pin=pin;achou=true;}}
   if(!achou)Q.push({id:p.id,nome:nm.slice(0,20),mac:mac,pin:pin});salvaLSg('perfis',Q);render();return true;};
- $('ff-x').onclick=function(e){e.preventDefault();$('ff').style.display='none';confirma('Excluir '+p.nome+'?','Apaga o perfil e a casa, o trabalho, os recentes e os favoritos dele neste painel.','Excluir',function(){salvaLSg('perfis',perfis().filter(function(x){return x.id!==p.id;}));for(var k=0;k<LS_PESSOAIS.length;k++)try{localStorage.removeItem(LS_PESSOAIS[k]+'@'+p.id);}catch(x){}trocaPerfil('p1');});};
+ $('ff-x').onclick=function(e){e.preventDefault();$('ff').style.display='none';confirma('Excluir '+p.nome+'?','Apaga o perfil e a casa, o trabalho, os recentes e os favoritos dele neste painel.','Excluir',function(){salvaLSg('perfis',perfis().filter(function(x){return x.id!==p.id;}));for(var k=0;k<LS_PESSOAIS.length;k++)try{localStorage.removeItem(LS_PESSOAIS[k]+'@'+p.id);}catch(x){}trocaPerfil(DONO);});};
  $('ff').style.display='flex';}
 
 /* ===== Início: faixa de alerta compacta, status, "Hoje" e mini-player ===== */
@@ -1848,7 +1863,7 @@ var CELP={abast:['Deixar registrar abastecimento?','O celular passa a poder lan�
 function celEstado(f){if(!f&&Date.now()-CEL_T<15000){celMostra();return;}CEL_T=Date.now();get(BASE+'/v3/celulares',function(r){if(r){CELS=r;celMostra();}});}
 function ligaCelular(){if(vel()>3){toast('Para ligar um celular, pare o carro.');return;}if(PERFIL==='manob'||PERFIL==='conv'){toast('Troque para o perfil do dono para ligar um celular.');return;}
  if(CELS&&!CELS.ativo){explica('Ligar celular','<p>O pareamento do iPhone ainda está desligado no servidor.</p>');return;}
- var dono=perfilDe('p1');if(dono&&dono.nome==='Dono'&&perfis().length===1){editaPerfil('p1');toast('Primeiro, escreva seu nome: este perfil fica sendo o do dono. Depois toque em Ligar celular de novo.');return;}
+ var dono=perfilDe(DONO);if(dono&&dono.nome==='Dono'&&perfis().length===1){editaPerfil(DONO);toast('Primeiro, escreva seu nome: este perfil fica sendo o do dono. Depois toque em Ligar celular de novo.');return;}
  if(dono&&dono.pin){pedePin(dono.nome,'PIN de '+dono.nome+' para ligar um celular',function(v){if(hashPin(v)===dono.pin){PIN_ERROS=0;setTimeout(celQR,50);return true;}PIN_ERROS++;if(PIN_ERROS>=3){PIN_ATE=Date.now()+60000;PIN_ERROS=0;toast('PIN errado 3 vezes: espere 1 minuto.');return true;}toast('PIN errado.');return false;});return;}
  celQR();}
 function celQR(){var base=(location.protocol==='https:'&&location.host.indexOf('.')>0)?location.protocol+'//'+location.host:'';var antes=(CELS&&CELS.celulares||[]).length;

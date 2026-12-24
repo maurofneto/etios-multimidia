@@ -894,13 +894,17 @@ def cop_contexto(h, perfil, ctx):
     except Exception:
         pass
     try:
-        sem = [v for v in (h.viagens().get("viagens") or []) if v.get("ini", 0) > time.time() - 7 * 86400]
+        if (perfil or "") in LIMITADOS:
+            raise ValueError("perfil limitado não tem semana")
+        sem = [v for v in viagens_do_perfil(h.viagens(60).get("viagens") or [], perfil or dono_id()) if not v.get("limitado") and v.get("ini", 0) > time.time() - 7 * 86400]
         f["semana"] = {"viagens": len(sem), "km": round(sum(v.get("km") or 0 for v in sem)), "gasto_reais": round(sum(v.get("custo") or 0 for v in sem), 2)}
     except Exception:
         pass
     try:
         m0 = time.strftime("%Y-%m")
-        mm = [x for x in lista_abastecimentos(h.km_viagens(), False).get("meses", []) if x.get("mes") == m0 and (x.get("gasto") or 0) > 0]
+        if (perfil or "") in LIMITADOS:
+            raise ValueError("perfil limitado não tem gastos")
+        mm = [x for x in lista_abastecimentos(h.km_viagens(), False, perfil or dono_id()).get("meses", []) if x.get("mes") == m0 and (x.get("gasto") or 0) > 0]
         if mm:
             f["mes"] = {"gasto_reais": round(mm[0]["gasto"], 2), "litros": round(mm[0].get("litros") or 0, 1), "km": round(mm[0].get("km") or 0)}
     except Exception:
@@ -1467,7 +1471,7 @@ def ia_ferramenta(h, cel, nome, entrada):
         assunto = (entrada or {}).get("assunto") if isinstance(entrada, dict) else None
         if assunto not in ("combustivel", "manutencao", "viagens", "gastos", "direcao", "geral"):
             return 400, {"ok": False, "erro": "assunto inválido"}
-        pf = cel.get("perfil")
+        pf = perfil_do_cel(cel)
         f = cop_contexto(h, pf, {})
         f.pop("agenda", None)
         r = {}
@@ -1479,7 +1483,7 @@ def ia_ferramenta(h, cel, nome, entrada):
             r.update({k: f[k] for k in ("semana", "mes") if k in f})
         if assunto == "direcao":
             try:
-                d = estado_direcao(None if pf in (None, "p1") else pf)
+                d = estado_direcao(pf)
                 r["semana_direcao"] = [{k: v for k, v in x.items() if k != "motorista"} for x in (d.get("semana") or [])]
             except Exception:
                 pass
@@ -1629,9 +1633,13 @@ def _item_abast(x):
             "cheio": bool(x.get("cheio")) if x.get("fonte") != "detectado" else None, "posto": x.get("posto"),
             "antes": x.get("antes"), "pct": x.get("pct")}
 
-def lista_abastecimentos(km_viagens, pode):
-    """Contrato v1 (docs/contrato-iphone.md): itens do mais novo para o mais antigo e resumo de até 12 meses."""
-    itens = [_item_abast(x) for x in ler_tanque().get("refs", [])[::-1]][:50]
+def lista_abastecimentos(km_viagens, pode, perfil=None):
+    """Contrato v1 (docs/contrato-iphone.md): itens do mais novo para o mais antigo e resumo de até 12 meses.
+    Só os gastos e os km do perfil; o tanque do carro continua usando todos."""
+    pf = perfil or dono_id()
+    D = ler_direcao()
+    itens = [_item_abast(x) for x in ler_tanque().get("refs", [])[::-1] if dono_abast(x, D) == pf][:50]
+    km_viagens = [v for v in viagens_do_perfil(km_viagens, pf, D) if not v.get("limitado")]
     km = {}
     for v in km_viagens:
         m = time.strftime("%Y-%m", time.localtime(v.get("ini") or 0))
@@ -1657,6 +1665,85 @@ def lista_abastecimentos(km_viagens, pode):
         out.append(r)
     return {"pode_registrar": bool(pode), "itens": itens, "meses": out}
 
+# ---------- dono do carro e posse dos dados (contrato: "Dono e dados de cada perfil") ----------
+DONO_F = os.path.join(os.path.dirname(DB), "dono.json")   # {"perfil", "nome", "hist": [{"perfil", "ate"}]}
+LIMITADOS = ("manob", "conv")
+NOME_LIMITADO = {"manob": "Manobrista", "conv": "Convidado"}
+
+def ler_dono():
+    try:
+        with open(DONO_F, encoding="utf-8") as fh:
+            d = json.load(fh)
+        if isinstance(d, dict) and d.get("perfil"):
+            d.setdefault("hist", [])
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"perfil": "p1", "nome": None, "hist": []}   # começa no primeiro perfil criado
+
+def dono_id():
+    return ler_dono()["perfil"]
+
+def dono_em(t):
+    """Quem era o Dono no instante t: dado antigo sem perfil fica com o Dono da época, nunca passa para o novo."""
+    d = ler_dono()
+    for h_ in sorted(d["hist"], key=lambda x: x.get("ate", 0)):
+        if (t or 0) < h_.get("ate", 0):
+            return h_.get("perfil") or "p1"
+    return d["perfil"]
+
+def perfil_valido(p):
+    return isinstance(p, str) and re.fullmatch(r"[A-Za-z0-9_]{1,20}", p) is not None
+
+def perfil_do_cel(cel):
+    """Celular sem perfil conta como do Dono."""
+    return (cel or {}).get("perfil") or dono_id()
+
+def eh_dono_cel(cel):
+    return perfil_do_cel(cel) == dono_id()
+
+def perfil_pedido(q):
+    """Painel da central (token do dono): o perfil em uso vem no pedido; sem ele, vale o Dono."""
+    p = q.get("perfil") if isinstance(q, dict) else None
+    return p if perfil_valido(p) else dono_id()
+
+def dono_da_viagem(ini, fim, D):
+    """(perfil, tem_resumo): o resumo de direção que mais se sobrepõe ao trajeto; sem resumo, o Dono da época."""
+    melhor, mx = None, 0
+    for x in D:
+        sob = min(fim, x.get("fim", 0)) - max(ini, x.get("inicio", 0))
+        if sob > mx:
+            melhor, mx = x, sob
+    if melhor is None:
+        return dono_em(ini), False
+    return melhor.get("perfil_id") or dono_em(melhor.get("inicio")), True
+
+def viagens_do_perfil(vs, pf, D=None):
+    """Só as viagens do perfil. O Dono vê as de Manobrista e Convidado só com data e km, sem trajeto."""
+    D = ler_direcao() if D is None else D
+    out = []
+    for v in vs:
+        own, tem = dono_da_viagem(v.get("ini") or 0, v.get("fim") or 0, D)
+        if own == pf:
+            out.append(dict(v, sem_motorista=not tem))
+        elif own in LIMITADOS and dono_em(v.get("ini") or 0) == pf:
+            out.append({"destino": None, "ini": v.get("ini"), "fim": v.get("fim"), "km": v.get("km"), "seg": v.get("seg"), "max": None, "kml": None,
+                        "custo": None, "de": None, "para": None, "sessao": None, "motorista": NOME_LIMITADO[own], "limitado": True})
+    return out
+
+def dono_abast(x, D):
+    """Gasto manual pertence a quem registrou; o detectado, a quem dirigia perto daquela hora."""
+    if x.get("perfil"):
+        return x["perfil"]
+    t = x.get("t") or 0
+    if x.get("fonte") == "detectado":
+        perto = [d for d in D if d.get("inicio", 0) - 3 * 3600 <= t <= d.get("fim", 0) + 3 * 3600]
+        if perto:
+            d = min(perto, key=lambda d: min(abs(t - d.get("inicio", 0)), abs(t - d.get("fim", 0))))
+            p = d.get("perfil_id")
+            return p if p and p not in LIMITADOS else dono_em(t)
+    return dono_em(t)
+
 def ler_direcao():
     try:
         with open(DIR_F, encoding="utf-8") as fh:
@@ -1676,11 +1763,15 @@ def grava_resumo_direcao(bruto):
         d = json.loads(bruto)
     except ValueError:
         return
-    if not isinstance(d, dict) or str(d.get("perfil_id") or "") in ("manob", "conv"):
+    if not isinstance(d, dict):
         return
     vid = re.sub(r"[^0-9A-Za-z_-]", "", str(d.get("id") or ""))[:40]
     ini, fim = num(d.get("inicio")), num(d.get("fim"))
     if not vid or ini is None or fim is None or not (0 < fim - ini < 24 * 3600):
+        return
+    if str(d.get("perfil_id") or "") in LIMITADOS:
+        # Manobrista e Convidado: nada de direção nem trajeto; só para saber de quem é a viagem
+        _grava_dir({"id": vid, "inicio": int(ini), "fim": int(fim), "km": _n(d.get("km"), 0, 2000, 2), "perfil_id": str(d["perfil_id"]), "limitado": True})
         return
     medida = d.get("medida") is True
     ev = []
@@ -1697,22 +1788,24 @@ def grava_resumo_direcao(bruto):
          "parado_ligado_s": _n(d.get("parado_ligado_s"), 0, 86400, 0), "vmax": _n(d.get("vmax"), 0, 250, 0),
          "vmedia": _n(d.get("vmedia"), 0, 250, 0), "kml": _n(d.get("kml"), 1, 40, 1),
          "seg_acima_110": _n(d.get("seg_acima_110"), 0, 86400, 0), "eventos": ev}
+    _grava_dir(v)
+    print("direcao: resumo de viagem gravado", flush=True)
+
+def _grava_dir(v):
     with PAR_LOCK:
-        L = [x for x in ler_direcao() if x.get("id") != vid]
+        L = [x for x in ler_direcao() if x.get("id") != v["id"]]
         L.append(v)
         L.sort(key=lambda x: x["inicio"])
         tmp = DIR_F + ".tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(L[-200:], fh)
+            json.dump(L[-300:], fh)
         os.replace(tmp, DIR_F)
-    print("direcao: resumo de viagem gravado", flush=True)
 
 def estado_direcao(perfil=None):
     """Contrato v1: viagens (mais novas primeiro) e a semana (7 dias) por motorista. Com perfil, só as viagens daquele motorista."""
-    L = ler_direcao()[::-1]
-    if perfil:
-        L = [x for x in L if x.get("perfil_id") == perfil]
+    pf = perfil or dono_id()
+    L = [x for x in ler_direcao()[::-1] if not x.get("limitado") and (x.get("perfil_id") or dono_em(x.get("inicio"))) == pf]
     sem = {}
     lim = time.time() - 7 * 86400
     for x in L:
@@ -1734,13 +1827,26 @@ def estado_direcao(perfil=None):
         r["arrancadas_100km"] = round(a / km * 100, 1) if km >= 5 else None
         r["kml"] = round(kk / l, 1) if l else None
         semana.append(r)
-    out = [{k: v for k, v in x.items() if k != "perfil_id"} for x in L[:50]]
+    out = [{k: v for k, v in x.items() if k not in ("perfil_id", "limitado")} for x in L[:50]]
     return {"viagens": out, "semana": semana}
+
+def carro_andando(h):
+    """Leitura de menos de 2 min com velocidade acima de 3 km/h."""
+    try:
+        u = h.ultimo()
+        if not u.get("total") or time.time() - u["recebido"] > 120:
+            return False
+        d = u.get("dados") or {}
+        v = num(d.get("kff1001"))
+        v = num(d.get("kd")) if v is None else v
+        return (v or 0) > 3
+    except Exception:
+        return False
 
 def _erro(m):
     return 400, json.dumps({"erro": m}, ensure_ascii=False)
 
-def registra_abastecimento(novo, origem):
+def registra_abastecimento(novo, origem, perfil=None):
     """Contrato v1. Devolve (código, corpo JSON). 'pedido' repetido devolve o mesmo item sem gravar de novo."""
     if not isinstance(novo, dict):
         return _erro("dados inválidos")
@@ -1774,7 +1880,8 @@ def registra_abastecimento(novo, origem):
     posto = re.sub(r"[\x00-\x1f<>]", "", posto or "").strip() or None
     cheio = novo.get("cheio") is True
     refs = T.setdefault("refs", [])
-    extra = {"preco": round(preco, 3), "total": round(litros * preco, 2), "combustivel": comb, "posto": posto, "cheio": cheio, "origem": origem}
+    extra = {"preco": round(preco, 3), "total": round(litros * preco, 2), "combustivel": comb, "posto": posto, "cheio": cheio, "origem": origem,
+             "perfil": perfil if perfil and perfil not in LIMITADOS else dono_id()}
     rec = None
     if novo.get("completa"):
         rec = next((x for x in refs if _id_abast(x) == str(novo["completa"]) and x.get("fonte") == "detectado"), None)
@@ -1909,7 +2016,7 @@ def sem_posicao(o):
     return o
 
 def pode_local(cel):
-    return bool(cel.get("local")) and cel.get("perfil") in (None, "p1")
+    return bool(cel.get("local")) and eh_dono_cel(cel)
 
 CEL_TELAS = {"inicio": "inicio", "viagem": "viagens", "viagens": "viagens", "carro": "manutencao", "ajustes": "ajustes", "mapa": "destino"}
 
@@ -2289,11 +2396,11 @@ h2{font-size:15px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;
 </style></head><body><main>
 <div class="top"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></span><div><h1>App Bino</h1><div class="sub">leitura do carro, voz e mídia na central</div></div></div>
 <div class="card"><div class="est">%s</div>
-<a class="bt" href="app.apk">Baixar o app %s</a>
+<a class="bt" href="app.apk?v=%s">Baixar o app %s</a>
 <ol><li>Toque em <b>Baixar</b>. Se aparecer, toque em <b>Fazer o download novamente</b>.</li><li>Abra o arquivo baixado (o mais novo).</li><li>Toque em <b>Instalar</b>: ele instala por cima, sem perder nada.</li><li>Abra o <b>Bino</b> de novo.</li></ol></div>
 <h2>O que mudou em cada versão</h2><ul class="hist">%s</ul>
 <div style="text-align:center;margin-top:26px;line-height:0"><svg width="56" height="56" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="binog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs><rect x="32" y="32" width="960" height="960" rx="216" fill="url(#binog)"/><g transform="translate(512 512) scale(1.06) translate(-512 -525)"><g fill="#fff"><path d="M330 300Q345 250 400 250H624Q679 250 694 300L752 470Q820 490 820 570V700Q820 730 790 730H234Q204 730 204 700V570Q204 490 272 470Z"/><rect x="238" y="690" width="120" height="110" rx="40"/><rect x="666" y="690" width="120" height="110" rx="40"/></g><path d="M388 322H636L678 456H346Z" fill="#0b3fae" stroke="#0b3fae" stroke-width="30" stroke-linejoin="round"/><circle cx="318" cy="580" r="50" fill="#ffb020"/><circle cx="706" cy="580" r="50" fill="#ffb020"/><path d="M430 596Q512 664 594 596" fill="none" stroke="#0b3fae" stroke-width="34" stroke-linecap="round"/></g></svg></div><p style="color:var(--t2);font-size:14px;margin-top:8px;text-align:center">Bino · Furigo Neto Tecnologia</p>
-</main></body></html>""" % (claro, estado, e(pub), hist)
+</main></body></html>""" % (claro, estado, e(pub), e(pub), hist)
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a):  # não loga o token
@@ -2336,10 +2443,16 @@ class H(BaseHTTPRequestHandler):
             if partes[1:] == ["ultima"]:
                 return self.send(200, json.dumps(self.ultimo()), "application/json")
             if partes[1:] == ["v3", "direcao"]:
-                pf = cel_do_token(partes[0]).get("perfil")
-                return self.send(200, json.dumps(estado_direcao(None if pf in (None, "p1") else pf), ensure_ascii=False), "application/json")
+                return self.send(200, json.dumps(estado_direcao(perfil_do_cel(cel_do_token(partes[0]))), ensure_ascii=False), "application/json")
             if partes[1:] == ["v3", "abastecimentos"]:
-                return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), cel_do_token(partes[0]).get("abast")), ensure_ascii=False), "application/json")
+                c_ = cel_do_token(partes[0])
+                return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), c_.get("abast"), perfil_do_cel(c_)), ensure_ascii=False), "application/json")
+            if partes[1:] == ["v3", "viagens"]:
+                return self.send(200, json.dumps({"viagens": viagens_do_perfil(self.viagens().get("viagens") or [], perfil_do_cel(cel_do_token(partes[0])))}), "application/json")
+            if partes[1:] == ["v3", "eu"]:
+                c_ = cel_do_token(partes[0])
+                pf = perfil_do_cel(c_)
+                return self.send(200, json.dumps({"perfil_id": pf, "nome": c_.get("perfil_nome") or (ler_dono().get("nome") if pf == dono_id() else None), "dono": pf == dono_id()}, ensure_ascii=False), "application/json")
             cel = cel_do_token(partes[0])
             J = lambda c, o: self.send(c, json.dumps(o, ensure_ascii=False), "application/json")
             if partes[1:] == ["v3", "bino"]:
@@ -2407,7 +2520,9 @@ class H(BaseHTTPRequestHandler):
                 b = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.android.package-archive")
-            self.send_header("Content-Disposition", 'attachment; filename="etios.apk"')
+            # nome com a versão: o navegador da central não reabre um etios.apk antigo da pasta de downloads
+            v_ = re.sub(r"[^0-9.]", "", notas_versoes().get("publicada", "") or "") or "atual"
+            self.send_header("Content-Disposition", 'attachment; filename="bino-%s.apk"' % v_)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
@@ -2737,7 +2852,7 @@ class H(BaseHTTPRequestHandler):
             CEL_PERG_ATIVO.add(cid)
             try:
                 print("bino: pergunta do celular", "(voz)" if audio else "(texto)", flush=True)
-                r = cop_pergunta(self, cel.get("perfil"), texto=texto, audio=audio, ctype=ct, ctx={}, com_voz=False, cel=cel)
+                r = cop_pergunta(self, perfil_do_cel(cel), texto=texto, audio=audio, ctype=ct, ctx={}, com_voz=False, cel=cel)
             finally:
                 CEL_PERG_ATIVO.discard(cid)
                 audio = None
@@ -2873,7 +2988,7 @@ class H(BaseHTTPRequestHandler):
                             for k in ("abast", "perguntar", "destino", "cmd", "local", "ia"):
                                 if k in q:
                                     c[k] = q.get(k) is True
-                            if c.get("perfil") not in (None, "p1"):
+                            if not eh_dono_cel(c):
                                 c["local"] = False   # localização: só celular do Dono
                     grava_celulares(L)
                 if q.get("destino") is False:
@@ -3044,8 +3159,41 @@ class H(BaseHTTPRequestHandler):
                 novo = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
-            c, corpo = registra_abastecimento(novo, "painel")
+            c, corpo = registra_abastecimento(novo, "painel", perfil_pedido(novo))
             return self.send(c, corpo, "application/json")
+        if partes[2:] == ["dono"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 512)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
+            J = lambda c, o: self.send(c, json.dumps(o, ensure_ascii=False), "application/json")
+            p, nome = novo.get("perfil"), re.sub(r"[\x00-\x1f<>]", "", str(novo.get("nome") or "")).strip()[:20] or None
+            if not perfil_valido(p) or p in LIMITADOS:
+                return J(400, {"erro": "perfil inválido"})
+            if carro_andando(self):
+                return J(409, {"erro": "pare o carro para passar o Dono"})
+            d = ler_dono()
+            if p == d["perfil"]:
+                d["nome"] = nome or d.get("nome")   # só atualiza o nome
+            else:
+                d["hist"] = (d.get("hist") or [])[-20:] + [{"perfil": d["perfil"], "ate": int(time.time())}]
+                with PAR_LOCK:   # celular sem perfil era do Dono que sai: continua dele, não passa para o novo
+                    L = ler_celulares()
+                    if any(not c.get("perfil") for c in L):
+                        for c in L:
+                            if not c.get("perfil"):
+                                c["perfil"] = d["perfil"]
+                                c["perfil_nome"] = c.get("perfil_nome") or d.get("nome")
+                        grava_celulares(L)
+                d["perfil"], d["nome"] = p, nome
+                print("perfis: Dono passou para outro perfil", flush=True)
+            tmp = DONO_F + ".tmp"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(d, fh, ensure_ascii=False)
+            os.replace(tmp, DONO_F)
+            return J(200, {"perfil": d["perfil"], "nome": d.get("nome")})
         if partes[2:] == ["abasteci"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
             try:
                 n = min(int(self.headers.get("Content-Length", 0)), 1024)
@@ -3066,7 +3214,7 @@ class H(BaseHTTPRequestHandler):
                 pct = min(100.0, antes + litros / cap * 100)
             pct = max(0.0, min(100.0, pct))
             T = ler_tanque()
-            T.setdefault("refs", []).append({"t": time.time(), "pct": round(pct, 1), "fonte": "manual", "litros": litros, "antes": round(antes, 1)})
+            T.setdefault("refs", []).append({"t": time.time(), "pct": round(pct, 1), "fonte": "manual", "litros": litros, "antes": round(antes, 1), "perfil": perfil_pedido(novo) if perfil_pedido(novo) not in LIMITADOS else dono_id()})
             # calibração: com litros e o nível final (ou tanque cheio), dá para calcular o tamanho real do tanque
             if litros is not None and (novo.get("cheio") or num(novo.get("pct")) is not None) and pct - antes >= 15:
                 T.setdefault("calib", []).append({"t": time.time(), "tanque": round(litros / ((pct - antes) / 100), 1)})
@@ -3191,11 +3339,17 @@ class H(BaseHTTPRequestHandler):
         if resto == ["estacionado"]:
             return self.send(200, json.dumps(estacionado() or {}), "application/json")
         if resto == ["direcao"]:
-            return self.send(200, json.dumps(estado_direcao(), ensure_ascii=False), "application/json")
+            return self.send(200, json.dumps(estado_direcao(perfil_pedido(q)), ensure_ascii=False), "application/json")
         if resto == ["abastecimentos"]:
-            return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), True), ensure_ascii=False), "application/json")
+            return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), True, perfil_pedido(q)), ensure_ascii=False), "application/json")
+        if resto == ["eu"]:
+            pf = perfil_pedido(q)
+            return self.send(200, json.dumps({"perfil_id": pf, "nome": ler_dono().get("nome") if pf == dono_id() else None, "dono": pf == dono_id()}, ensure_ascii=False), "application/json")
+        if resto == ["dono"] and self.command == "GET":
+            d = ler_dono()
+            return self.send(200, json.dumps({"perfil": d["perfil"], "nome": d.get("nome")}, ensure_ascii=False), "application/json")
         if resto == ["celulares"]:
-            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perguntar": bool(c.get("perguntar")), "destino": bool(c.get("destino")), "cmd": bool(c.get("cmd")), "local": bool(c.get("local")), "ia": bool(c.get("ia")), "dono": c.get("perfil") in (None, "p1"), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
+            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perguntar": bool(c.get("perguntar")), "destino": bool(c.get("destino")), "cmd": bool(c.get("cmd")), "local": bool(c.get("local")), "ia": bool(c.get("ia")), "dono": eh_dono_cel(c), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
         if resto == ["consumo"]:
             return self.send(200, json.dumps(self.consumo()), "application/json")
         if resto == ["tanque"]:
@@ -3206,7 +3360,9 @@ class H(BaseHTTPRequestHandler):
         if resto == ["fala"]:
             return self.fala(q.get("t", ""))
         if resto == ["viagens"]:
-            return self.send(200, json.dumps(self.viagens()), "application/json")
+            if q.get("perfil") in LIMITADOS:
+                return self.send(200, json.dumps({"viagens": []}), "application/json")
+            return self.send(200, json.dumps({"viagens": viagens_do_perfil(self.viagens().get("viagens") or [], perfil_pedido(q))}), "application/json")
         if resto == ["rota"]:
             r = self.rota(num(q.get("lat1")), num(q.get("lon1")), num(q.get("lat2")), num(q.get("lon2")), leve=q.get("leve") == "1")
             if q.get("leve") != "1" and r.get("ok") and r.get("pontos"):
@@ -3384,7 +3540,7 @@ class H(BaseHTTPRequestHandler):
         """Viagens (início e km) para o resumo mensal; caro, então guarda por 10 min."""
         if time.time() - KMV_CACHE.get("t", 0) > 600:
             try:
-                KMV_CACHE.update(t=time.time(), v=[{"ini": v["ini"], "km": v["km"]} for v in self.viagens(400)["viagens"]])
+                KMV_CACHE.update(t=time.time(), v=[{"ini": v["ini"], "fim": v["fim"], "km": v["km"]} for v in self.viagens(400)["viagens"]])
             except Exception:
                 KMV_CACHE.update(t=time.time(), v=[])
         return KMV_CACHE["v"]
