@@ -2222,6 +2222,46 @@ def sem_posicao(o):
         return [sem_posicao(v) for v in o]
     return o
 
+# ---------- "o que está acontecendo agora" (rota e música), enviado pelo painel. Só em memória, vale 60 s, nunca em log ----------
+AGORA = {"t": 0, "perfil": None, "rota": None, "musica": None}
+AGORA_LOCK = threading.Lock()
+
+def _num_ag(v, lo, hi):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if lo <= f <= hi and f == f else None
+
+def recebe_agora(q):
+    if not isinstance(q, dict):
+        return False
+    pf = id_perfil(q.get("perfil"))
+    r, m = q.get("rota"), q.get("musica")
+    rota = None
+    if isinstance(r, dict) and pf not in ("manob", "conv"):
+        rota = {"destino": _txt_ag(r.get("destino"), 80) or "Destino",
+                "km_total": _num_ag(r.get("km_total"), 0, 5000), "km_faltam": _num_ag(r.get("km_faltam"), 0, 5000),
+                "chegada": (lambda c: int(c) if c else None)(_num_ag(r.get("chegada"), time.time() - 3600, time.time() + 3 * 86400))}
+    musica = None
+    if isinstance(m, dict) and (m.get("titulo") or "").strip():
+        d, p = _num_ag(m.get("duracao_s"), 1, 36000), _num_ag(m.get("posicao_s"), 0, 36000)
+        musica = {"titulo": _txt_ag(m.get("titulo"), 120), "artista": _txt_ag(m.get("artista"), 120) or None,
+                  "tocando": bool(m.get("tocando")), "duracao_s": int(d) if d else None, "posicao_s": int(p) if p is not None else None}
+    with AGORA_LOCK:
+        AGORA.update({"t": time.time(), "perfil": pf, "rota": rota, "musica": musica})
+    return True
+
+def agora_para(cel):
+    """Só o celular do perfil em uso na central recebe; destino só com a permissão de localização."""
+    agora = int(time.time())
+    with AGORA_LOCK:
+        a = dict(AGORA)
+    lido = int(a["t"]) if a["t"] else None
+    if not cel or not a["t"] or agora - a["t"] > 60 or id_perfil(perfil_do_cel(cel)) != a["perfil"]:
+        return {"agora": agora, "lido": lido, "rota": None, "musica": None}
+    return {"agora": agora, "lido": lido, "rota": a["rota"] if pode_local(cel) else None, "musica": a["musica"]}
+
 def pode_local(cel):
     return bool(cel.get("local")) and eh_dono_cel(cel)
 
@@ -2649,6 +2689,8 @@ class H(BaseHTTPRequestHandler):
             self._sem_pos = partes[1:] in (["ultima"], ["v3", "viagens"], ["v3", "direcao"]) and not pode_local(cel_do_token(partes[0]))
             if partes[1:] == ["ultima"]:
                 return self.send(200, json.dumps(self.ultimo()), "application/json")
+            if partes[1:] == ["v3", "agora"]:
+                return self.send(200, json.dumps(agora_para(cel_do_token(partes[0])), ensure_ascii=False), "application/json")
             if partes[1:] == ["v3", "direcao"]:
                 return self.send(200, json.dumps(estado_direcao(perfil_do_cel(cel_do_token(partes[0]))), ensure_ascii=False), "application/json")
             if partes[1:] == ["v3", "abastecimentos"]:
@@ -3184,6 +3226,14 @@ class H(BaseHTTPRequestHandler):
                     print("abastecimento: registro do celular", c, flush=True)
                     return self.send(c, corpo, "application/json")
                 return self.post_celular(partes, cel)
+        if len(partes) == 3 and partes[1] == "v3" and partes[2] == "agora" and ok_token(partes[0]):
+            try:
+                n = int(self.headers.get("Content-Length", 0) or 0)
+                q = json.loads(self.rfile.read(n) or b"{}") if n <= 4096 else None
+            except ValueError:
+                q = None
+            ok = recebe_agora(q)
+            return self.send(200 if ok else 400, json.dumps({"ok": ok}), "application/json")
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "log" and ok_token(partes[0]):
             return self.grava_log()
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "diag-mapa" and ok_token(partes[0]):

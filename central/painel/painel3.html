@@ -589,7 +589,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.70 · 24/12';
+var VERSAO_PAINEL='etapa 8.71 · 24/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -1050,6 +1050,15 @@ function salva(){$('aj-salvo').textContent='salvando…';clearTimeout(stT);stT=s
 
 /* ---------- toast de nova versão ---------- */
 var VER=null,NOVA=null;
+/* "o que está acontecendo agora" para o app do iPhone: nome do destino, km e chegada; música. Sem coordenadas. */
+var AGORA_ULT='',AGORA_T=0;function enviaAgora(){var r=null,m=null;
+ if(NAV&&ROTA&&PERFIL!=='manob'&&PERFIL!=='conv'){var km=kmRestante(),tot=ROTA.km||km,mn=ROTA.min&&tot?Math.max(1,Math.round(ROTA.min*km/tot)):null;r={destino:(ROTA.para&&ROTA.para.nome)||(DEST&&DEST.nome)||'Destino',km_total:tot?Math.round(tot*10)/10:null,km_faltam:Math.round(km*10)/10,chegada:mn?Math.round(Date.now()/1000+mn*60):null};}
+ var md=MD||{};if(md.titulo)m={titulo:md.titulo,artista:md.artista||null,tocando:!!md.tocando,duracao_s:md.duracao>0?Math.round(md.duracao):null,posicao_s:md.duracao>0?Math.round(md.posicao||0):null};
+ var chave=JSON.stringify([PERFIL,r&&r.destino,r&&r.km_faltam,m&&m.titulo,m&&m.tocando]);
+ if(!r&&!m&&!AGORA_T)return;
+ if(chave===AGORA_ULT&&Date.now()-AGORA_T<15000)return;
+ AGORA_ULT=chave;AGORA_T=(r||m)?Date.now():0;try{post(BASE+'/v3/agora',{perfil:PERFIL,rota:r,musica:m},function(){});}catch(e){}}
+setInterval(enviaAgora,3000);
 carregaTanque();setInterval(carregaTanque,20000);carregaConsumo();setInterval(carregaConsumo,120000);carregaManut();setInterval(carregaManut,300000);setTimeout(carregaAgenda,0);setInterval(carregaAgenda,600000);carregaClima();setInterval(carregaClima,1200000);setInterval(chamada,1000);
 function checaVersao(){get(BASE+'/v3/versao',function(v){if(!v)return;NOVA=v.versao;if(VER===null)VER=NOVA;else if(NOVA!==VER){if(vel()<3&&!NAV){try{sessionStorage.setItem('recarregou',NOVA);}catch(x){}location.replace(location.pathname+'?v='+encodeURIComponent(NOVA));}else $('toast').className='toast on';}});}
 
