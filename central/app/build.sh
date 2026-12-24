@@ -7,7 +7,8 @@ echo "== testes do parser"; javac -encoding UTF-8 -d out/test src/app/etios/cent
 echo "== teste de queda do adaptador"; javac -encoding UTF-8 -d out/test src/app/etios/central/Congelado.java test/CongeladoTest.java; java -cp out/test CongeladoTest
 echo "== compilando"; javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $AJ -Xlint:-options -d out/classes $(find src -name '*.java')
 $BT/d8 --min-api 21 --lib $AJ --output out $(find out/classes -name '*.class')
-$BT/aapt2 link --manifest AndroidManifest.xml -I $AJ -o out/base.apk
+mkdir -p out/res && $BT/aapt2 compile --dir res -o out/res/res.zip
+$BT/aapt2 link --manifest AndroidManifest.xml -I $AJ -o out/base.apk out/res/res.zip
 (cd out && zip -q base.apk classes.dex)
 $BT/zipalign -f 4 out/base.apk out/aligned.apk
 [ -f keys/debug.keystore ] || keytool -genkeypair -keystore keys/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
