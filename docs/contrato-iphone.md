@@ -2,7 +2,7 @@
 
 Versão 1. Horários em segundos Unix, distâncias em km, volumes em litros, valores em reais. Campo desconhecido é `null`, nunca zero. O app ignora campos que não conhece e, se a rota responder 404, mostra "Em breve".
 
-O acesso do celular continua só de leitura, com uma exceção: `POST /TOKEN/v3/abastecimentos`. A permissão é por celular e pode ser desligada no painel, em Celulares.
+O acesso do celular continua só de leitura, com uma exceção: `POST /TOKEN/v3/abastecimentos`. A permissão é por celular, vem desligada e muda no painel, em Ajustes > Conexões > Celulares.
 
 ## GET /TOKEN/v3/abastecimentos
 
@@ -33,7 +33,7 @@ O acesso do celular continua só de leitura, com uma exceção: `POST /TOKEN/v3/
 - `pedido` é gerado pelo app e se repete nas novas tentativas. O servidor guarda uma vez só e devolve o mesmo resultado.
 - `completa` é opcional: o `id` de um item detectado que recebe litros e preço, em vez de criar outro.
 - Obrigatórios: `pedido`, `litros` (maior que 0, até 150), `preco_litro` (de 0,5 a 20) e `combustivel` (`etanol` ou `gasolina`). `posto` tem até 60 caracteres. `t` não pode estar no futuro nem ter mais de 30 dias.
-- Respostas: `200` com o item, `400` com `{"erro": "..."}`, `403` sem permissão, `404` acesso inválido.
+- Respostas: `200` com o item, `400` com `{"erro": "..."}`, `403` sem permissão, `404` acesso inválido, `429` depois de 6 registros por hora no mesmo celular.
 
 ## GET /TOKEN/v3/direcao
 
