@@ -1533,6 +1533,94 @@ def ia_ferramenta(h, cel, nome, entrada):
                                                "trechos": [{"titulo": x["titulo"], "site": x["site"], "texto": x["resumo"]} for x in res if x["titulo"] or x["resumo"]]}}
     return 404, {"ok": False, "erro": "ferramenta desconhecida"}
 
+# ---------- central conectada por código (fluxo de autorização de dispositivo) ----------
+# A central gera um segredo longo só dela, pede um código de 6 números e mostra na tela.
+# O Dono confere o código na página de configuração (Tailscale, com senha) e aprova.
+# O endereço com o token só vai para quem tem o segredo, uma única vez, depois de aprovado.
+# O código sozinho não serve para nada. Nada disso vai para os logs.
+CENTRAL_ATIVO = True
+CENTRAL_VALIDADE = 600
+CENTRAL_PED = {}
+CENTRAL_LOCK = threading.Lock()
+CENTRAL_PEDIDOS = collections.deque()
+CENTRAL_PED_IP = {}
+CENTRAL_CONSULTAS = collections.deque()
+CENTRAL_RX = re.compile(r"[A-Za-z0-9_-]{43,128}")
+
+def _janela(dq, n, seg):
+    agora = time.time()
+    while dq and dq[0] < agora - seg:
+        dq.popleft()
+    if len(dq) >= n:
+        return False
+    dq.append(agora)
+    return True
+
+def _hseg(segredo):
+    return hashlib.sha256(("central:" + segredo).encode()).hexdigest()
+
+def central_pedir(segredo, ip):
+    if not isinstance(segredo, str) or not CENTRAL_RX.fullmatch(segredo):
+        return 400, {"erro": "pedido inválido"}
+    with CENTRAL_LOCK:
+        dq = CENTRAL_PED_IP.setdefault(ip or "?", collections.deque())
+        if len(CENTRAL_PED_IP) > 500:
+            CENTRAL_PED_IP.clear()
+            dq = CENTRAL_PED_IP.setdefault(ip or "?", collections.deque())
+        if not _janela(dq, 4, 600) or not _janela(CENTRAL_PEDIDOS, 12, 600):
+            return 429, {"erro": "muitos pedidos; tente daqui a alguns minutos"}
+        cod = "%06d" % (int.from_bytes(os.urandom(4), "big") % 1000000)
+        CENTRAL_PED.clear()   # um pedido por vez: o novo substitui o anterior
+        CENTRAL_PED.update(h=_hseg(segredo), codigo=cod, t=time.time(), estado="esperando", dec=0)
+    print("central: pedido de conexão por código", flush=True)
+    return 200, {"codigo": cod, "expira_s": CENTRAL_VALIDADE}
+
+def central_consulta(segredo):
+    if not isinstance(segredo, str) or not CENTRAL_RX.fullmatch(segredo):
+        return 200, {"estado": "expirado"}
+    with CENTRAL_LOCK:
+        if not _janela(CENTRAL_CONSULTAS, 600, 600):
+            return 429, {"erro": "muitas consultas; espere um pouco"}
+        p = CENTRAL_PED
+        if not p or not hmac.compare_digest(p["h"], _hseg(segredo)):
+            return 200, {"estado": "expirado"}
+        agora = time.time()
+        if p["estado"] == "esperando":
+            resta = CENTRAL_VALIDADE - (agora - p["t"])
+            if resta <= 0:
+                CENTRAL_PED.clear()
+                return 200, {"estado": "expirado"}
+            return 200, {"estado": "esperando", "resta_s": int(resta)}
+        if p["estado"] == "recusado":
+            CENTRAL_PED.clear()
+            return 200, {"estado": "recusado"}
+        if p["estado"] == "aprovado":
+            dec = p["dec"]
+            CENTRAL_PED.clear()   # entrega uma vez só
+            if agora - dec > CENTRAL_VALIDADE:
+                return 200, {"estado": "expirado"}
+            print("central: conexão por código entregue", flush=True)
+            return 200, {"estado": "aprovado", "caminho": "/torque/" + TOKEN}
+    return 200, {"estado": "expirado"}
+
+def central_pendente():
+    with CENTRAL_LOCK:
+        p = CENTRAL_PED
+        if p and p["estado"] == "esperando" and time.time() - p["t"] < CENTRAL_VALIDADE:
+            return {"codigo": p["codigo"], "ha_s": int(time.time() - p["t"])}
+    return None
+
+def central_decide(codigo, aprovar):
+    with CENTRAL_LOCK:
+        p = CENTRAL_PED
+        if not (p and p["estado"] == "esperando" and time.time() - p["t"] < CENTRAL_VALIDADE
+                and hmac.compare_digest(p["codigo"], str(codigo or ""))):
+            return False
+        p["estado"] = "aprovado" if aprovar else "recusado"
+        p["dec"] = time.time()
+    print("central: pedido de conexão " + ("aprovado" if aprovar else "recusado"), flush=True)
+    return True
+
 # ---------- pareamento de celular (iPhone): QR/código de uso único -> token próprio, só leitura, guardado como hash ----------
 PAREAR_ATIVO = True    # rotas públicas /parear/CODIGO: liga só com a aprovação do dono
 CEL_F = os.path.join(os.path.dirname(DB), "celulares.json")
@@ -2940,6 +3028,16 @@ class H(BaseHTTPRequestHandler):
         partes = [p for p in urlparse(self.path).path.split("/") if p]
         if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
             return self.parear_post(partes[1])
+        if CENTRAL_ATIVO and len(partes) == 2 and partes[0] == "central" and partes[1] in ("pedir", "consulta"):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0) or 0), 512)
+                q = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                q = {}
+            sg = q.get("segredo") if isinstance(q, dict) else None
+            ip = self.headers.get("CF-Connecting-IP") or self.client_address[0]
+            c, o = central_pedir(sg, ip) if partes[1] == "pedir" else central_consulta(sg)
+            return self.send(c, json.dumps(o, ensure_ascii=False), "application/json")
         if PAREAR_ATIVO and len(partes) >= 2 and partes[0] != "torque" and not ok_token(partes[0]):
             cel = cel_do_token(partes[0])
             if cel is not None:
@@ -2953,7 +3051,7 @@ class H(BaseHTTPRequestHandler):
                         novo = json.loads(self.rfile.read(n) or b"{}")
                     except ValueError:
                         return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
-                    c, corpo = registra_abastecimento(novo, "celular")
+                    c, corpo = registra_abastecimento(novo, "celular", perfil_do_cel(cel))
                     print("abastecimento: registro do celular", c, flush=True)
                     return self.send(c, corpo, "application/json")
                 return self.post_celular(partes, cel)

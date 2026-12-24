@@ -47,6 +47,14 @@ public class PainelActivity extends Activity {
 
     /** Ponte para o JavaScript do painel. */
     public class Ponte {
+        /** 0.22: quem dirige e se a coleta da direção está ligada (Ajustes > Geral). */
+        @JavascriptInterface
+        public void direcao(String id, String nome, boolean coleta) {
+            ObdService.dirPerfil = id == null ? "" : id; ObdService.dirNome = nome == null ? "" : nome; ObdService.dirColeta = coleta;
+            ObdService.prefs(PainelActivity.this).edit().putString("dir_perfil", ObdService.dirPerfil).putString("dir_nome", ObdService.dirNome)
+                    .putBoolean("dir_coleta", coleta).apply();
+        }
+
         @JavascriptInterface
         public String status() { return Indicadores.statusJson(PainelActivity.this, VERSAO); }
 

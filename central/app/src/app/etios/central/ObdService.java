@@ -60,6 +60,12 @@ public class ObdService extends Service {
     static volatile boolean pedeDtc = false, pedeApagar = false;
     static volatile String dtcJson = "{\"lido\":0}";
 
+    // 0.22: direção. O painel diz quem dirige e se a coleta está ligada; o resumo sai no fim da viagem pela fila do envio.
+    static volatile String dirPerfil = "", dirNome = "";
+    static volatile boolean dirColeta = true;
+    volatile Direcao dir;
+    long dirSalvo = 0;
+
     /** Instância viva, para o painel ler GPS e OBD direto (sem internet). */
     static volatile ObdService eu;
 
@@ -147,9 +153,13 @@ public class ObdService extends Service {
         wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "carro:obd");
         wl.acquire();
         carregaFila();
+        SharedPreferences dp = prefs(this);
+        dirPerfil = dp.getString("dir_perfil", ""); dirNome = dp.getString("dir_nome", ""); dirColeta = dp.getBoolean("dir_coleta", true);
+        carregaDirecao();
         ligaGps();
         rodando = true;
         sessao = String.valueOf(System.currentTimeMillis());
+        dir = new Direcao(sessao);
         new Thread(new Runnable() { public void run() { laçoObd(); } }, "obd").start();
         new Thread(new Runnable() { public void run() { laçoEnvio(); } }, "envio").start();
     }
@@ -161,6 +171,7 @@ public class ObdService extends Service {
     public void onDestroy() {
         if (eu == this) eu = null;
         rodando = false;
+        salvaDirecaoParcial();
         salvaFila();
         try { lm.removeUpdates(ouvinte); lm.removeGpsStatusListener(satOuvinte); } catch (Exception e) { /* sem GPS */ }
         if (wl != null && wl.isHeld()) wl.release();
@@ -211,6 +222,7 @@ public class ObdService extends Service {
                     String r0c = le(in, out, "0C"), r0d = le(in, out, "0D"); le(in, out, "10");
                     String motivo = cg.confere(r0c + "|" + r0d, num("0C"), num("0D"), velGps(), System.currentTimeMillis());
                     if (motivo != null) throw new Exception(motivo);
+                    alimentaDirecao();
                     if (ciclo % 2 == 1 && suportados.contains("11")) le(in, out, "11");
                     if (ciclo % 5 == 0) {
                         for (int x = 0; x < 2 && !suportados.isEmpty(); x++) {
@@ -364,7 +376,58 @@ public class ObdService extends Service {
 
     long desconectouEm = 0;
 
-    void novaSessao() { sessao = String.valueOf(System.currentTimeMillis()); synchronized (atual) { litros = 0; } }
+    void novaSessao() { fechaDirecao(); sessao = String.valueOf(System.currentTimeMillis()); synchronized (atual) { litros = 0; } dir = new Direcao(sessao); }
+
+    /** Uma leitura de velocidade para o resumo da direção (só com o OBD de verdade, nunca no modo simulado). */
+    void alimentaDirecao() {
+        Direcao d = dir;
+        if (d == null) return;
+        long agora = System.currentTimeMillis();
+        Location l = gps;
+        boolean g = l != null && agora - l.getTime() < 5000;
+        double lt; synchronized (atual) { lt = litros; }
+        d.amostra(agora, num("0D"), num("0C"), g ? l.getLatitude() : null, g ? l.getLongitude() : null, dirPerfil, dirNome, dirColeta, lt);
+        if (agora - dirSalvo > 30000) { dirSalvo = agora; salvaDirecaoParcial(); }
+    }
+
+    File arqDirecao() { return new File(getFilesDir(), "direcao-pendente.json"); }
+
+    /** Guarda o resumo parcial: se a central desligar no meio, ele vai na próxima vez que o app abrir. */
+    void salvaDirecaoParcial() {
+        try {
+            Direcao d = dir;
+            String j = d == null ? null : d.json();
+            File f = arqDirecao();
+            if (j == null) { f.delete(); return; }
+            FileWriter w = new FileWriter(f); w.write(j); w.close();
+        } catch (Exception e) { /* tenta de novo depois */ }
+    }
+
+    void enfileiraDirecao(String j) {
+        try {
+            String q = "dir=" + URLEncoder.encode(j, "UTF-8");
+            synchronized (pendentes) { pendentes.addLast(q); fila = pendentes.size(); }
+        } catch (Exception e) { /* descarta */ }
+    }
+
+    void fechaDirecao() {
+        Direcao d = dir;
+        String j = d == null ? null : d.json();
+        if (j != null) enfileiraDirecao(j);
+        arqDirecao().delete();
+    }
+
+    void carregaDirecao() {
+        try {
+            File f = arqDirecao();
+            if (!f.exists()) return;
+            BufferedReader r = new BufferedReader(new FileReader(f));
+            String j = r.readLine();
+            r.close();
+            if (j != null && j.startsWith("{")) enfileiraDirecao(j);
+            f.delete();
+        } catch (Exception e) { /* perdido, segue */ }
+    }
 
     Double num(String pid) { synchronized (atual) { return atual.get(pid); } }
 

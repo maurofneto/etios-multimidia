@@ -1,6 +1,15 @@
 {
- "publicada": "0.22",
+ "publicada": "0.23",
  "versoes": [
+  {
+   "v": "0.23",
+   "data": "24/12/2026",
+   "notas": [
+    "Conectar por código, sem digitar o endereço: a central mostra 6 números e você aprova na configuração do Bino.",
+    "Tela de conexão nova, mais simples, com erros claros.",
+    "Atualiza por cima, sem perder nada."
+   ]
+  },
   {
    "v": "0.22",
    "data": "24/12/2026",

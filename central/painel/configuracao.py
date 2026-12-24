@@ -248,6 +248,20 @@ def tela_principal(sess, msg=None, erro=None):
                  + form(cs, "desfazer", "", "Desfazer", "x") + "</div></div>")
     except (OSError, ValueError):
         pass
+    # central pedindo conexão por código
+    pc = A.central_pendente() if getattr(A, "CENTRAL_ATIVO", False) else None
+    h.append("<h2>Conectar a central</h2><div class='b'>")
+    if pc:
+        ha = pc["ha_s"]
+        h.append("<div class='l' style='flex-wrap:wrap'><div class='f' style='min-width:100%'>Uma central pediu para se conectar. Confira se o código é o mesmo da tela dela."
+                 "<div style='font-size:40px;font-weight:600;letter-spacing:6px;margin:8px 0;font-variant-numeric:tabular-nums'>" + e(pc["codigo"][:3] + " " + pc["codigo"][3:]) + "</div>"
+                 "<div class='t'>pedido há " + (str(ha) + " s" if ha < 60 else str(ha // 60) + " min") + " · vale 10 min</div></div>"
+                 "<div style='display:flex;gap:8px'>"
+                 + form(cs, "central", "<input type='hidden' name='c' value='" + e(pc["codigo"]) + "'><input type='hidden' name='v' value='1'>", "Aprovar", "x")
+                 + form(cs, "central", "<input type='hidden' name='c' value='" + e(pc["codigo"]) + "'><input type='hidden' name='v' value='0'>", "Recusar", "r") + "</div></div>")
+    else:
+        h.append("<div class='l'><div class='f s'>Nenhum pedido agora. Na central, toque em Mostrar código e <a href='/'>atualize esta página</a>.</div></div>")
+    h.append("</div>")
     grupo = None
     for g, k, rot, tipo, op, pad, exp in CAMPOS:
         if g != grupo:
@@ -284,7 +298,7 @@ def tela_principal(sess, msg=None, erro=None):
     if not L:
         h.append("<div class='l'><div class='f s'>Nenhum. Ligue um em Ajustes → Conexões, na central.</div></div>")
     for c in L:
-        dono = c.get("perfil") in (None, "p1")
+        dono = A.eh_dono_cel(c)
         bts = ""
         for p, rot in PERMS:
             if p == "local" and not dono:
@@ -566,6 +580,12 @@ class Admin(BaseHTTPRequestHandler):
             A.apaga_pedidos_do_celular(cid)
             audita(ip, "celular removido")
             return self.volta("Celular removido")
+        if acao == "central":
+            ok = A.central_decide(f.get("c", ""), f.get("v") == "1")
+            if not ok:
+                return self.volta(erro="o pedido venceu ou mudou; peça um código novo na central")
+            audita(ip, "central " + ("aprovada" if f.get("v") == "1" else "recusada"))
+            return self.volta("Central aprovada: ela conecta sozinha em alguns segundos" if f.get("v") == "1" else "Pedido recusado")
         if acao == "desfazer":
             o = desfaz()
             if not o:
