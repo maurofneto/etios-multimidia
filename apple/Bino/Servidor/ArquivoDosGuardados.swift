@@ -7,9 +7,13 @@ struct ArquivoDosGuardados: Sendable {
     let url: URL
 
     init(ao lado: ArquivoDaUltimaLeitura, de endereco: EnderecoDoPainel) {
-        let marca = SHA256.hash(data: Data(endereco.servidor.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         let base = lado.url.deletingPathExtension()
-        url = base.deletingLastPathComponent().appending(path: "\(base.lastPathComponent)-abastecimentos-\(marca).json")
+        url = base.deletingLastPathComponent().appending(path: "\(base.lastPathComponent)-abastecimentos-\(Self.marca(de: endereco)).json")
+    }
+
+    /// Diz qual é o servidor sem guardar o nome dele.
+    static func marca(de endereco: EnderecoDoPainel) -> String {
+        SHA256.hash(data: Data(endereco.servidor.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Nulo quando há arquivo e ele não abriu: gravar por cima perderia a fila.

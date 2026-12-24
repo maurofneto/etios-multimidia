@@ -42,10 +42,11 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 
 ## Como lê o servidor
 
-- Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao`, `/v3/abastecimentos`, `/v3/estacionado`, `/v3/direcao`, `/v3/bino`, `/v3/destinos` e `/v3/busca`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
+- Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao`, `/v3/abastecimentos`, `/v3/estacionado`, `/v3/direcao`, `/v3/bino`, `/v3/destinos`, `/v3/busca` e `/v3/eu`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
 - Com o app aberto, lê a última leitura, o lugar onde parou e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
 - `POST` só em duas partes: a troca do código (`TrocaDoCodigo.swift`) e as rotas de `RotaDeEnvio` (`EnvioAoPainel.swift`), que seguem `docs/contrato-iphone.md`: abastecimento, pergunta ao Bino, IA, ferramentas do servidor, destino e comando. Sem rede, o abastecimento fica no iPhone e é reenviado com o mesmo `pedido`, que o servidor guarda uma vez só.
+- `/v3/eu` diz a que perfil o acesso pertence. Quem separa os dados é o servidor. Se o perfil mudar, o app apaga a última leitura, a fila de abastecimentos e a conversa, e avisa o Watch. Sem a rota, segue como antes.
 - "Ver no Mapas" usa `/v3/estacionado`, que tem permissão própria no painel. Sem ela, o Início continua funcionando.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - A pergunta por voz vira texto no próprio iPhone. Se ele não reconhecer pt-BR sozinho, ou sem a permissão de Reconhecimento de Fala, a gravação vai só ao servidor do carro, que não a guarda, e a tela avisa.

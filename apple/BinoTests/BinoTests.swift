@@ -34,7 +34,7 @@ final class EnderecoTests: XCTestCase {
     func testRotasFixas() {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
                        ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos",
-                        "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado", "v3/direcao"])
+                        "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado", "v3/direcao", "v3/eu"])
         XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos", "v3/comandos", "v3/bino/ia", "v3/bino/ferramenta"])
     }
 }
@@ -168,7 +168,7 @@ final class LeituraDoJSONTests: XCTestCase {
     }
 
     func testWatchSoRecebeQuatroCampos() throws {
-        let r = ResumoParaWatch(autonomiaKm: 283, nivelDoTanque: 0.8, leituraEm: agora, nome: "Azul")
+        let r = ResumoParaWatch(autonomiaKm: 283, nivelDoTanque: 0.8, leituraEm: agora, nome: "Azul", perfil: "p1")
         XCTAssertEqual(Set(r.contexto.keys), ["conectado", "autonomia", "tanque", "leitura", "nome"])
         XCTAssertEqual(ResumoParaWatch(contexto: r.contexto), r)
         XCTAssertNil(ResumoParaWatch(contexto: ResumoParaWatch.contextoDeDesconexao))
@@ -291,6 +291,73 @@ final class ConexaoTests: XCTestCase {
         let semNada = modelo()
         await semNada.atualizar()
         XCTAssertNil(semNada.estado)
+    }
+
+    /// Responde como no resto dos testes, com o perfil pedido em `/v3/eu`.
+    private func responder(eu: @escaping () -> Result<(Int, String), URLError>) {
+        responderTudo()
+        let resto = ServidorFalso.responder
+        ServidorFalso.responder = { r in r.url!.lastPathComponent == "eu" ? eu() : resto(r) }
+    }
+
+    func testPerfilSemARotaSegueComoAntes() async throws {
+        responder { .success((404, "")) }
+        let m = modelo()
+        try await m.ligar(texto: texto)
+        XCTAssertNil(m.erro)
+        XCTAssertNil(m.perfil)
+        XCTAssertFalse(m.soMeus)
+        XCTAssertEqual(m.estado?.autonomiaKm, 175)
+    }
+
+    func testMudarDePerfilApagaOQueEraDoOutro() async throws {
+        nonisolated(unsafe) var id = "p1"
+        responder { .success((200, #"{"perfil_id":"\#(id)","nome":\#(id == "p1" ? "\"Ana\"" : "null"),"dono":\#(id == "p1")}"#)) }
+        let m = modelo()
+        try await m.ligar(texto: texto)
+        XCTAssertEqual(m.perfil?.frase, "Este iPhone usa o perfil Ana")
+        XCTAssertEqual(m.perfil?.dono, true)
+        XCTAssertTrue(m.soMeus)
+        let conversa = m.conversa, abastecimentos = m.abastecimentos
+        let fila = ArquivoDosGuardados(ao: arquivo, de: try EnderecoDoPainel(texto: texto))
+        let pedido = try RascunhoDeAbastecimento(litros: "10", preco: "5", combustivel: .etanol, posto: "").pedido()
+        try fila.gravar([.init(pedido: pedido)])
+
+        // Mesmo perfil: nada muda.
+        await m.atualizar()
+        XCTAssertTrue(m.conversa === conversa)
+        XCTAssertEqual(fila.ler()?.count, 1)
+
+        id = "p2"
+        ServidorFalso.pedidos = []
+        await m.atualizar()
+        XCTAssertFalse(m.conversa === conversa)
+        XCTAssertFalse(m.abastecimentos === abastecimentos)
+        XCTAssertEqual(fila.ler(), [])
+        XCTAssertFalse(ServidorFalso.pedidos.contains { $0.hasPrefix("POST") })
+        XCTAssertEqual(m.perfil?.frase, "Este iPhone usa um perfil sem nome")
+        XCTAssertEqual(m.estado?.autonomiaKm, 175)
+        XCTAssertNil(m.erro)
+
+        // Trocado enquanto o app estava fechado: a leitura guardada do outro também sai.
+        id = "p1"
+        let reaberto = modelo()
+        let antes = reaberto.conversa
+        await reaberto.atualizar()
+        XCTAssertFalse(reaberto.conversa === antes)
+
+        try await reaberto.desligar()
+        XCTAssertNil(reaberto.perfil)
+        XCTAssertFalse(reaberto.soMeus)
+        XCTAssertFalse(preferencias.dictionaryRepresentation().keys.contains { $0.hasPrefix("perfil-") })
+    }
+
+    func testFalhaAoLerOPerfilNaoTrazDadosNovos() async throws {
+        responder { .failure(URLError(.timedOut)) }
+        let m = modelo()
+        try await m.ligar(texto: texto)
+        XCTAssertEqual(m.erro, .foraDoAr)
+        XCTAssertNil(m.estado)
     }
 
     func testLocalizacaoSoComPermissao() async throws {
@@ -954,10 +1021,17 @@ final class DirecaoTests: XCTestCase {
         XCTAssertEqual(d.viagens.map(\.resumo), [
             "Brusca, 5 freadas fortes e 1 arrancada forte", "Freadas e arrancadas não medidas", "Suave, sem trancos fortes", "Suave, 2 freadas fortes",
         ])
-        XCTAssertEqual(d.viagens[3].quem, "Motorista não identificado")
+        XCTAssertEqual(d.viagens[3].quem, "Sem motorista")
         XCTAssertEqual(d.viagens[1].quem, "Ana")
         XCTAssertEqual(d.viagens[3].detalhes, ["Giro alto por 14 s", "Parado com o motor ligado por 3 min"])
         XCTAssertEqual(d.semana.count, 1)
+    }
+
+    func testNomeSoQuandoNaoEAPropriaPessoa() {
+        XCTAssertNil(Direcao.Viagem.quem("Ana", menos: "Ana"))
+        XCTAssertEqual(Direcao.Viagem.quem("Convidado", menos: "Ana"), "Convidado")
+        XCTAssertEqual(Direcao.Viagem.quem("Ana", menos: nil), "Ana")
+        for vazio in [nil, "", "sem motorista"] { XCTAssertEqual(Direcao.Viagem.quem(vazio, menos: "Ana"), "Sem motorista") }
     }
 
     func testEventoSemPosicaoNaoVaiAoMapa() throws {

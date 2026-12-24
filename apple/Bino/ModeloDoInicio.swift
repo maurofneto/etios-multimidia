@@ -13,6 +13,10 @@ final class ModeloDoInicio {
     /// Há um endereço recebido por código que ainda não passou no teste.
     private(set) var temPendente = false
     private(set) var nomeDoCarro: String?
+    /// Nulo até o painel responder, ou se ele ainda não separa os dados por perfil.
+    private(set) var perfil: Perfil?
+    /// O painel manda só os dados do perfil deste iPhone: os textos podem dizer "seu" e "suas".
+    private(set) var soMeus = false
     private(set) var abastecimentos = ModeloDeAbastecimentos(exemplo: .exemplo())
     /// Nulos no exemplo: dependem do painel.
     private(set) var conversa: ModeloDaConversa?
@@ -29,6 +33,7 @@ final class ModeloDoInicio {
     @ObservationIgnored private let configuracao: URLSessionConfiguration
     @ObservationIgnored private let watch: EnvioAoWatch?
     @ObservationIgnored private var ponte: PonteDoWatch?
+    @ObservationIgnored private var endereco: EnderecoDoPainel?
     @ObservationIgnored private var leitor: any LeitorDoCarro = LeitorDeExemplo()
     @ObservationIgnored private var emAndamento: Task<Void, Never>?
     /// Muda ao ligar ou desligar: resposta de uma conexão antiga é descartada.
@@ -59,6 +64,8 @@ final class ModeloDoInicio {
     }
 
     private static let chaveDoNome = "nomeDoCarro"
+    /// Um por servidor, como a fila de abastecimentos. Guarda só o id do perfil.
+    private static func chaveDoPerfil(_ endereco: EnderecoDoPainel) -> String { "perfil-" + ArquivoDosGuardados.marca(de: endereco) }
 
     private func abrirCofre() {
         do {
@@ -80,6 +87,9 @@ final class ModeloDoInicio {
     }
 
     private func usar(_ endereco: EnderecoDoPainel) {
+        self.endereco = endereco
+        perfil = nil
+        soMeus = preferencias.string(forKey: Self.chaveDoPerfil(endereco)) != nil
         trocarLeitor(LeitorDoServidor(cliente: ClienteDoPainel(endereco: endereco, configuracao: configuracao), arquivo: arquivo))
         abastecimentos = ModeloDeAbastecimentos(
             endereco: endereco, configuracao: configuracao, arquivo: ArquivoDosGuardados(ao: arquivo, de: endereco)
@@ -106,9 +116,13 @@ final class ModeloDoInicio {
         guard modo != .cofreFechado else { return }
         if let emAndamento { return await emAndamento.value }
         let minha = geracao, leitor = leitor
+        var trocou = false
         let tarefa = Task {
             if estado == nil, let guardado = await leitor.ultimoConhecido(), minha == geracao { estado = guardado }
             do {
+                // Antes dos dados: o que é de um perfil não pode se misturar com o que é de outro.
+                if try await conferirPerfil(minha) { return trocou = true }
+                guard minha == geracao else { return }
                 let novo = try await leitor.lerEstado(completo: completo)
                 guard minha == geracao else { return }
                 estado = novo
@@ -121,8 +135,40 @@ final class ModeloDoInicio {
         }
         emAndamento = tarefa
         await tarefa.value
+        if trocou { return await atualizar(completo: true) }
         if minha == geracao { emAndamento = nil }
         if minha == geracao, erro == nil { Task { [abastecimentos] in await abastecimentos.enviarOQueFalta() } }
+    }
+
+    /// Verdadeiro se o acesso passou a outro perfil, com tudo o que era do anterior já apagado.
+    private func conferirPerfil(_ minha: Int) async throws -> Bool {
+        guard modo == .ligado, let endereco else { return false }
+        let cliente = ClienteDoPainel(endereco: endereco, configuracao: configuracao)
+        defer { cliente.encerrar() }
+        let novo: Perfil
+        do {
+            novo = try await cliente.ler(.eu, como: Perfil.self)
+        } catch ErroDoPainel.recusado {
+            // Painel sem esta rota: segue como antes. Um acesso cancelado aparece na leitura seguinte.
+            if minha == geracao { (perfil, soMeus) = (nil, false) }
+            return false
+        }
+        guard minha == geracao, let id = novo.perfil_id, !id.isEmpty else { return false }
+        let chave = Self.chaveDoPerfil(endereco), anterior = preferencias.string(forKey: chave)
+        let trocou = anterior != nil && anterior != id
+        let antigo = leitor as? LeitorDoServidor
+        if trocou {
+            abastecimentos.encerrar(apagando: true)
+            encerrarConversa()
+            arquivo.apagar()
+            watch?.desconectar()
+            usar(endereco)
+        }
+        // Só depois de apagar: se o app fechar antes, a limpeza recomeça na próxima leitura.
+        preferencias.set(id, forKey: chave)
+        (perfil, soMeus) = (novo, true)
+        if trocou { await antigo?.encerrar() }
+        return trocou
     }
 
     /// Endereço completo, sem código: nenhuma tela pede isso, só os testes usam. Só salva depois que o painel responde.
@@ -160,6 +206,7 @@ final class ModeloDoInicio {
     private func enviarAoWatch() {
         guard modo == .ligado, var resumo = estado?.resumoParaWatch else { return }
         resumo.nome = nomeDoCarro
+        resumo.perfil = endereco.flatMap { preferencias.string(forKey: Self.chaveDoPerfil($0)) }
         watch?.enviar(resumo)
     }
 
@@ -233,6 +280,8 @@ final class ModeloDoInicio {
         temPendente = false
         nomeDoCarro = nil
         preferencias.removeObject(forKey: Self.chaveDoNome)
+        if let endereco { preferencias.removeObject(forKey: Self.chaveDoPerfil(endereco)) }
+        (endereco, perfil, soMeus) = (nil, nil, false)
         abastecimentos.encerrar(apagando: true)
         encerrarConversa()
         await (leitor as? LeitorDoServidor)?.encerrar()

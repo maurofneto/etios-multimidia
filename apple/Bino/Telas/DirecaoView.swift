@@ -5,6 +5,9 @@ import SwiftUI
 struct DirecaoView: View {
     let modelo: ModeloDaDirecao
     let acessoRecusado: Bool
+    /// O painel manda só os dados deste perfil.
+    var soMeus = false
+    var eu: String?
     @Environment(\.dismiss) private var fechar
 
     var body: some View {
@@ -37,13 +40,13 @@ struct DirecaoView: View {
                 ContentUnavailableView("Nenhuma viagem ainda", systemImage: "steeringwheel", description: Text("As próximas viagens aparecem aqui."))
             } else {
                 if !dados.semana.isEmpty {
-                    Bloco(titulo: "Esta semana") {
-                        ForEach(Array(dados.semana.enumerated()), id: \.offset) { SemanaView(semana: $0.element) }
+                    Bloco(titulo: soMeus ? "Sua semana" : "Esta semana") {
+                        ForEach(Array(dados.semana.enumerated()), id: \.offset) { SemanaView(semana: $0.element, eu: eu) }
                     }
                 }
-                Bloco(titulo: "Viagens") {
+                Bloco(titulo: soMeus ? "Suas viagens" : "Viagens") {
                     ForEach(dados.viagens) { v in
-                        NavigationLink { ViagemView(viagem: v) } label: { ViagemLinha(viagem: v) }.buttonStyle(.plain)
+                        NavigationLink { ViagemView(viagem: v, eu: eu) } label: { ViagemLinha(viagem: v, eu: eu) }.buttonStyle(.plain)
                         if v.id != dados.viagens.last?.id { Divider() }
                     }
                 }
@@ -56,6 +59,7 @@ struct DirecaoView: View {
 
 private struct SemanaView: View {
     let semana: Direcao.Semana
+    let eu: String?
 
     private var linhas: [String] {
         var l: [String] = []
@@ -71,7 +75,7 @@ private struct SemanaView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: semana.motorista ?? Direcao.Viagem.semMotorista).fontWeight(.semibold)
+            if let quem = Direcao.Viagem.quem(semana.motorista, menos: eu) { Text(verbatim: quem).fontWeight(.semibold) }
             ForEach(linhas, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tema.secundario) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,13 +85,18 @@ private struct SemanaView: View {
 
 private struct ViagemLinha: View {
     let viagem: Direcao.Viagem
+    let eu: String?
+
+    private var distanciaEQuem: String {
+        [viagem.km.map { "\(Textos.numero($0, casas: 1)) km" }, Direcao.Viagem.quem(viagem.motorista, menos: eu)].compactMap(\.self).joined(separator: ", ")
+    }
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text(viagem.quando).fontWeight(.semibold)
                 Text(viagem.resumo).font(.subheadline)
-                Text(verbatim: "\(viagem.km.map { "\(Textos.numero($0, casas: 1)) km, " } ?? "")\(viagem.quem)").font(.subheadline).foregroundStyle(Tema.secundario)
+                if !distanciaEQuem.isEmpty { Text(verbatim: distanciaEQuem).font(.subheadline).foregroundStyle(Tema.secundario) }
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right").foregroundStyle(Tema.secundario).accessibilityHidden(true)
@@ -100,6 +109,7 @@ private struct ViagemLinha: View {
 
 private struct ViagemView: View {
     let viagem: Direcao.Viagem
+    let eu: String?
 
     private var eventos: [Direcao.Viagem.Evento] { viagem.eventos ?? [] }
 
@@ -109,7 +119,7 @@ private struct ViagemView: View {
                 Bloco(titulo: viagem.quando) {
                     Text(viagem.resumo).font(.headline)
                     ForEach(viagem.detalhes, id: \.self) { Text($0) }
-                    Text(verbatim: viagem.quem).foregroundStyle(Tema.secundario)
+                    if let quem = Direcao.Viagem.quem(viagem.motorista, menos: eu) { Text(verbatim: quem).foregroundStyle(Tema.secundario) }
                 }
                 Bloco(titulo: "Números") {
                     numero("Distância", viagem.km, "km", casas: 1)

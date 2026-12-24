@@ -83,4 +83,5 @@ enum RotaDoPainel: String, CaseIterable, Sendable {
     case busca = "v3/busca"
     case estacionado = "v3/estacionado"
     case direcao = "v3/direcao"
+    case eu = "v3/eu"
 }

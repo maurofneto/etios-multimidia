@@ -44,6 +44,7 @@
 		7415E79027CE12DFF27FCB41 /* ServicosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D0F124A16ADD84B020EE14E /* ServicosView.swift */; };
 		779D8655A5A2064DD9627A38 /* BinoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157020A918DCD647E714DC82 /* BinoApp.swift */; };
 		7E07F3981135CE58D7B469A0 /* BinoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8473A349D07A12B5DB456522 /* BinoWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7E16BE48A126E7FDA8CC50A1 /* Perfil.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6F1A90756F761604B4D5D5 /* Perfil.swift */; };
 		8BCFCDD00183A40449AF2A7D /* BinoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9913A0FBEE09519DE2EC2426 /* BinoTests.swift */; };
 		92FF2BD12CD9C32C5274B119 /* Ferramenta.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9205B79A4F9F4AEDBD43EC /* Ferramenta.swift */; };
 		94FDA2A0757BD0AFDEE628EC /* ModeloDaConversa.swift in Sources */ = {isa = PBXBuildFile; fileRef = 072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */; };
@@ -138,6 +139,7 @@
 		260326F5F112715A410FEEC9 /* PonteDoWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PonteDoWatch.swift; sourceTree = "<group>"; };
 		28165DDC0F601B9B8C6C2414 /* QuandoNaFrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuandoNaFrase.swift; sourceTree = "<group>"; };
 		2B09B47D287B2FF6B4A1AC39 /* EnviarDestinoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnviarDestinoView.swift; sourceTree = "<group>"; };
+		2E6F1A90756F761604B4D5D5 /* Perfil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Perfil.swift; sourceTree = "<group>"; };
 		2F9205B79A4F9F4AEDBD43EC /* Ferramenta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ferramenta.swift; sourceTree = "<group>"; };
 		34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDeQR.swift; sourceTree = "<group>"; };
 		41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnderecoDoPainel.swift; sourceTree = "<group>"; };
@@ -222,6 +224,7 @@
 				C9F9083B1A9914DC2F2C5016 /* EstadoDoCarro.swift */,
 				AEDF1680DB33E108551E74F3 /* LeitorDeExemplo.swift */,
 				87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */,
+				2E6F1A90756F761604B4D5D5 /* Perfil.swift */,
 			);
 			path = Dados;
 			sourceTree = "<group>";
@@ -598,6 +601,7 @@
 				B4D9DF6C7F67EFDFB9B30337 /* ModeloDeDestinos.swift in Sources */,
 				E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */,
 				1D5707DE3A2212D5031ABF3D /* OuvinteDeVoz.swift in Sources */,
+				7E16BE48A126E7FDA8CC50A1 /* Perfil.swift in Sources */,
 				DFADB911FAF15F620FA4FD79 /* PonteDoWatch.swift in Sources */,
 				FE4AC21534875BAD04B02331 /* QuandoNaFrase.swift in Sources */,
 				0BD6D2D8FBDBB00AE34BD43B /* RaizView.swift in Sources */,

@@ -5,6 +5,8 @@ struct AbastecimentoView: View {
     let modelo: ModeloDeAbastecimentos
     let combustivel: EstadoDoCarro.Combustivel?
     var acessoRecusado = false
+    /// O gasto é só deste perfil. O tanque continua sendo do carro.
+    var soMeus = false
     @Environment(\.dismiss) private var fechar
     @Environment(\.scenePhase) private var fase
     @State private var formulario: Formulario?
@@ -94,8 +96,8 @@ struct AbastecimentoView: View {
                     }
                 }
             }
-            GastoDoMes(mes: dados.mes(de: .now))
-            if !dados.meses.isEmpty { GastoPorMes(meses: dados.meses) }
+            GastoDoMes(mes: dados.mes(de: .now), soMeu: soMeus)
+            if !dados.meses.isEmpty { GastoPorMes(meses: dados.meses, soMeu: soMeus) }
             Bloco(titulo: "Abastecimentos") {
                 if modelo.informados.isEmpty {
                     Text("Nenhum abastecimento registrado.").foregroundStyle(Tema.secundario)
@@ -128,9 +130,10 @@ struct Bloco<Conteudo: View>: View {
 
 private struct GastoDoMes: View {
     let mes: Abastecimentos.Mes?
+    let soMeu: Bool
 
     var body: some View {
-        Bloco(titulo: "Neste mês") {
+        Bloco(titulo: soMeu ? "Seu gasto neste mês" : "Neste mês") {
             if let mes {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(mes.gasto.map(Textos.reais) ?? Textos.semDado)
@@ -156,13 +159,14 @@ private struct GastoDoMes: View {
 /// Barras deitadas, com o valor escrito: servem com texto grande e sem depender de cor.
 private struct GastoPorMes: View {
     let meses: [Abastecimentos.Mes]
+    let soMeu: Bool
     @ScaledMetric(relativeTo: .body) private var altura = 10.0
 
     private var recentes: [Abastecimentos.Mes] { Array(meses.sorted { $0.mes > $1.mes }.prefix(6)) }
 
     var body: some View {
         let maior = recentes.compactMap(\.gasto).max() ?? 0
-        Bloco(titulo: "Gasto por mês") {
+        Bloco(titulo: soMeu ? "Seu gasto por mês" : "Gasto por mês") {
             ForEach(recentes) { mes in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {

@@ -15,6 +15,16 @@ struct ConexaoView: View {
                 if let problema {
                     Section { Label(problema, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo) }
                 }
+                if let perfil = modelo.perfil {
+                    Section {
+                        Text(verbatim: perfil.frase)
+                        if perfil.dono == true { Text("Dono do carro") }
+                    } header: {
+                        Text("Perfil")
+                    } footer: {
+                        Text("Viagens, direção, gastos e destinos são só deste perfil.")
+                    }
+                }
                 Section {
                     TextField("Nome do carro", text: $nome).submitLabel(.done).onSubmit { modelo.darNome(nome) }
                 } header: {

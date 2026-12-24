@@ -78,9 +78,20 @@ extension Direcao.Viagem.Evento {
 }
 
 extension Direcao.Viagem {
-    static let semMotorista = "Motorista não identificado"
+    static let semMotorista = "Sem motorista"
 
-    var quem: String { motorista.flatMap { $0.isEmpty ? nil : $0 } ?? Self.semMotorista }
+    static func quem(_ motorista: String?) -> String {
+        let nome = motorista?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return nome.isEmpty || nome.lowercased() == semMotorista.lowercased() ? semMotorista : nome
+    }
+
+    /// Nulo quando a viagem é da própria pessoa: repetir o nome dela em cada linha não diz nada.
+    static func quem(_ motorista: String?, menos eu: String?) -> String? {
+        let nome = quem(motorista)
+        return nome != semMotorista && nome == eu ? nil : nome
+    }
+
+    var quem: String { Self.quem(motorista) }
 
     /// Em palavras, sem nota. Por exemplo: "Suave, 2 freadas fortes".
     var resumo: String {

@@ -30,7 +30,7 @@ struct InicioView: View {
         .tint(Tema.acao)
         .sheet(isPresented: $mostrarConexao) { ConexaoView(modelo: modelo) }
         .sheet(isPresented: $mostrarAbastecimento) {
-            AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado)
+            AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus)
         }
         .sheet(isPresented: $mostrarBino) {
             if let conversa = modelo.conversa { BinoView(modelo: modelo, conversa: conversa) }
@@ -39,7 +39,7 @@ struct InicioView: View {
             if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado) }
         }
         .sheet(isPresented: $mostrarDirecao) {
-            if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado) }
+            if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus, eu: modelo.perfil?.nomeLimpo) }
         }
         .task(id: fase) {
             guard fase == .active else { return }
@@ -73,7 +73,7 @@ struct InicioView: View {
                     enviarDestino: { if modelo.destinos == nil { conectar() } else { mostrarDestino = true } },
                     abastecer: { mostrarAbastecimento = true }
                 )
-                Informacoes(estado: estado, agora: agora, abrirDirecao: modelo.direcao == nil ? nil : { mostrarDirecao = true }) { mostrarAbastecimento = true }
+                Informacoes(estado: estado, agora: agora, soMeus: modelo.soMeus, abrirDirecao: modelo.direcao == nil ? nil : { mostrarDirecao = true }) { mostrarAbastecimento = true }
             } else if modelo.erro != nil {
                 Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }
                     .buttonStyle(.bordered)
@@ -280,6 +280,7 @@ private struct Atalhos: View {
 private struct Informacoes: View {
     let estado: EstadoDoCarro
     let agora: Date
+    let soMeus: Bool
     /// Nulo no modo de exemplo, que não tem painel para consultar.
     let abrirDirecao: (() -> Void)?
     let abrirAbastecimento: () -> Void
@@ -306,7 +307,7 @@ private struct Informacoes: View {
                 Linha(titulo: "Localização", detalhe: estado.textoSemPosicao, icone: "mappin.and.ellipse")
             }
             Divider().padding(.leading, 16)
-            Linha(titulo: "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")
+            Linha(titulo: soMeus ? "Suas viagens" : "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")
             Divider().padding(.leading, 16)
             if let abrirDirecao {
                 Button(action: abrirDirecao) {

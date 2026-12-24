@@ -62,7 +62,7 @@ struct BinoView: View {
                 switch tela {
                 case .abastecer(let rascunho): RegistrarAbastecimentoView(modelo: modelo.abastecimentos, rascunho: rascunho)
                 case .abastecimentos:
-                    AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado)
+                    AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus)
                 case .destino(let pedido):
                     if let destinos = modelo.destinos {
                         EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
@@ -70,7 +70,7 @@ struct BinoView: View {
                 case .conexao: ConexaoView(modelo: modelo)
                 case .email(let email): EscreverEmailView(email: email).ignoresSafeArea()
                 case .direcao:
-                    if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado) }
+                    if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus, eu: modelo.perfil?.nomeLimpo) }
                 case .ferramentas:
                     NavigationStack {
                         FerramentasView(cadastro: modelo.ferramentas)
