@@ -34,3 +34,6 @@ xcuserdata/
 Local.xcconfig
 Secrets.*
 Segredos.*
+
+# O .gitignore da raiz ignora dados/ e, no Mac, isso pega também as pastas Dados do código.
+!Dados/
