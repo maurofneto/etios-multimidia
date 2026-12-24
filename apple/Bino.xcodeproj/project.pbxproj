@@ -27,7 +27,7 @@
 		2EA2D7F914630A1924233A18 /* Pecas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 643164F0FF11A666FE5DBE81 /* Pecas.swift */; };
 		2EA887FD18228E6D80BAECBB /* EscreverEmailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B87526239F2CFDCC560427 /* EscreverEmailView.swift */; };
 		322001044EF9E69896D08C89 /* TextoDoEmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8DBCC537654FA60F5CB24ED /* TextoDoEmail.swift */; };
-		3730612134AFACBA1275EC07 /* LinhaDoBino.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38189D789E401BA813DDA823 /* LinhaDoBino.swift */; };
+		32E8215C5375E619FA36EF78 /* LinhaDoBino.swift in Sources */ = {isa = PBXBuildFile; fileRef = 442E5A3F03326DCDCEF0ED7D /* LinhaDoBino.swift */; };
 		3A712A7540251C83C41A42BE /* EnvioAoPainel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CA3D46DE2342BCB98395B5 /* EnvioAoPainel.swift */; };
 		3F4484668754374218E05B85 /* ContaDeEmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99507F1CAC9096C837661D7 /* ContaDeEmail.swift */; };
 		46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */; };
@@ -76,6 +76,7 @@
 		CA1996744698C473539DD06E /* FuncaoDoServico.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C8558E978F5E4F332C9B6D /* FuncaoDoServico.swift */; };
 		CB67C80BC1810C8A9F6A787B /* ServicosTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2745A978BF834618F79F92 /* ServicosTests.swift */; };
 		CEDB1F078C0CFEE5AA1E2B6A /* FerramentaEmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = A394280C57CC164EEA180C8F /* FerramentaEmail.swift */; };
+		D1E887EC1AA4EC02FCCF8930 /* LinhaDoBino.swift in Sources */ = {isa = PBXBuildFile; fileRef = 442E5A3F03326DCDCEF0ED7D /* LinhaDoBino.swift */; };
 		D2AA2E756326ACC5E148C607 /* CadastroDeFerramentas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AE6B89E7653CE8893F375D /* CadastroDeFerramentas.swift */; };
 		D43C40EDB9CA7D48879A52ED /* ConviteDeLigacao.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */; };
 		D590FE53846A17E9358EF66F /* Conversa.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6D6BD2B1A29E2B58193175 /* Conversa.swift */; };
@@ -151,8 +152,8 @@
 		2F9205B79A4F9F4AEDBD43EC /* Ferramenta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ferramenta.swift; sourceTree = "<group>"; };
 		2F93CE62E8310991E0D946A2 /* GaragemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GaragemView.swift; sourceTree = "<group>"; };
 		34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDeQR.swift; sourceTree = "<group>"; };
-		38189D789E401BA813DDA823 /* LinhaDoBino.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinhaDoBino.swift; sourceTree = "<group>"; };
 		41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnderecoDoPainel.swift; sourceTree = "<group>"; };
+		442E5A3F03326DCDCEF0ED7D /* LinhaDoBino.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinhaDoBino.swift; sourceTree = "<group>"; };
 		45CA3D46DE2342BCB98395B5 /* EnvioAoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvioAoPainel.swift; sourceTree = "<group>"; };
 		482FB37CFD7DA5AF4AAEA0C9 /* AjustesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AjustesView.swift; sourceTree = "<group>"; };
 		495F098B25716532AE31DDC4 /* Destino.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Destino.swift; sourceTree = "<group>"; };
@@ -272,6 +273,7 @@
 		4CD441AFE86F0AD2DF58A48B /* Compartilhado */ = {
 			isa = PBXGroup;
 			children = (
+				442E5A3F03326DCDCEF0ED7D /* LinhaDoBino.swift */,
 				6B8BD7AA5638E93F2B8452EA /* Tema.swift */,
 				BA9F28C15BFCF511DF023B72 /* Dados */,
 			);
@@ -342,7 +344,6 @@
 				2F93CE62E8310991E0D946A2 /* GaragemView.swift */,
 				5691292D8338E2D3580A0E96 /* InicioView.swift */,
 				34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */,
-				38189D789E401BA813DDA823 /* LinhaDoBino.swift */,
 				643164F0FF11A666FE5DBE81 /* Pecas.swift */,
 				74A0E9A36E69E1BD003A7A1D /* PrincipalView.swift */,
 				FF5CBDF2CAD13B316AD424C9 /* RaizView.swift */,
@@ -562,6 +563,7 @@
 				116A98A459B208C585677C7B /* BinoNoWatchView.swift in Sources */,
 				DB71D33AB02626138316085D /* BinoWatchApp.swift in Sources */,
 				FBB5A1BDEDCA84E55FAB5F22 /* ConversaDoWatch.swift in Sources */,
+				32E8215C5375E619FA36EF78 /* LinhaDoBino.swift in Sources */,
 				0C169C90426503DBDD5D58E0 /* ReceptorDoIPhone.swift in Sources */,
 				FAAFCA28322E6A5DFB4EFBCA /* ResumoParaWatch.swift in Sources */,
 				E498F4CD4892C52EDA420220 /* ResumoView.swift in Sources */,
@@ -621,7 +623,7 @@
 				16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */,
 				46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */,
 				1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */,
-				3730612134AFACBA1275EC07 /* LinhaDoBino.swift in Sources */,
+				D1E887EC1AA4EC02FCCF8930 /* LinhaDoBino.swift in Sources */,
 				AAE6D175393CC3959BF4E2C2 /* Locutor.swift in Sources */,
 				94FDA2A0757BD0AFDEE628EC /* ModeloDaConversa.swift in Sources */,
 				B99F3CA03020B7075AB53028 /* ModeloDaDirecao.swift in Sources */,

@@ -30,10 +30,13 @@ struct LinhaDoBino: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: estado == .parado || semMovimento)) { relogio in
             Canvas { contexto, tamanho in
                 let t = semMovimento ? nil : relogio.date.timeIntervalSinceReferenceDate
-                let inicio = (tamanho.width - Double(Self.pontos * 8 - 4)) / 2
-                for i in 0..<Self.pontos {
+                // No Watch cabem menos pontos: a linha encolhe e o brilho continua no meio.
+                let cabem = max(1, min(Self.pontos, Int((tamanho.width + 4) / 8)))
+                let inicio = (tamanho.width - Double(cabem * 8 - 4)) / 2
+                for n in 0..<cabem {
+                    let i = cabem == 1 ? Self.pontos / 2 : n * (Self.pontos - 1) / (cabem - 1)
                     let p = Self.ponto(i, estado, t)
-                    let forma = CGRect(x: inicio + Double(i) * 8, y: (tamanho.height - p.altura) / 2, width: 4, height: p.altura)
+                    let forma = CGRect(x: inicio + Double(n) * 8, y: (tamanho.height - p.altura) / 2, width: 4, height: p.altura)
                     contexto.fill(Path(roundedRect: forma, cornerRadius: 2), with: .color(Tema.acao.opacity(p.opacidade)))
                 }
             }

@@ -48,11 +48,9 @@ struct BinoNoWatchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if !modelo.pergunta.isEmpty { Text(verbatim: modelo.pergunta).font(.footnote).foregroundStyle(Tema.secundario) }
-                if modelo.esperando {
-                    HStack { ProgressView().frame(width: 28); Text("Pensando").foregroundStyle(Tema.secundario) }
-                }
+                if modelo.esperando { Text("Pensando").foregroundStyle(Tema.secundario) }
                 if let r = modelo.resposta {
-                    Text(verbatim: r.texto).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto)
+                    Text(verbatim: r.texto).font(r.texto.count <= 120 ? .title3.weight(.medium) : .body).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto)
                     if r.podeErrar { Text("O Bino pode errar.").font(.footnote).foregroundStyle(Tema.secundario) }
                     if r.opcoes.count == 1 {
                         OpcaoView(opcao: r.opcoes[0], modelo: modelo)
@@ -62,6 +60,7 @@ struct BinoNoWatchView: View {
                         }
                     }
                 }
+                LinhaDoBino(estado: modelo.esperando ? .pensando : .parado).frame(height: 20)
                 TextFieldLink(prompt: Text("Pergunte ao Bino")) {
                     Label("Perguntar", systemImage: "mic.fill").frame(maxWidth: .infinity)
                 } onSubmit: { texto in Task { await modelo.perguntar(texto) } }
@@ -99,7 +98,7 @@ private struct OpcaoView: View {
             if modelo.enviando == opcao.id {
                 ProgressView()
             } else if modelo.envios[opcao.id]?.falhou != false {
-                Button("Enviar para a central") { Task { await modelo.enviar(opcao) } }.disabled(modelo.enviando != nil)
+                Button("Enviar para a central") { Task { await modelo.enviar(opcao) } }.buttonStyle(.borderedProminent).tint(Tema.botao).disabled(modelo.enviando != nil)
             }
         }
     }
