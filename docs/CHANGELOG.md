@@ -1,0 +1,47 @@
+# Histórico de versões do app Etios
+
+## 0.19 (24/12/2026)
+- Pergunta ao carro quais dados ele tem e manda a lista ao homelab.
+- Passa a ler mais dados do motor em rodízio (acelerador, ar de admissão, pressão do coletor, ajustes de mistura, ignição, temperatura ambiente e outros), sem atrasar rotação e velocidade.
+
+## 0.18 (24/12/2026)
+- Corrige a música que ficava baixa e o Copiloto mudo até fechar o app: o volume sempre volta depois de cada fala.
+- Ajustes → Sobre → Áudio: "Reiniciar áudio" e o diagnóstico dos últimos 30 minutos.
+
+## 0.17 (24/12/2026)
+- O botão "Atualizar o app" nos Ajustes abre esta página direto no navegador da central.
+
+## 0.16 (24/12/2026)
+- Botões dos apps de mídia na aba Mídia: Spotify, Rádio, Música, Bluetooth e vídeos, com o nome e o ícone de cada um.
+- Um toque abre o app; vídeo só com o carro parado.
+
+## 0.15 (23/12/2026)
+- A voz do Copiloto e das curvas sai pelo canal de navegação: mais alta e separada da música.
+
+## 0.14 (23/12/2026)
+- Botão Falar do Copiloto: toque para falar, toque de novo para enviar.
+- Mapa mais rápido, sem piscar.
+
+## 0.13
+- Percebe quando a central está numa ligação.
+
+## 0.12
+- Capa da música que está tocando.
+- O botão Telefone abre o app de Bluetooth da central quando não há discador.
+
+## 0.11
+- Mostra a música que a central está tocando.
+- Diagnóstico de mídia e de ligações (só nomes de apps, nunca conteúdo).
+
+## 0.10
+- Avisa o painel sobre chamadas recebidas.
+
+## 0.9
+- Telefone pelo painel e leitura dos códigos de falha do motor.
+- O painel reconhece sozinho o que o app sabe fazer.
+
+## 0.8
+- Painel guardado no aparelho: funciona sem internet, com GPS e OBD direto.
+
+## 0.3 a 0.7
+- Leitura do OBD pelo Bluetooth, envio ao homelab, reconexão automática e GPS.

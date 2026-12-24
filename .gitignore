@@ -54,3 +54,14 @@ __pycache__/
 *.pmtiles
 *.bak
 *.bak-*
+
+# Central (app sem Gradle, receptor e mapas)
+keys/
+out/
+*.class
+logs/
+*.log
+dados/
+tiles/
+rotas/
+estilos/fonts/

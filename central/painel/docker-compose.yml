@@ -1,0 +1,23 @@
+name: carro_receptor
+services:
+  receptor:
+    build: .
+    container_name: carro-receptor
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - carro_data:/data
+      - ../mapa/busca:/mapa:ro
+    networks: [default, carro-mapa, ai_net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  carro_data:
+networks:
+  carro-mapa:
+    external: true
+  ai_net:
+    external: true

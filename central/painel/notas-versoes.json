@@ -1,0 +1,103 @@
+{
+ "publicada": "0.19",
+ "versoes": [
+  {
+   "v": "0.19",
+   "data": "24/12/2026",
+   "notas": [
+    "Pergunta ao carro quais dados ele tem e manda a lista ao homelab.",
+    "Passa a ler mais dados do motor em rodízio (acelerador, ar de admissão, pressão do coletor, ajustes de mistura, ignição, temperatura ambiente e outros), sem atrasar rotação e velocidade."
+   ]
+  },
+  {
+   "v": "0.18",
+   "data": "24/12/2026",
+   "notas": [
+    "Corrige a música que ficava baixa e o Copiloto mudo até fechar o app: o volume sempre volta depois de cada fala.",
+    "Ajustes → Sobre → Áudio: \"Reiniciar áudio\" e o diagnóstico dos últimos 30 minutos."
+   ]
+  },
+  {
+   "v": "0.17",
+   "data": "24/12/2026",
+   "notas": [
+    "O botão \"Atualizar o app\" nos Ajustes abre esta página direto no navegador da central."
+   ]
+  },
+  {
+   "v": "0.16",
+   "data": "24/12/2026",
+   "notas": [
+    "Botões dos apps de mídia na aba Mídia: Spotify, Rádio, Música, Bluetooth e vídeos, com o nome e o ícone de cada um.",
+    "Um toque abre o app; vídeo só com o carro parado."
+   ]
+  },
+  {
+   "v": "0.15",
+   "data": "23/12/2026",
+   "notas": [
+    "A voz do Copiloto e das curvas sai pelo canal de navegação: mais alta e separada da música."
+   ]
+  },
+  {
+   "v": "0.14",
+   "data": "23/12/2026",
+   "notas": [
+    "Botão Falar do Copiloto: toque para falar, toque de novo para enviar.",
+    "Mapa mais rápido, sem piscar."
+   ]
+  },
+  {
+   "v": "0.13",
+   "data": "",
+   "notas": [
+    "Percebe quando a central está numa ligação."
+   ]
+  },
+  {
+   "v": "0.12",
+   "data": "",
+   "notas": [
+    "Capa da música que está tocando.",
+    "O botão Telefone abre o app de Bluetooth da central quando não há discador."
+   ]
+  },
+  {
+   "v": "0.11",
+   "data": "",
+   "notas": [
+    "Mostra a música que a central está tocando.",
+    "Diagnóstico de mídia e de ligações (só nomes de apps, nunca conteúdo)."
+   ]
+  },
+  {
+   "v": "0.10",
+   "data": "",
+   "notas": [
+    "Avisa o painel sobre chamadas recebidas."
+   ]
+  },
+  {
+   "v": "0.9",
+   "data": "",
+   "notas": [
+    "Telefone pelo painel e leitura dos códigos de falha do motor.",
+    "O painel reconhece sozinho o que o app sabe fazer."
+   ]
+  },
+  {
+   "v": "0.8",
+   "data": "",
+   "notas": [
+    "Painel guardado no aparelho: funciona sem internet, com GPS e OBD direto."
+   ]
+  },
+  {
+   "v": "0.3 a 0.7",
+   "data": "",
+   "notas": [
+    "Leitura do OBD pelo Bluetooth, envio ao homelab, reconexão automática e GPS."
+   ]
+  }
+ ]
+}

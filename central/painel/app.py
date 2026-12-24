@@ -1,0 +1,2175 @@
+"""Receptor do Torque Pro (upload por URL) + tela web simples. Só stdlib."""
+import gzip, hmac, html, json, os, sqlite3, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qsl, quote
+import math, re, unicodedata, urllib.request, threading, hashlib, collections
+
+TOKEN = os.environ["CARRO_TOKEN"]
+LOG_LIMPO = 0
+DB = os.environ.get("CARRO_DB", "/data/carro.db")
+NOMES = {  # PIDs mais comuns do Torque
+    "kd": ("Velocidade OBD", "km/h"), "kc": ("RPM", "rpm"), "k5": ("Temp. motor", "°C"),
+    "k2f": ("Combustível", "%"), "k4": ("Carga motor", "%"), "kf": ("Temp. admissão", "°C"),
+    "kb": ("Pressão coletor", "kPa"), "k11": ("Acelerador", "%"), "kff1238": ("Tensão", "V"),
+    "kff1001": ("Velocidade GPS", "km/h"), "kff1006": ("Latitude", ""), "kff1005": ("Longitude", ""),
+    "kff1010": ("Altitude GPS", "m"), "kff1239": ("Precisão GPS", "m"),
+    "kff1203": ("Consumo médio", "km/l"), "kff1271": ("Combustível usado", "l"),
+}
+
+def db():
+    c = sqlite3.connect(DB, timeout=10)
+    c.execute("CREATE TABLE IF NOT EXISTS leituras (id INTEGER PRIMARY KEY, recebido REAL, sessao TEXT, dados TEXT)")
+    return c
+
+AJUSTES = os.path.join(os.path.dirname(DB), "ajustes.json")
+DESTINOS = os.path.join(os.path.dirname(DB), "destinos.json")  # destinos escolhidos no Mapa (arquivo novo, só acrescenta)
+
+def ler_destinos():
+    try:
+        with open(DESTINOS, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+TANQUE = os.path.join(os.path.dirname(DB), "tanque.json")  # abastecimentos (informados ou detectados) e calibração do tanque
+TQ_LOCK = threading.Lock()
+TQ_CACHE = {"t": 0, "v": None}
+
+MANUT = os.path.join(os.path.dirname(DB), "manutencao.json")  # odômetro informado e revisões (arquivo novo)
+MANUT_PADRAO = [{"id": "oleo", "nome": "Troca de óleo e filtro", "cada_km": 10000, "cada_meses": 12},
+                {"id": "revisao", "nome": "Revisão geral", "cada_km": 10000, "cada_meses": 12},
+                {"id": "pneus", "nome": "Rodízio de pneus", "cada_km": 10000, "cada_meses": None},
+                {"id": "ar", "nome": "Filtro de ar", "cada_km": 20000, "cada_meses": 24}]
+KM_SESSAO = {}  # km de cada viagem já encerrada (não muda mais)
+
+def ler_manut():
+    try:
+        with open(MANUT, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"odo": None, "itens": [dict(x, km=None, data=None) for x in MANUT_PADRAO]}
+
+def grava_manut(M):
+    tmp = MANUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(M, f)
+    os.replace(tmp, MANUT)
+
+def km_desde(t0):
+    """Km rodados (pelo GPS) nas viagens depois do instante t0."""
+    total = 0.0
+    with db() as c:
+        sess = c.execute("SELECT sessao, MAX(recebido) FROM leituras WHERE sessao IS NOT NULL AND sessao != 'simulacao' GROUP BY sessao HAVING MAX(recebido) > ?", (t0,)).fetchall()
+        ultima = c.execute("SELECT sessao FROM leituras ORDER BY id DESC LIMIT 1").fetchone()
+        for sessao, fim in sess:
+            aberta = ultima and ultima[0] == sessao and time.time() - fim < 600
+            if sessao in KM_SESSAO and not aberta:
+                total += KM_SESSAO[sessao]
+                continue
+            km, ult = 0.0, None
+            for t, d in c.execute("SELECT recebido, dados FROM leituras WHERE sessao=? AND recebido > ? ORDER BY id", (sessao, t0)):
+                d = json.loads(d)
+                la, lo = num(d.get("kff1006")), num(d.get("kff1005"))
+                if la is None or lo is None or (la == 0 and lo == 0):
+                    continue
+                if ult and t - ult[0] < 90:
+                    k = math.pi / 180
+                    a = math.sin((la - ult[1]) * k / 2) ** 2 + math.cos(la * k) * math.cos(ult[1] * k) * math.sin((lo - ult[2]) * k / 2) ** 2
+                    dd = 2 * 6371 * math.asin(math.sqrt(a))
+                    if dd < 2:
+                        km += dd
+                ult = (t, la, lo)
+            if not aberta:
+                KM_SESSAO[sessao] = km
+            total += km
+    return total
+
+# ---------- agenda: endereço secreto iCal (só leitura), lido do .env; nunca registrado nem enviado ao painel ----------
+import datetime as _dt
+try:
+    from zoneinfo import ZoneInfo as _ZI
+    _SP = _ZI("America/Sao_Paulo")
+except Exception:  # sem base de fusos: São Paulo não tem horário de verão desde 2019
+    _ZI = None
+    _SP = _dt.timezone(_dt.timedelta(hours=-3))
+AGENDAS = {}  # por perfil: {"t", "eventos", "erro"}
+AGENDA_LOCK = threading.Lock()
+
+def _ical_linhas(txt):
+    out = []
+    for l in txt.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if l[:1] in (" ", "\t") and out:
+            out[-1] += l[1:]
+        else:
+            out.append(l)
+    return out
+
+def _ical_txt(v):
+    return v.replace("\\n", " ").replace("\\N", " ").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\").strip()
+
+def _ical_data(valor, params):
+    """Devolve (datetime em São Paulo, dia_todo)."""
+    v = valor.strip()
+    if params.get("VALUE") == "DATE" or len(v) == 8:
+        d = _dt.datetime.strptime(v[:8], "%Y%m%d")
+        return d.replace(tzinfo=_SP), True
+    z = v.endswith("Z")
+    d = _dt.datetime.strptime(v.rstrip("Z")[:15], "%Y%m%dT%H%M%S")
+    if z:
+        d = d.replace(tzinfo=_dt.timezone.utc)
+    else:
+        tz = _SP
+        if params.get("TZID") and _ZI:
+            try:
+                tz = _ZI(params["TZID"].strip('"'))
+            except Exception:
+                tz = _SP
+        d = d.replace(tzinfo=tz)
+    return d.astimezone(_SP), False
+
+def _ical_eventos(txt):
+    evs, cur = [], None
+    for l in _ical_linhas(txt):
+        if l == "BEGIN:VEVENT":
+            cur = {"ex": []}
+            continue
+        if l == "END:VEVENT":
+            if cur is not None:
+                evs.append(cur)
+            cur = None
+            continue
+        if cur is None or ":" not in l:
+            continue
+        cab, val = l.split(":", 1)
+        partes = cab.split(";")
+        nome, params = partes[0].upper(), {}
+        for p in partes[1:]:
+            if "=" in p:
+                k, x = p.split("=", 1)
+                params[k.upper()] = x
+        try:
+            if nome == "DTSTART":
+                cur["ini"], cur["dia"] = _ical_data(val, params)
+            elif nome == "DTEND":
+                cur["fim"], _ = _ical_data(val, params)
+            elif nome == "DURATION":
+                m = re.match(r"P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", val)
+                if m:
+                    w, d_, h, mi, s = (int(x or 0) for x in m.groups())
+                    cur["dur"] = _dt.timedelta(weeks=w, days=d_, hours=h, minutes=mi, seconds=s)
+            elif nome == "SUMMARY":
+                cur["titulo"] = _ical_txt(val)[:80]
+            elif nome == "LOCATION":
+                cur["local"] = _ical_txt(val)[:120]
+            elif nome == "RRULE":
+                cur["rrule"] = dict(x.split("=", 1) for x in val.split(";") if "=" in x)
+            elif nome == "EXDATE":
+                for x in val.split(","):
+                    cur["ex"].append(_ical_data(x, params)[0])
+            elif nome == "RECURRENCE-ID":
+                cur["recid"] = _ical_data(val, params)[0]
+            elif nome == "UID":
+                cur["uid"] = val
+            elif nome == "STATUS":
+                cur["status"] = val.upper()
+        except ValueError:
+            pass
+    return [e for e in evs if "ini" in e]
+
+_DIAS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+
+def _ocorrencias(e, ate):
+    """Inícios de um evento (com repetição) até a data limite; no máximo 400 passos."""
+    ini, rr = e["ini"], e.get("rrule")
+    if not rr:
+        yield ini
+        return
+    freq, passo = rr.get("FREQ", ""), max(1, int(rr.get("INTERVAL", "1") or 1))
+    cont = int(rr["COUNT"]) if rr.get("COUNT", "").isdigit() else None
+    lim = None
+    if rr.get("UNTIL"):
+        try:
+            lim = _ical_data(rr["UNTIL"], {})[0]
+            if len(rr["UNTIL"]) == 8:
+                lim += _dt.timedelta(days=1)
+        except ValueError:
+            lim = None
+    byday = [x[-2:] for x in rr.get("BYDAY", "").split(",") if x] if freq == "WEEKLY" else []
+    n = 0
+    for k in range(400):
+        if freq == "DAILY":
+            cands = [ini + _dt.timedelta(days=k * passo)]
+        elif freq == "WEEKLY":
+            base = ini + _dt.timedelta(weeks=k * passo)
+            if byday:
+                seg = base - _dt.timedelta(days=base.weekday())
+                cands = sorted(seg + _dt.timedelta(days=_DIAS.index(d)) for d in byday if d in _DIAS)
+                cands = [c for c in cands if c >= ini]
+            else:
+                cands = [base]
+        elif freq in ("MONTHLY", "YEARLY"):
+            meses = k * passo * (12 if freq == "YEARLY" else 1)
+            mm = ini.month - 1 + meses
+            try:
+                cands = [ini.replace(year=ini.year + mm // 12, month=mm % 12 + 1)]
+            except ValueError:  # dia 31 em mês curto: pula
+                cands = []
+        else:
+            yield ini
+            return
+        for c in cands:
+            if (lim and c > lim) or c > ate:
+                return
+            n += 1
+            if cont and n > cont:
+                return
+            yield c
+
+def agenda_eventos(txt, agora=None, dias=7):
+    agora = agora or _dt.datetime.now(_SP)
+    hoje = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    ate = hoje + _dt.timedelta(days=dias + 1)
+    evs = _ical_eventos(txt)
+    trocados = {(e.get("uid"), e["recid"]) for e in evs if e.get("recid")}
+    out = []
+    for e in evs:
+        if e.get("status") == "CANCELLED" and not e.get("recid"):
+            continue
+        dur = (e["fim"] - e["ini"]) if e.get("fim") else e.get("dur") or (_dt.timedelta(days=1) if e.get("dia") else _dt.timedelta(0))
+        for c in _ocorrencias(e, ate):
+            if not e.get("recid") and ((e.get("uid"), c) in trocados or c in e["ex"]):
+                continue
+            if e.get("status") == "CANCELLED":
+                continue
+            f = c + dur
+            if f <= hoje if e.get("dia") else f < agora - _dt.timedelta(minutes=30):
+                continue
+            if c >= ate:
+                continue
+            out.append({"ini": int(c.timestamp()), "fim": int(f.timestamp()), "dia_todo": bool(e.get("dia")),
+                        "titulo": e.get("titulo") or "Compromisso", "local": e.get("local") or ""})
+    out.sort(key=lambda x: (x["ini"], x["titulo"]))
+    return out[:40]
+
+def id_perfil(perfil):
+    return re.sub(r"[^a-z0-9]", "", (perfil or "p1").lower())[:20] or "p1"
+
+def var_agenda(perfil):
+    """p1 (perfil principal) usa AGENDA_ICAL_URL; os outros, AGENDA_ICAL_URL_P2, _P3..."""
+    p = id_perfil(perfil)
+    return "AGENDA_ICAL_URL" if p == "p1" else "AGENDA_ICAL_URL_" + p.upper()
+
+# ---------- agendas cadastradas pelo painel (QR code + página no celular). Endereços só neste arquivo (600), nunca voltam ao painel ----------
+AGENDAS_F = os.path.join(os.path.dirname(DB), "agendas.json")
+AG_COD = {}            # código de uso único -> {"perfil", "nome", "exp"}
+AG_FALHAS = collections.deque()  # tentativas com código errado (limite contra adivinhação)
+AG_ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+def ler_agendas():
+    try:
+        with open(AGENDAS_F, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+def grava_agendas(A):
+    tmp = AGENDAS_F + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(A, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, AGENDAS_F)
+
+def urls_agenda(perfil):
+    A = ler_agendas().get(id_perfil(perfil)) or {}
+    if A.get("urls"):
+        return A["urls"][:5], "painel", A.get("salvo")
+    urls = [u for u in re.split(r"[\s,]+", os.environ.get(var_agenda(perfil), "")) if u.startswith("https://")][:5]
+    return urls, ("homelab" if urls else None), None
+
+def limpa_urls(txt):
+    """Aceita https:// e webcal://, até 5; recusa endereço local ou IP."""
+    out = []
+    for u in re.split(r"[\s,]+", txt or ""):
+        u = u.strip()
+        if u.lower().startswith("webcal://"):
+            u = "https://" + u[9:]
+        if not u.lower().startswith("https://") or len(u) > 800:
+            continue
+        host = (urlparse(u).hostname or "").lower()
+        if "." not in host or host == "localhost" or re.fullmatch(r"[0-9.]+|\[?[0-9a-f:]+\]?", host) or host.endswith(".local"):
+            continue
+        if u not in out:
+            out.append(u)
+    return out[:5]
+
+def testa_ical(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "etios-painel"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return b"BEGIN:VCALENDAR" in r.read(4096).upper()
+    except Exception:
+        return False
+
+def novo_codigo(perfil, nome):
+    agora = time.time()
+    for c in [c for c, v in AG_COD.items() if v["exp"] < agora or v["perfil"] == perfil]:
+        AG_COD.pop(c, None)
+    c = "".join(AG_ALFA[b % len(AG_ALFA)] for b in os.urandom(8))
+    AG_COD[c] = {"perfil": perfil, "nome": (nome or "")[:20], "exp": agora + 600}
+    return c
+
+def codigo_valido(c):
+    agora = time.time()
+    while AG_FALHAS and AG_FALHAS[0] < agora - 600:
+        AG_FALHAS.popleft()
+    if len(AG_FALHAS) >= 20:
+        return None, "bloqueado"
+    v = AG_COD.get((c or "").upper())
+    if not v or v["exp"] < agora:
+        AG_FALHAS.append(agora)
+        return None, "invalido"
+    return v, None
+
+def estado_agenda(perfil="p1"):
+    var = var_agenda(perfil)
+    urls, origem, salvo = urls_agenda(perfil)
+    if not urls:
+        return {"configurada": False, "variavel": var}
+    chave = id_perfil(perfil) + ":" + hashlib.sha1("|".join(urls).encode()).hexdigest()[:12]
+    with AGENDA_LOCK:
+        AGENDA = AGENDAS.setdefault(chave, {"t": 0, "eventos": None, "erro": None})
+        if AGENDA["eventos"] is None or time.time() - AGENDA["t"] > 600:
+            try:
+                tudo, falhas = [], 0
+                for url in urls:  # várias agendas no mesmo perfil, separadas por vírgula ou espaço
+                    try:
+                        req = urllib.request.Request(url, headers={"User-Agent": "etios-painel"})
+                        with urllib.request.urlopen(req, timeout=12) as r:
+                            tudo += agenda_eventos(r.read(3_000_000).decode("utf-8", "replace"))
+                    except Exception:
+                        falhas += 1
+                if falhas == len(urls):
+                    raise OSError("sem resposta")
+                tudo.sort(key=lambda x: (x["ini"], x["titulo"]))
+                AGENDA["eventos"], AGENDA["erro"] = tudo[:60], (None if not falhas else "%d de %d sem resposta" % (falhas, len(urls)))
+            except Exception as ex:  # sem o endereço no texto do erro
+                AGENDA["erro"] = type(ex).__name__
+                if AGENDA["eventos"] is None:
+                    AGENDA["eventos"] = []
+            AGENDA["t"] = time.time()
+        ev = [e for e in AGENDA["eventos"] if e["fim"] > time.time() - 1800 or e["dia_todo"]]
+        return {"configurada": True, "eventos": ev, "lido": int(AGENDA["t"]), "erro": AGENDA["erro"],
+                "origem": origem, "qtd": len(urls), "salvo": salvo}
+
+# ---------- QR code mínimo (byte, correção L, versões 1-5), só stdlib, para o link de cadastro da agenda ----------
+def qr_matriz(texto):
+    dados = texto.encode("utf-8")
+    CAP = {1: (19, 7), 2: (34, 10), 3: (55, 15), 4: (80, 20), 5: (108, 26)}
+    ALIN = {1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30]}
+    for v in range(1, 6):
+        nd, ne = CAP[v]
+        if len(dados) + 2 <= nd:
+            break
+    else:
+        raise ValueError("texto longo demais")
+    bits = [0, 1, 0, 0] + [int(b) for b in format(len(dados), "08b")]
+    for c in dados:
+        bits += [int(b) for b in format(c, "08b")]
+    bits += [0] * min(4, nd * 8 - len(bits))
+    bits += [0] * ((-len(bits)) % 8)
+    cw = [int("".join(map(str, bits[i:i + 8])), 2) for i in range(0, len(bits), 8)]
+    k = 0
+    while len(cw) < nd:
+        cw.append((0xEC, 0x11)[k % 2]); k += 1
+    ex, lg, x = [0] * 512, [0] * 256, 1
+    for i in range(255):
+        ex[i], lg[x] = x, i
+        x <<= 1
+        if x & 0x100:
+            x ^= 0x11D
+    for i in range(255, 512):
+        ex[i] = ex[i - 255]
+    mul = lambda a, b: 0 if a == 0 or b == 0 else ex[lg[a] + lg[b]]
+    g = [1]
+    for i in range(ne):
+        g2 = [0] * (len(g) + 1)
+        for j, c in enumerate(g):
+            g2[j] ^= c
+            g2[j + 1] ^= mul(c, ex[i])
+        g = g2
+    rem = cw + [0] * ne
+    for i in range(nd):
+        f = rem[i]
+        if f:
+            for j in range(1, len(g)):
+                rem[i + j] ^= mul(g[j], f)
+    todos = cw + rem[nd:]
+    n = 17 + 4 * v
+    M = [[0] * n for _ in range(n)]
+    F = [[False] * n for _ in range(n)]
+    def fm(xx, yy, d):
+        M[yy][xx] = 1 if d else 0
+        F[yy][xx] = True
+    for i in range(n):
+        fm(6, i, i % 2 == 0); fm(i, 6, i % 2 == 0)
+    for cx, cy in ((3, 3), (n - 4, 3), (3, n - 4)):
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                xx, yy = cx + dx, cy + dy
+                if 0 <= xx < n and 0 <= yy < n:
+                    fm(xx, yy, max(abs(dx), abs(dy)) not in (2, 4))
+    al = ALIN[v]
+    for i, a in enumerate(al):
+        for j, b in enumerate(al):
+            if (i == 0 and j == 0) or (i == 0 and j == len(al) - 1) or (i == len(al) - 1 and j == 0):
+                continue
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    fm(a + dx, b + dy, max(abs(dx), abs(dy)) != 1)
+    def formato(mask):
+        d = (1 << 3) | mask  # L = 01
+        r = d
+        for _ in range(10):
+            r = (r << 1) ^ ((r >> 9) * 0x537)
+        b = ((d << 10) | r) ^ 0x5412
+        bit = lambda i: (b >> i) & 1
+        for i in range(6):
+            fm(8, i, bit(i))
+        fm(8, 7, bit(6)); fm(8, 8, bit(7)); fm(7, 8, bit(8))
+        for i in range(9, 15):
+            fm(14 - i, 8, bit(i))
+        for i in range(8):
+            fm(n - 1 - i, 8, bit(i))
+        for i in range(8, 15):
+            fm(8, n - 15 + i, bit(i))
+        fm(8, n - 8, 1)
+    formato(0)  # reserva as áreas de formato
+    i, direita = 0, n - 1
+    while direita >= 1:
+        if direita == 6:
+            direita = 5
+        for vert in range(n):
+            for j in range(2):
+                xx = direita - j
+                yy = n - 1 - vert if ((direita + 1) & 2) == 0 else vert
+                if not F[yy][xx] and i < len(todos) * 8:
+                    M[yy][xx] = (todos[i >> 3] >> (7 - (i & 7))) & 1
+                    i += 1
+        direita -= 2
+    CONDS = [lambda y, x: (x + y) % 2 == 0, lambda y, x: y % 2 == 0, lambda y, x: x % 3 == 0, lambda y, x: (x + y) % 3 == 0,
+             lambda y, x: (x // 3 + y // 2) % 2 == 0, lambda y, x: x * y % 2 + x * y % 3 == 0,
+             lambda y, x: (x * y % 2 + x * y % 3) % 2 == 0, lambda y, x: ((x + y) % 2 + x * y % 3) % 2 == 0]
+    def aplica(m):
+        for yy in range(n):
+            for xx in range(n):
+                if not F[yy][xx] and CONDS[m](yy, xx):
+                    M[yy][xx] ^= 1
+    def penal():
+        p = 0
+        linhas = [r[:] for r in M] + [[M[yy][xx] for yy in range(n)] for xx in range(n)]
+        for r in linhas:
+            run = 1
+            for k2 in range(1, n + 1):
+                if k2 < n and r[k2] == r[k2 - 1]:
+                    run += 1
+                else:
+                    if run >= 5:
+                        p += run - 2
+                    run = 1
+            s = "0000" + "".join(map(str, r)) + "0000"
+            p += 40 * (s.count("10111010000") + s.count("00001011101"))
+        for yy in range(n - 1):
+            for xx in range(n - 1):
+                if M[yy][xx] == M[yy][xx + 1] == M[yy + 1][xx] == M[yy + 1][xx + 1]:
+                    p += 3
+        esc = sum(map(sum, M))
+        p += 10 * (abs(esc * 20 - n * n * 10) // (n * n))
+        return p
+    melhor = None
+    for m in range(8):
+        aplica(m); formato(m)
+        s = penal()
+        if melhor is None or s < melhor[0]:
+            melhor = (s, m)
+        aplica(m)
+    aplica(melhor[1]); formato(melhor[1])
+    return M
+
+def qr_svg(texto, px=8):
+    M = qr_matriz(texto)
+    n = len(M) + 8
+    r = "".join('<rect x="%d" y="%d" width="1" height="1"/>' % (x + 4, y + 4) for y, lin in enumerate(M) for x, d in enumerate(lin) if d)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" shape-rendering="crispEdges">'
+            '<rect width="%d" height="%d" fill="#fff"/><g fill="#000">%s</g></svg>') % (n, n, n * px, n * px, n, n, r)
+
+
+# ---------- clima no topo do painel: Open-Meteo (gratuito, sem chave), centro de São Paulo, cache de 20 min ----------
+CLIMA = {"t": 0, "v": None}
+def estado_clima():
+    if time.time() - CLIMA["t"] > 1200:
+        CLIMA["t"] = time.time()
+        try:
+            u = "https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&current=temperature_2m,weather_code&timezone=America%2FSao_Paulo"
+            with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "etios-painel"}), timeout=8) as r:
+                c = json.load(r).get("current", {})
+            CLIMA["v"] = {"temp": c.get("temperature_2m"), "codigo": c.get("weather_code")}
+        except Exception:
+            pass
+    return CLIMA["v"] or {"temp": None}
+
+def estado_manut():
+    M = ler_manut()
+    odo = M.get("odo")
+    atual = round(odo["km"] + km_desde(odo["t"])) if odo else None
+    agora = time.time()
+    itens = []
+    for x in M.get("itens", []):
+        r = dict(x)
+        if x.get("km") is not None and atual is not None and x.get("cada_km"):
+            r["falta_km"] = round(x["km"] + x["cada_km"] - atual)
+        if x.get("data") and x.get("cada_meses"):
+            r["falta_dias"] = round((x["data"] + x["cada_meses"] * 30.44 * 86400 - agora) / 86400)
+        fk, fd = r.get("falta_km"), r.get("falta_dias")
+        r["status"] = "sem_dado" if fk is None and fd is None else ("vencido" if (fk is not None and fk <= 0) or (fd is not None and fd <= 0)
+                      else "logo" if (fk is not None and fk < 1000) or (fd is not None and fd < 30) else "ok")
+        itens.append(r)
+    return {"odometro": atual, "odo_informado": odo, "itens": itens}
+
+def ler_tanque():
+    try:
+        with open(TANQUE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"refs": [], "calib": []}
+
+def grava_tanque(T):
+    T["refs"] = T.get("refs", [])[-50:]
+    T["calib"] = T.get("calib", [])[-10:]
+    tmp = TANQUE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(T, f)
+    os.replace(tmp, TANQUE)
+
+def _mediana(v):
+    v = sorted(v)
+    return v[len(v) // 2] if v else None
+
+def nivel_sensor(rows):
+    """Nível do tanque de uma sessão, já assentado: só leituras com o motor ligado há 2+ min;
+    prefere o carro parado (o sensor balança muito andando) e usa a mediana (ignora picos)."""
+    lig = None
+    bons, parados = [], []
+    for t, d in rows:
+        rpm, c, v = num(d.get("kc")), num(d.get("k2f")), num(d.get("kd"))
+        if rpm is None or rpm < 400:
+            continue
+        if lig is None:
+            lig = t
+        if c is None or t - lig < 120:
+            continue
+        bons.append(c)
+        if v is not None and v < 2:
+            parados.append(c)
+    if len(parados) >= 10:
+        return _mediana(parados[-40:])
+    if len(bons) >= 10:
+        return _mediana(bons[-80:])
+    return None
+
+def estado_tanque(forcar=False):
+    """Nível do tanque para o painel: sensor suavizado, ou estimado pelo consumo depois de um abastecimento
+    (informado em Ajustes ou detectado por um salto do sensor) até o sensor confirmar."""
+    agora = time.time()
+    if not forcar and TQ_CACHE["v"] is not None and agora - TQ_CACHE["t"] < 15:
+        return TQ_CACHE["v"]
+    with TQ_LOCK:
+        aj = ler_ajustes()
+        cap = aj.get("tanque") or 45
+        T = ler_tanque()
+        c = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=5)
+        try:
+            sess = c.execute("SELECT sessao, MIN(recebido), MAX(recebido) FROM leituras WHERE sessao != 'simulacao' GROUP BY sessao ORDER BY MAX(id) DESC LIMIT 8").fetchall()
+            def linhas(sessao, desde=0):
+                return [(t, json.loads(d)) for t, d in c.execute("SELECT recebido, dados FROM leituras WHERE sessao = ? AND recebido >= ? ORDER BY id", (sessao, desde))]
+            atual = sess[0] if sess else None
+            cur = nivel_sensor(linhas(atual[0])) if atual else None
+            antes, antes_fim = None, None
+            for sx, ini, fim in sess[1:]:
+                antes = nivel_sensor(linhas(sx, fim - 1800))
+                if antes is not None:
+                    antes_fim = fim
+                    break
+            bruto = None
+            if atual:
+                r = c.execute("SELECT dados FROM leituras WHERE sessao = ? ORDER BY id DESC LIMIT 1", (atual[0],)).fetchone()
+                bruto = num(json.loads(r[0]).get("k2f")) if r else None
+            refs = T.get("refs", [])
+            ref = refs[-1] if refs else None
+            # abastecimento detectado: o sensor assentado desta saída está 15+ pontos acima do fim da anterior
+            if cur is not None and antes is not None and cur - antes >= 15 and not (ref and ref["t"] > antes_fim) and not (ref and ref.get("fonte") == "manual" and agora - ref["t"] < 6 * 3600):
+                ref = {"t": agora, "pct": round(cur, 1), "fonte": "detectado", "confirmado": True, "litros": round((cur - antes) / 100 * cap, 1), "antes": round(antes, 1)}
+                refs.append(ref)
+                T["refs"] = refs
+                grava_tanque(T)
+            usado = 0.0
+            if ref:
+                for sx, ini, fim in sess:
+                    if fim < ref["t"]:
+                        continue
+                    v = [num(d.get("kff1271")) for t, d in linhas(sx, ref["t"])]
+                    v = [x for x in v if x is not None]
+                    if v:
+                        usado += max(0.0, max(v) - min(v))
+            depois = nivel_sensor(linhas(atual[0], ref["t"])) if (ref and atual) else None
+        finally:
+            c.close()
+        if depois is not None:
+            cur = depois  # depois de um abastecimento, só leituras posteriores contam
+        base = cur if cur is not None else (antes if antes is not None else bruto)
+        res = {"pct": None if base is None else round(base, 1), "fonte": "sensor", "sensor": None if cur is None else round(cur, 1),
+               "bruto": bruto, "capacidade": cap, "ref": ref,
+               "historico": [{k: x.get(k) for k in ("t", "pct", "antes", "litros", "fonte")} for x in T.get("refs", [])[-10:]][::-1]}
+        if ref and not ref.get("confirmado") and ref.get("fonte") != "detectado":
+            est = max(0.0, ref["pct"] - usado / cap * 100)
+            confirma = depois is not None and abs(depois - est) <= 12
+            if confirma:
+                ref["confirmado"] = True
+                grava_tanque(T)
+            else:
+                res.update(pct=round(est, 1), fonte="estimado", usado=round(usado, 2))
+        cal = [x["tanque"] for x in T.get("calib", [])]
+        if cal:
+            res["tanque_calculado"] = round(_mediana(cal), 1)
+        TQ_CACHE.update(t=agora, v=res)
+        return res
+
+PADRAO = {"tanque": 45, "etanol": None, "gasolina": None, "combustivel": "etanol", "kml_ref": None}
+
+def ler_ajustes():
+    a = dict(PADRAO)
+    try:
+        with open(AJUSTES, encoding="utf-8") as f:
+            a.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return a
+
+# Mapa, rotas e busca de SP: serviços internos (rede docker carro-mapa), sem porta exposta.
+TILES = os.environ.get("MAPA_TILES", "http://mapa-tiles:8080/styles/basic-preview")
+ROTAS = os.environ.get("MAPA_ROTAS", "http://mapa-rotas:5000")
+TILES_ESCURO = TILES.rsplit("/", 1)[0] + "/escuro"
+# Voz dos avisos de curva: gerada no Kokoro que já roda no homelab (rede ai_net), uma de cada vez, com cache em memória.
+FALA_URL = os.environ.get("FALA_URL", "http://tts-kokoro:8880/v1/audio/speech")
+FALA_VOZ = os.environ.get("FALA_VOZ", "pf_dora")
+FALA_LOCK = threading.Lock()
+REGIOES = None  # bairros e cidades do índice de busca
+POSTOS = None   # postos de combustível do índice de busca (carregados na primeira consulta)
+FALA_CACHE = collections.OrderedDict()   # hash do texto -> mp3 (as frases de curva se repetem)
+FALA_HIST = collections.deque()          # horários das gerações, para limitar a taxa
+BUSCA_DB = os.environ.get("MAPA_BUSCA", "/mapa/sp-busca.db")
+
+
+def sem_acento(t):
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def polyline(txt, prec=5):
+    """Decodifica polyline do OSRM em [[lat, lon], ...]."""
+    pts, i, lat, lon, f = [], 0, 0, 0, 10 ** prec
+    while i < len(txt):
+        for k in (0, 1):
+            r, sh = 0, 0
+            while True:
+                b = ord(txt[i]) - 63; i += 1
+                r |= (b & 0x1f) << sh; sh += 5
+                if b < 0x20:
+                    break
+            d = ~(r >> 1) if r & 1 else r >> 1
+            if k == 0:
+                lat += d
+            else:
+                lon += d
+        pts.append([lat / f, lon / f])
+    return pts
+
+
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+# ---------- uso do mapa: marca a última atividade (o script do host liga/desliga os mapas por isso; o receptor não mexe no Docker) ----------
+USO_F = os.path.join(os.path.dirname(DB), "mapa-uso.json")
+USO = {"t": 0, "gravado": 0, "acordou": 0}
+def marca_uso(motivo):
+    agora = time.time()
+    if agora - USO["t"] > 1200:   # primeira atividade depois de 20 min parado: começa a janela de subida
+        USO["acordou"] = agora
+    USO["t"] = agora
+    if agora - USO["gravado"] >= 15:
+        USO["gravado"] = agora
+        try:
+            tmp = USO_F + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump({"t": int(agora), "motivo": motivo, "acordou": int(USO["acordou"])}, f)
+            os.replace(tmp, USO_F)
+        except OSError:
+            pass
+
+def responde(url):
+    try:
+        with urllib.request.urlopen(url, timeout=3) as r:
+            return r.status < 500
+    except urllib.error.HTTPError as e:
+        return e.code < 500
+    except Exception:
+        return False
+
+def saude_mapa():
+    """Para o Kuma: erro só se o mapa deveria estar ligado (uso nos últimos 20 min, passada a janela de 60 s de subida) e não responde."""
+    agora = time.time()
+    tiles = responde(TILES.split("/styles/")[0] + "/health")
+    rotas = responde(ROTAS + "/route/v1/driving/-46.63,-23.55;-46.64,-23.56?overview=false")
+    em_uso = agora - USO["t"] < 1200
+    if tiles and rotas:
+        return 200, {"estado": "ligado", "tiles": True, "rotas": True}
+    if em_uso and agora - USO["acordou"] > 60:
+        return 503, {"estado": "falha", "tiles": tiles, "rotas": rotas}
+    return 200, {"estado": "acordando" if em_uso else "dormindo", "tiles": tiles, "rotas": rotas}
+
+def ok_token(t):
+    return hmac.compare_digest(t.encode(), TOKEN.encode())
+
+# ---------- Copiloto por voz: áudio -> Whisper (texto) -> regras ou IA local (Ollama) -> Kokoro (voz) ----------
+STT_URL = os.environ.get("STT_URL", "http://stt-whisper:8000/v1/audio/transcriptions")
+STT_MODELO = os.environ.get("STT_MODELO", "Systran/faster-whisper-small")
+IA_URL = os.environ.get("IA_URL", "http://ollama:11434/api/chat")
+IA_MODELO = os.environ.get("IA_MODELO", "gemma3:4b")
+COP_LOCK = threading.Lock()
+COP_HIST = collections.deque()          # horários das perguntas (limite por minuto)
+COP_COD = {}                            # código da página de teste -> {"perfil","exp","n"}
+COP_TEMPOS = collections.deque(maxlen=30)
+COP_AQUECIDO = {"t": 0}
+
+def _multipart(campos, arquivo, nome, ctype):
+    lim = "----etios" + os.urandom(8).hex()
+    out = b""
+    for k, v in campos.items():
+        out += f"--{lim}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
+    out += f"--{lim}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{nome}\"\r\nContent-Type: {ctype}\r\n\r\n".encode() + arquivo + b"\r\n"
+    out += f"--{lim}--\r\n".encode()
+    return out, "multipart/form-data; boundary=" + lim
+
+def cop_stt(audio, ctype, timeout=150):
+    ext = "mp3" if "mpeg" in ctype or "mp3" in ctype else "webm" if "webm" in ctype else "mp4" if ("mp4" in ctype or "aac" in ctype or "m4a" in ctype) else "ogg" if "ogg" in ctype else "wav"
+    corpo, ct = _multipart({"model": STT_MODELO, "language": "pt", "response_format": "json"}, audio, "fala." + ext, ctype or "application/octet-stream")
+    req = urllib.request.Request(STT_URL, data=corpo, headers={"Content-Type": ct})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return (json.loads(r.read()).get("text") or "").strip()
+
+def _silencio_wav(seg=0.6, taxa=16000):
+    n = int(seg * taxa)
+    dados = b"\x00\x00" * n
+    import struct
+    return b"RIFF" + struct.pack("<I", 36 + len(dados)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, taxa, taxa * 2, 2, 16) + b"data" + struct.pack("<I", len(dados)) + dados
+
+def cop_aquecer():
+    """Acorda o Whisper (a 1ª transcrição depois de parado demora). Não faz nada se já aqueceu há pouco."""
+    if time.time() - COP_AQUECIDO["t"] < 45:
+        return False
+    COP_AQUECIDO["t"] = time.time()
+    def f():
+        try:
+            t = time.time(); cop_stt(_silencio_wav(), "audio/wav", timeout=240)
+            print(f"copiloto: whisper aquecido em {time.time()-t:.1f}s", flush=True)
+        except Exception as e:
+            print(f"copiloto: aquecer falhou: {type(e).__name__}", flush=True)
+    def g():
+        try:
+            t = time.time()
+            req = urllib.request.Request(IA_URL.replace("/api/chat", "/api/generate"), data=json.dumps({"model": IA_MODELO, "prompt": "", "keep_alive": "3m"}).encode(), headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=120).read()
+            print(f"copiloto: IA carregada em {time.time()-t:.1f}s", flush=True)
+            COP_EST["t"] = 0
+        except Exception as e:
+            print(f"copiloto: carregar IA falhou: {type(e).__name__}", flush=True)
+    threading.Thread(target=f, daemon=True).start()
+    threading.Thread(target=g, daemon=True).start()
+    return True
+
+def _br(x, casas=0):
+    return (f"{x:.{casas}f}").replace(".", ",")
+
+def cop_contexto(h, perfil, ctx):
+    """Fatos curtos e reais do carro para regras e IA. ctx vem do painel (rota, autonomia), se houver."""
+    f = {}
+    try:
+        tq = estado_tanque()
+        if tq.get("pct") is not None:
+            f["tanque"] = round(tq["pct"])
+            cap = tq.get("capacidade") or 45
+            co = h.consumo()
+            if co.get("autonomia"):
+                f["autonomia_km"] = co["autonomia"]
+    except Exception:
+        pass
+    try:
+        u = h.ultimo().get("dados") or {}
+        if u.get("k5") not in (None, ""):
+            f["motor_c"] = round(float(u["k5"]))
+        if u.get("kff1238") not in (None, ""):
+            f["bateria_v"] = round(float(u["kff1238"]), 1)
+    except Exception:
+        pass
+    try:
+        m = estado_manut()
+        venc = [i["nome"] for i in m.get("itens", []) if i.get("status") in ("vencido", "logo")]
+        f["manutencao"] = ("pendente: " + ", ".join(venc)) if venc else "nada vencido registrado"
+    except Exception:
+        pass
+    try:
+        a = estado_agenda(perfil)
+        ev = [e for e in (a.get("eventos") or []) if e.get("ini", 0) > time.time() - 600][:2]
+        f["agenda"] = [{"titulo": e.get("titulo"), "hora": time.strftime("%d/%m %H:%M", time.localtime(e.get("ini", 0))), "local": e.get("local")} for e in ev] if a.get("configurada") else "não conectada"
+    except Exception:
+        pass
+    try:
+        sem = [v for v in (h.viagens().get("viagens") or []) if v.get("ini", 0) > time.time() - 7 * 86400]
+        f["semana"] = {"viagens": len(sem), "km": round(sum(v.get("km") or 0 for v in sem)), "gasto_reais": round(sum(v.get("custo") or 0 for v in sem), 2)}
+    except Exception:
+        pass
+    for k in ("destino", "min_restantes", "km_restantes", "chegada", "autonomia_km", "tanque"):
+        if isinstance(ctx, dict) and ctx.get(k) not in (None, ""):
+            f[k] = ctx[k] if not isinstance(ctx[k], str) else ctx[k][:60]
+    return f
+
+def _sem_acento(s):
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+def cop_regras(texto, f):
+    """Perguntas comuns respondidas na hora, sem IA."""
+    t = _sem_acento(texto)
+    if re.search(r"abastec|combustivel|gasolina|etanol|tanque|posto", t):
+        if f.get("tanque") is None:
+            return "Não sei o nível do tanque agora."
+        r = f"O tanque está com {f['tanque']}%"
+        if f.get("autonomia_km"):
+            r += f", dá para uns {f['autonomia_km']} quilômetros"
+        if f.get("km_restantes") and f.get("autonomia_km"):
+            r += ". Chega ao destino sem abastecer." if f["autonomia_km"] > float(f["km_restantes"]) + 30 else ". Melhor abastecer antes do destino."
+        return r + "."
+    if re.search(r"agenda|compromisso|reuniao|horario", t):
+        ag = f.get("agenda")
+        if ag == "não conectada":
+            return "Sua agenda não está conectada. Conecte em Ajustes."
+        if not ag:
+            return "Não há compromissos próximos na agenda."
+        e = ag[0]
+        return f"Próximo compromisso: {e['titulo']}, {e['hora']}" + (f", em {e['local']}." if e.get("local") else ".")
+    if re.search(r"gast|custo|quanto paguei", t):
+        s = f.get("semana")
+        if not s:
+            return "Não sei os gastos agora."
+        return f"Nesta semana foram {s['viagens']} viagens, {s['km']} quilômetros, uns {_br(s['gasto_reais'], 2)} reais de combustível."
+    if re.search(r"falta|cheg|destino|quanto tempo|demora", t):
+        if f.get("min_restantes") is None:
+            return "Não há rota ativa agora."
+        return f"Faltam uns {f['min_restantes']} minutos e {_br(float(f.get('km_restantes') or 0), 1)} quilômetros" + (f", chegada às {f['chegada']}." if f.get("chegada") else ".")
+    if re.search(r"como (esta|ta) o carro|tudo (bem|certo) com o carro|situacao do carro|status do carro", t):
+        p = []
+        if f.get("motor_c") is not None:
+            p.append(f"motor a {f['motor_c']} graus")
+        if f.get("bateria_v") is not None:
+            p.append(f"bateria com {_br(f['bateria_v'], 1)} volts")
+        p.append("manutenção: " + f.get("manutencao", "sem dado"))
+        return "O carro está assim: " + ", ".join(p) + "."
+    return None
+
+# 8.52: ferramentas do Copiloto. O servidor só DECIDE (regras; a IA só escolhe numa lista fechada, em JSON);
+# quem executa é o painel, com as mesmas funções da tela. risco: ler = executa; reversivel = executa e avisa; confirmar = pergunta antes.
+FERRAMENTAS = [
+    {"nome": "navegar", "desc": "levar para um endereço, Casa, Trabalho ou o próximo compromisso", "args": "destino | fav=casa/trab | agenda", "risco": "confirmar", "status": "ativo"},
+    {"nome": "cancelar_rota", "desc": "encerrar a navegação", "args": "", "risco": "confirmar", "status": "ativo"},
+    {"nome": "postos", "desc": "procurar postos no caminho ou perto", "args": "", "risco": "ler", "status": "ativo"},
+    {"nome": "midia", "desc": "tocar/pausar, próxima, anterior", "args": "cmd=alternar/proxima/anterior", "risco": "reversivel", "status": "ativo"},
+    {"nome": "abrir_tela", "desc": "abrir Início, Mapa, Viagem, Carro, Mídia, Ajustes", "args": "tela", "risco": "ler", "status": "ativo"},
+    {"nome": "tema", "desc": "tela clara, escura ou automática", "args": "modo=claro/escuro/auto", "risco": "reversivel", "status": "ativo"},
+    {"nome": "voz_mapa", "desc": "voz do mapa normal, menos falante, só alertas ou muda", "args": "modo=normal/menos/alertas/mudo", "risco": "reversivel", "status": "ativo"},
+    {"nome": "horas", "desc": "horas e data", "args": "", "risco": "ler", "status": "ativo"},
+    {"nome": "carro", "desc": "tanque, autonomia, motor, bateria, manutenção, gastos, agenda, quanto falta", "args": "", "risco": "ler", "status": "ativo"},
+    {"nome": "volume", "desc": "volume da mídia e da voz, mudo", "args": "", "risco": "reversivel", "status": "em breve (ponte do app)"},
+    {"nome": "abastecimento", "desc": "registrar abastecimento por voz", "args": "litros, preço", "risco": "confirmar", "status": "em breve"},
+    {"nome": "parada", "desc": "adicionar parada no caminho (posto, restaurante)", "args": "tipo", "risco": "confirmar", "status": "em breve"},
+    {"nome": "estacionei", "desc": "onde o carro foi desligado", "args": "", "risco": "ler", "status": "em breve"},
+    {"nome": "notas", "desc": "lembretes e notas por voz", "args": "texto", "risco": "reversivel", "status": "em breve"},
+    {"nome": "internet", "desc": "pesquisar na internet", "args": "consulta", "risco": "ler", "status": "depende de decisão (SearXNG no homelab ou API)"},
+]
+TELAS = {"inicio": "inicio", "mapa": "mapa", "viagem": "viagem", "viagens": "viagem", "carro": "carro", "midia": "midia", "musica": "midia", "ajustes": "ajustes", "configuracoes": "ajustes", "configuracao": "ajustes"}
+DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+def _agora_sp():
+    try:
+        return _dt.datetime.now(_ZI("America/Sao_Paulo"))
+    except Exception:
+        return _dt.datetime.utcnow() - _dt.timedelta(hours=3)
+
+def _acao_destino(dest, f):
+    d = _sem_acento(dest).strip(" .,!?")
+    d = re.sub(r"^(o|a|os|as|um|uma|minha|meu)\s+", "", d)
+    if re.fullmatch(r"(minha )?casa|lar", d):
+        return {"f": "navegar", "fav": "casa", "nome": "Casa"}, "Levar para Casa?"
+    if re.fullmatch(r"(o )?(trabalho|servico|escritorio|firma|empresa)", d):
+        return {"f": "navegar", "fav": "trab", "nome": "Trabalho"}, "Levar para o Trabalho?"
+    if re.search(r"posto", d):
+        return {"f": "postos"}, "Vou procurar postos."
+    if re.search(r"compromisso|reuniao|agenda|evento", d):
+        ag = f.get("agenda")
+        if isinstance(ag, list) and ag and ag[0].get("local"):
+            return {"f": "navegar", "destino": ag[0]["local"][:80], "nome": ag[0].get("titulo") or "compromisso"}, f"Levar para {ag[0].get('titulo') or 'o compromisso'}?"
+        return None, "Não achei local no próximo compromisso."
+    if d in TELAS:
+        return {"f": "abrir_tela", "tela": TELAS[d]}, ""
+    nome = re.sub(r"^(o|a|os|as)\s+", "", dest.strip(" .,!?"), flags=re.I)[:80]
+    return {"f": "navegar", "destino": nome, "nome": nome}, f"Levar para {nome}?"
+
+def cop_ferramenta(texto, f):
+    """Comandos: devolve (resposta, acao) ou None. Só ferramentas da lista; nada de texto livre executado."""
+    t = _sem_acento(texto).strip(" .,!?")
+    if re.fullmatch(r"(sim|pode|pode ir|confirma|confirmo|isso|isso mesmo|vai|ok|beleza|bora|claro)( por favor)?", t):
+        return "", {"f": "confirmar"}
+    if re.fullmatch(r"(nao|nao quero|deixa|deixa pra la|esquece|cancela)( obrigado)?", t):
+        return "", {"f": "negar"}
+    if re.search(r"\b(liga(r)? para|ligue|telefona|manda(r)? (uma )?mensagem|whats|envia(r)? (uma )?mensagem|pagar|pix)\b", t):
+        return "Eu não faço ligações, não mando mensagens nem pagamentos.", None
+    if re.search(r"\b(pesquis|google|na internet)", t):
+        return "Ainda não pesquiso na internet. Isso depende de uma decisão do dono.", None
+    if re.search(r"\b(aumenta|abaixa|diminui|sobe|baixa|aumentar|abaixar|diminuir)\b.{0,15}\b(volume|som|musica|audio)\b|\b(volume)\b", t):
+        return "Ainda não mexo no volume. Isso chega com a próxima ponte do app.", None
+    if re.search(r"\babasteci\b", t):
+        return "Ainda não registro abastecimento por voz. Isso vem em breve.", None
+    if re.search(r"onde (eu )?(estacionei|parei o carro|deixei o carro)", t):
+        return "Ainda não guardo onde o carro foi estacionado. Isso vem em breve.", None
+    if re.search(r"\b(que horas|horas agora|que hora)\b", t):
+        return "São " + _agora_sp().strftime("%H:%M") + ".", {"f": "nada"}
+    if re.search(r"\b(que dia (e )?hoje|data de hoje|hoje e que dia)\b", t):
+        lt = _agora_sp()
+        return f"Hoje é {DIAS[lt.weekday()]}, {lt.day} de {MESES[lt.month - 1]}.", {"f": "nada"}
+    if re.search(r"(cancela|encerra|para|termina|finaliza|sai|desliga|tira)(r)? (a |da )?(rota|navegacao|viagem|o gps)", t):
+        return "Encerrar a rota?", {"f": "cancelar_rota", "confirmar": True}
+    if re.search(r"(procur\w*|ach\w*|encontr\w*|busc\w*|mostr\w*|onde tem|tem|quero|preciso de|preciso)( um| uns| o| algum)? posto|posto(s)? (mais )?(perto|proximo|no caminho)|abastecer onde", t):
+        return "Vou procurar postos.", {"f": "postos"}
+    if re.search(r"\b(pausa|pause|pausar|parar a musica|para a musica|para de tocar)\b", t) or re.fullmatch(r"(toca|tocar|play|continua|continuar|volta a tocar|solta o som)( a| o)?( musica| som| radio)?", t):
+        return "", {"f": "midia", "cmd": "alternar"}
+    if re.search(r"\b(proxima|pula|avanca|passa)( musica| faixa| essa)?\b", t) and not re.search(r"manobra|rua|curva|entrada", t):
+        return "", {"f": "midia", "cmd": "proxima"}
+    if re.search(r"(musica|faixa) anterior|volta (a|uma) musica|volta uma faixa|\banterior\b", t):
+        return "", {"f": "midia", "cmd": "anterior"}
+    m = re.search(r"\b(tema|modo|tela|painel|deixa|coloca|muda|mudar|poe)\b.{0,20}\b(claro|clara|escuro|escura|noturno|diurno|automatico|automatica|auto)\b", t)
+    if m:
+        mo = {"noturno": "escuro", "diurno": "claro", "automatico": "auto", "automatica": "auto", "clara": "claro", "escura": "escuro"}.get(m.group(2), m.group(2))
+        return {"claro": "Tela clara.", "escuro": "Tela escura.", "auto": "Tela automática."}[mo], {"f": "tema", "modo": mo}
+    if re.search(r"(fica (quieto|mudo|calado|quieta|calada)|silencio|para de falar|sem voz|cala a boca|desliga a voz)", t):
+        return "Ok, voz do mapa desligada.", {"f": "voz_mapa", "modo": "mudo"}
+    if re.search(r"(fala menos|menos falante|fala pouco)", t):
+        return "Ok, vou falar menos.", {"f": "voz_mapa", "modo": "menos"}
+    if re.search(r"(so|apenas) (os )?alertas", t):
+        return "Ok, só alertas.", {"f": "voz_mapa", "modo": "alertas"}
+    if re.search(r"(volta a falar|voz normal|pode falar|liga a voz)", t):
+        return "Ok, voz normal.", {"f": "voz_mapa", "modo": "normal"}
+    m = re.search(r"\b(abre|abra|abrir|mostra|mostre|mostrar|coloca|coloque|poe|vai para|vai pra|ir para|volta para|volta pra|tela|aba)( a| o)?( tela| aba)?( de| do| da)? (inicio|mapa|viagens|viagem|carro|midia|musica|ajustes|configuracoes|configuracao)\b", t)
+    if m:
+        return "", {"f": "abrir_tela", "tela": TELAS[m.group(5)]}
+    m = re.search(r"^(?:por favor |copiloto )?(?:me |nos )?(?:leva|leve|levar|levar-me|leve-me|me leve|me leva|vai|va|vamos|ir|navega|navegar|navegue|tra[cç]a(?:r)? (?:a |uma )?rota|rota|quero ir|preciso ir|bora|partiu|como (?:eu )?chego)(?: me| nos)? (?:para|pra|pro|ate|ao|a|na|no|em|pros|pras) (.+)$", t)
+    if m:
+        ini = len(texto) - len(texto.lstrip())
+        dest = texto.strip(" .,!?")
+        # usa o trecho original (com acentos) correspondente ao destino
+        dest = dest[len(dest) - len(m.group(1)):] if len(dest) >= len(m.group(1)) else m.group(1)
+        a, r = _acao_destino(dest, f)
+        if a and a.get("f") == "navegar":
+            a["confirmar"] = True
+        return r, a
+    return None
+
+def cop_classifica(texto):
+    """Camada 2: a IA só escolhe uma ferramenta da lista e devolve JSON. Qualquer coisa fora disso é ignorada."""
+    sistema = ('Classifique o pedido do motorista em UMA ação. Responda só JSON: {"f": "...", "destino": "...", "tela": "...", "cmd": "...", "modo": "..."}. '
+               'f pode ser: navegar (destino = lugar falado), cancelar_rota, postos, midia (cmd alternar/proxima/anterior), abrir_tela (tela inicio/mapa/viagem/carro/midia/ajustes), '
+               'tema (modo claro/escuro/auto), voz_mapa (modo normal/menos/alertas/mudo), pergunta (qualquer outra coisa).')
+    corpo = json.dumps({"model": IA_MODELO, "stream": False, "keep_alive": "3m", "format": "json",
+                        "options": {"num_predict": 40, "temperature": 0},
+                        "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": texto[:200]}]}).encode()
+    req = urllib.request.Request(IA_URL, data=corpo, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        out = json.loads(r.read())
+    try:
+        j = json.loads((out.get("message") or {}).get("content") or "{}")
+    except Exception:
+        return None
+    fn = j.get("f")
+    if fn == "navegar" and isinstance(j.get("destino"), str) and 2 < len(j["destino"]) < 80:
+        return j["destino"]
+    if fn in ("cancelar_rota", "postos"):
+        return {"f": fn}
+    if fn == "midia" and j.get("cmd") in ("alternar", "proxima", "anterior"):
+        return {"f": "midia", "cmd": j["cmd"]}
+    if fn == "abrir_tela" and j.get("tela") in ("inicio", "mapa", "viagem", "carro", "midia", "ajustes"):
+        return {"f": "abrir_tela", "tela": j["tela"]}
+    if fn == "tema" and j.get("modo") in ("claro", "escuro", "auto"):
+        return {"f": "tema", "modo": j["modo"]}
+    if fn == "voz_mapa" and j.get("modo") in ("normal", "menos", "alertas", "mudo"):
+        return {"f": "voz_mapa", "modo": j["modo"]}
+    return None
+
+def cop_ia(texto, f, timeout=45):
+    sistema = ("Você é o copiloto do Toyota Etios, falando em português do Brasil, dentro do carro. "
+               "Responda em 1 ou 2 frases curtas, faladas, sem listas nem emojis. Use só os fatos abaixo quando falar do carro, rota, agenda ou gastos; "
+               "se o fato não estiver lá, diga que não sabe. Não invente números. Você não muda rota nem manda mensagens. "
+               "Fatos agora: " + json.dumps(f, ensure_ascii=False))
+    corpo = json.dumps({"model": IA_MODELO, "stream": False, "keep_alive": "3m",
+                        "options": {"num_predict": 70, "temperature": 0.3},
+                        "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": texto[:300]}]}).encode()
+    req = urllib.request.Request(IA_URL, data=corpo, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        out = json.loads(r.read())
+    txt = re.sub(r"[*#_`]", "", (out.get("message") or {}).get("content") or "").strip()
+    return re.sub(r"\s+", " ", txt)[:400]
+
+def cop_tts(texto):
+    corpo = json.dumps({"model": "kokoro", "input": texto[:400], "voice": FALA_VOZ, "response_format": "mp3", "speed": 1.05}).encode()
+    req = urllib.request.Request(FALA_URL, data=corpo, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        return r.read(3_000_000)
+
+def cop_mem():
+    try:
+        with open("/proc/meminfo") as fh:
+            m = {l.split(":")[0]: int(l.split()[1]) for l in fh}
+        return {"livre_mb": m.get("MemAvailable", 0) // 1024, "swap_usado_mb": (m.get("SwapTotal", 0) - m.get("SwapFree", 0)) // 1024}
+    except Exception:
+        return {}
+
+def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=True):
+    """Pipeline completo. Devolve dict com texto, resposta, fonte e tempos (s)."""
+    agora = time.time()
+    while COP_HIST and agora - COP_HIST[0] > 60:
+        COP_HIST.popleft()
+    if len(COP_HIST) >= 8:
+        return {"ok": False, "erro": "muitas perguntas; espere um minuto"}
+    if not COP_LOCK.acquire(timeout=5):
+        return {"ok": False, "erro": "copiloto ocupado"}
+    COP_HIST.append(agora)
+    T = {}
+    try:
+        if audio:
+            t = time.time()
+            try:
+                texto = cop_stt(audio, ctype)
+            except Exception as e:
+                return {"ok": False, "erro": "não consegui entender o áudio (" + type(e).__name__ + ")", "tempos": {"stt": round(time.time() - t, 2)}}
+            T["stt"] = round(time.time() - t, 2)
+            COP_AQUECIDO["t"] = time.time()
+        texto = (texto or "").strip()[:300]
+        if not texto:
+            return {"ok": False, "erro": "não ouvi nada", "tempos": T}
+        t = time.time(); f = cop_contexto(h, perfil, ctx or {}); T["contexto"] = round(time.time() - t, 2)
+        t = time.time(); acao = None; fonte = "regra"
+        fr = cop_ferramenta(texto, f)
+        if fr is not None:
+            resp, acao = fr; fonte = "ferramenta"
+        else:
+            resp = cop_regras(texto, f)
+        if resp is None and re.match(r"^(por favor |copiloto )?(me |nos )?(leva|leve|abre|abra|muda|mude|coloca|coloque|toca|toque|procura|procure|pausa|pule|mostra|mostre|vai|va|quero ir|preciso ir|deixa|desliga|liga|volta|encerra|cancela)\b", _sem_acento(texto)):
+            try:
+                c = cop_classifica(texto)
+            except Exception:
+                c = None
+            if isinstance(c, str):
+                acao, resp = _acao_destino(c, f)
+                if acao and acao.get("f") == "navegar":
+                    acao["confirmar"] = True
+                fonte = "ferramenta-ia"
+            elif c:
+                acao = c; resp = {"cancelar_rota": "Encerrar a rota?", "postos": "Vou procurar postos."}.get(c["f"], "")
+                if c["f"] == "cancelar_rota":
+                    acao["confirmar"] = True
+                fonte = "ferramenta-ia"
+        if resp is None:
+            fonte = "ia"
+            try:
+                resp = cop_ia(texto, f)
+            except Exception as e:
+                resp = ""; fonte = "falhou:" + type(e).__name__
+            if not resp:
+                resp = "Não consegui responder agora."
+        T["resposta"] = round(time.time() - t, 2)
+        b64 = None
+        if com_voz and resp:
+            t = time.time()
+            try:
+                import base64
+                b64 = base64.b64encode(cop_tts(resp)).decode()
+            except Exception:
+                b64 = None
+            T["voz"] = round(time.time() - t, 2)
+        T["total"] = round(time.time() - agora, 2)
+        mem = cop_mem()
+        COP_TEMPOS.append({"t": int(agora), "fonte": fonte, **T})
+        print(f"copiloto: fonte={fonte} tempos={T} mem={mem}", flush=True)
+        if acao:
+            print("copiloto: acao=" + json.dumps(acao, ensure_ascii=False)[:200], flush=True)
+        return {"ok": True, "texto": texto, "resposta": resp, "fonte": fonte, "tempos": T, "mem": mem, "audio": b64, "acao": acao}
+    finally:
+        COP_LOCK.release()
+
+COP_EST = {"t": 0, "r": None}
+def cop_estado():
+    """Para o ícone do Copiloto: voz (Whisper) e IA (Ollama) respondem? A IA já está carregada? Guarda 20 s."""
+    if COP_EST["r"] and time.time() - COP_EST["t"] < 3:
+        return COP_EST["r"]
+    r = {"voz": False, "ia": False, "ia_pronta": False}
+    try:
+        urllib.request.urlopen(STT_URL.split("/v1/")[0] + "/health", timeout=3).read(); r["voz"] = True
+    except Exception:
+        pass
+    try:
+        ps = json.loads(urllib.request.urlopen(IA_URL.replace("/api/chat", "/api/ps"), timeout=3).read())
+        r["ia"] = True
+        r["ia_pronta"] = any((m.get("name") or "").startswith(IA_MODELO.split(":")[0]) for m in ps.get("models", []))
+    except Exception:
+        pass
+    COP_EST.update(t=time.time(), r=r)
+    return r
+
+def cop_novo_codigo(perfil):
+    agora = time.time()
+    for c in [c for c, v in COP_COD.items() if v["exp"] < agora]:
+        COP_COD.pop(c, None)
+    c = "".join(AG_ALFA[b % len(AG_ALFA)] for b in os.urandom(8))
+    COP_COD[c] = {"perfil": perfil, "exp": agora + 600, "n": 0}
+    return c
+
+def cop_codigo_valido(c):
+    agora = time.time()
+    while AG_FALHAS and AG_FALHAS[0] < agora - 600:
+        AG_FALHAS.popleft()
+    if len(AG_FALHAS) >= 20:
+        return None
+    v = COP_COD.get((c or "").upper())
+    if not v or v["exp"] < agora or v["n"] >= 25:
+        AG_FALHAS.append(agora)
+        return None
+    return v
+
+COP_PAGINA = """<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste do Copiloto</title>
+<style>body{font-family:-apple-system,Roboto,sans-serif;background:#111;color:#f2f2f2;margin:0;padding:20px;max-width:560px}h1{font-size:22px}
+.b{display:block;width:100%;border:0;border-radius:18px;padding:22px;font-size:21px;font-weight:700;margin:14px 0;color:#fff;background:#0a84ff}.b.rec{background:#ff453a}
+.c{background:#1c1c1e;border-radius:14px;padding:14px;margin:10px 0;font-size:17px;line-height:1.4}.s{color:#999;font-size:14px}input{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border-radius:12px;border:0;margin-top:6px}</style></head><body>
+<h1>Teste do Copiloto do Etios</h1><div class="s" id="val">Este link vale por 10 minutos.</div>
+<button class="b" id="gr">🎤 Toque para falar</button>
+<div class="s">Ou escreva a pergunta:</div><input id="tx" placeholder="Ex.: preciso abastecer?"><button class="b" id="en" style="background:#2c2c2e">Perguntar</button>
+<div class="c"><div class="s">Você disse</div><div id="ou">—</div></div><div class="c"><div class="s">Resposta <span id="fo"></span></div><div id="re">—</div></div>
+<div class="c s" id="tm">Tempos aparecem aqui.</div><audio id="au" controls style="width:100%"></audio>
+<script>
+var C=location.pathname.split('/')[2],rec=null,ped=[],ini=0;
+fetch('/copiloto/'+C+'/aquecer',{method:'POST'}).then(function(r){if(r.status!==200)document.getElementById('val').textContent='Link vencido ou inválido. Gere outro no painel.';});
+function mostra(r){var T=r.tempos||{};document.getElementById('ou').textContent=r.texto||'—';document.getElementById('re').textContent=r.ok?r.resposta:('Erro: '+r.erro);document.getElementById('fo').textContent=r.fonte?'('+(r.fonte==='ia'?'IA local':r.fonte==='regra'?'resposta rápida':r.fonte)+')':'';
+ document.getElementById('tm').textContent='Entender a fala: '+(T.stt!=null?T.stt+' s':'—')+' · Resposta: '+(T.resposta!=null?T.resposta+' s':'—')+' · Voz: '+(T.voz!=null?T.voz+' s':'—')+' · Total no homelab: '+(T.total!=null?T.total+' s':'—')+(r.mem&&r.mem.livre_mb?' · RAM livre: '+(r.mem.livre_mb/1024).toFixed(1)+' GB':'')+' · ida e volta: '+((Date.now()-ini)/1000).toFixed(1)+' s';
+ if(r.audio){var a=document.getElementById('au');a.src='data:audio/mpeg;base64,'+r.audio;a.play().catch(function(){});}}
+function envia(corpo,tipo){ini=Date.now();document.getElementById('re').textContent='Pensando…';document.getElementById('tm').textContent='Na primeira vez pode demorar até 2 minutos (o reconhecimento de voz acorda).';
+ fetch('/copiloto/'+C+'/pergunta',{method:'POST',headers:{'Content-Type':tipo},body:corpo}).then(function(r){return r.json();}).then(mostra).catch(function(e){document.getElementById('re').textContent='Falhou: '+e;});}
+document.getElementById('en').onclick=function(){var t=document.getElementById('tx').value.trim();if(t)envia(JSON.stringify({texto:t}),'application/json');};
+document.getElementById('gr').onclick=function(){var b=this;if(rec){rec.stop();return;}
+ navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){ped=[];rec=new MediaRecorder(st);rec.ondataavailable=function(e){if(e.data.size)ped.push(e.data);};
+  rec.onstop=function(){st.getTracks().forEach(function(t){t.stop();});var tp=rec.mimeType||'audio/webm';rec=null;b.className='b';b.textContent='🎤 Toque para falar';envia(new Blob(ped,{type:tp}),tp.split(';')[0]);};
+  rec.start();b.className='b rec';b.textContent='⏹ Toque para enviar';setTimeout(function(){if(rec)rec.stop();},12000);}).catch(function(e){alert('Sem acesso ao microfone: '+e.name);});};
+</script></body></html>"""
+
+
+# ---------- cache de ladrilhos em disco (o servidor de mapas leva 0,1 a 2,7 s para desenhar cada um) ----------
+TILE_CACHE = os.path.join(os.path.dirname(DB), "ladrilhos")
+TILE_CACHE_MAX = 6000            # ~200 MB; apaga os mais antigos quando passa
+TILE_ESCRITAS = {"n": 0}
+PREAQ = {"rodando": False, "feitos": 0}
+
+def tile_bytes(z, x, y, escuro):
+    """(bytes, 'disco'|'render') ou (None, erro). y vem como '123.png'."""
+    yy = int(str(y).split(".")[0])
+    arq = os.path.join(TILE_CACHE, "e" if escuro else "c", str(z), str(x), f"{yy}.png")
+    try:
+        with open(arq, "rb") as f:
+            b = f.read()
+        if len(b) > 60:
+            return b, "disco"
+    except OSError:
+        pass
+    try:
+        with urllib.request.urlopen(f"{TILES_ESCURO if escuro else TILES}/{z}/{x}/{yy}.png", timeout=15) as r:
+            b = r.read()
+    except Exception:
+        return None, "erro"
+    try:
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        tmp = arq + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(b)
+        os.replace(tmp, arq)
+        TILE_ESCRITAS["n"] += 1
+        if TILE_ESCRITAS["n"] % 300 == 0:
+            threading.Thread(target=tile_poda, daemon=True).start()
+    except OSError:
+        pass
+    return b, "render"
+
+def tile_poda():
+    try:
+        L = []
+        for raiz, _, arqs in os.walk(TILE_CACHE):
+            for a in arqs:
+                if a.endswith(".png"):
+                    c = os.path.join(raiz, a)
+                    L.append((os.path.getmtime(c), c))
+        if len(L) > TILE_CACHE_MAX:
+            L.sort()
+            for _, c in L[:len(L) - TILE_CACHE_MAX + 500]:
+                os.remove(c)
+    except OSError:
+        pass
+
+def _tile_xy(lat, lon, z):
+    n = 2 ** z
+    x = int((lon + 180) / 360 * n)
+    la = math.radians(lat)
+    y = int((1 - math.log(math.tan(la) + 1 / math.cos(la)) / math.pi) / 2 * n)
+    return x, y
+
+def preaquece_rota(pontos, escuro, z=16, raio=2):
+    """Ao criar a rota: desenha e guarda os ladrilhos ao longo do caminho (2 de cada vez, sem pressa).
+    Passa pelo endereço público para a Cloudflare também guardar perto do celular."""
+    if PREAQ["rodando"] or not pontos:
+        return
+    vistos, fila = set(), []
+    for la, lo in pontos[::2]:
+        cx, cy = _tile_xy(la, lo, z)
+        for dx in range(-raio, raio + 1):
+            for dy in range(-raio, raio + 1):
+                k = (cx + dx, cy + dy)
+                if k not in vistos:
+                    vistos.add(k); fila.append(k)
+    fila = fila[:700]
+    base = os.environ.get("CARRO_BASE", "https://seu-dominio.exemplo")
+    def trab():
+        PREAQ["rodando"] = True
+        t0, novos = time.time(), 0
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            def um(k):
+                arq = os.path.join(TILE_CACHE, "e" if escuro else "c", str(z), str(k[0]), f"{k[1]}.png")
+                ja = os.path.exists(arq)
+                try:
+                    u = f"{base}/{TOKEN}/v3/{'mapa-escuro' if escuro else 'mapa'}/{z}/{k[0]}/{k[1]}.png"
+                    urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "etios-preaquece"}), timeout=20).read()
+                except Exception:
+                    tile_bytes(z, k[0], f"{k[1]}.png", escuro)
+                return 0 if ja else 1
+            with ThreadPoolExecutor(2) as ex:
+                novos = sum(ex.map(um, fila))
+        finally:
+            PREAQ["rodando"] = False
+            PREAQ["feitos"] += len(fila)
+            print(f"mapa: preaqueci {len(fila)} ladrilhos da rota ({novos} novos) em {time.time()-t0:.0f}s", flush=True)
+    threading.Thread(target=trab, daemon=True).start()
+
+
+# ===== página "Atualizar o app": versão publicada, botão de download e notas de cada versão =====
+def notas_versoes():
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "notas-versoes.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"publicada": "", "versoes": []}
+
+def _vnum(v):
+    m = re.match(r"(\d+)\.(\d+)", v or "")
+    return int(m.group(1)) * 1000 + int(m.group(2)) if m else 0
+
+def pagina_atualizar(inst, tema):
+    d = notas_versoes()
+    pub = d.get("publicada", "")
+    vs = [x for x in d.get("versoes", []) if _vnum(x.get("v")) <= _vnum(pub)]
+    e = html.escape
+    inst = re.sub(r"[^0-9.]", "", inst or "")[:8]
+    nova = inst and _vnum(inst) < _vnum(pub)
+    if not inst:
+        estado = "Versão disponível: <b>%s</b>" % e(pub)
+    elif nova:
+        estado = "Você tem a <b>%s</b>. A <b>%s</b> já está disponível." % (e(inst), e(pub))
+    else:
+        estado = "Você já está na versão mais nova: <b>%s</b>." % e(inst)
+    hist = ""
+    for x in vs:
+        atual = x.get("v") == pub
+        hist += ('<li class="v%s"><div class="vh"><b>%s</b>%s%s</div><ul>%s</ul></li>' % (
+            " atual" if atual else "", e(x.get("v", "")),
+            ('<span class="data">%s</span>' % e(x["data"])) if x.get("data") else "",
+            '<span class="tag">disponível</span>' if atual else ('<span class="tag inst">instalada</span>' if inst and x.get("v") == inst else ""),
+            "".join("<li>%s</li>" % e(n) for n in x.get("notas", []))))
+    claro = "claro" if tema == "claro" else ""
+    return """<!DOCTYPE html><html lang="pt-BR" class="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atualizar o app do Etios</title><style>
+:root{--bg:#0b0b0c;--c:#161618;--c2:#26262b;--t:#f5f5f7;--t2:#a1a1a6;--az:#0a84ff;--vd:#30d158}
+html.claro{--bg:#f2f2f7;--c:#fff;--c2:#e5e5ea;--t:#111114;--t2:#55565c;--az:#0062e0;--vd:#1f9e47}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%%}
+main{max-width:760px;margin:0 auto;padding:24px 18px 40px}
+.top{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;gap:14px}
+.ic{width:56px;height:56px;border-radius:16px;background:var(--az);display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;-webkit-flex:none;flex:none}
+h1{font-size:28px;margin:0}.sub{color:var(--t2);font-size:16px;margin-top:2px}
+.card{background:var(--c);border-radius:20px;padding:20px 22px;margin-top:16px}
+.est{font-size:20px;line-height:1.35}
+.bt{display:block;text-align:center;background:var(--az);color:#fff;text-decoration:none;font-size:22px;font-weight:700;border-radius:18px;padding:20px 0;margin-top:16px}
+ol{margin:12px 0 0;padding-left:24px;font-size:17px;line-height:1.55;color:var(--t2)}ol b{color:var(--t)}
+h2{font-size:15px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--t2);margin:26px 4px 0}
+.hist{list-style:none;margin:0;padding:0}.hist>li{background:var(--c);border-radius:16px;padding:14px 18px;margin-top:10px}
+.hist>li.atual{box-shadow:0 0 0 2px var(--az)}
+.vh{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;gap:10px;font-size:19px}
+.data{color:var(--t2);font-size:14px}.tag{margin-left:auto;font-size:13px;font-weight:700;color:#fff;background:var(--az);border-radius:10px;padding:3px 10px}.tag.inst{background:var(--c2);color:var(--t)}
+.hist ul{margin:8px 0 0;padding-left:20px;color:var(--t2);font-size:16px;line-height:1.5}
+</style></head><body><main>
+<div class="top"><span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></span><div><h1>App do Etios</h1><div class="sub">leitura do carro, voz e mídia na central</div></div></div>
+<div class="card"><div class="est">%s</div>
+<a class="bt" href="app.apk">Baixar o app %s</a>
+<ol><li>Toque em <b>Baixar</b>. Se aparecer, toque em <b>Fazer o download novamente</b>.</li><li>Abra o arquivo baixado (o mais novo).</li><li>Toque em <b>Instalar</b>: ele instala por cima, sem perder nada.</li><li>Abra o <b>Etios</b> de novo.</li></ol></div>
+<h2>O que mudou em cada versão</h2><ul class="hist">%s</ul>
+</main></body></html>""" % (claro, estado, e(pub), hist)
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *a):  # não loga o token
+        pass
+
+    def send(self, code, body, ctype="text/plain; charset=utf-8"):
+        b = body.encode() if isinstance(body, str) else body
+        zip_ok = len(b) > 600 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if zip_ok:
+            b = gzip.compress(b, 6)
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        if zip_ok:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        partes = [p for p in u.path.split("/") if p]
+        if partes == ["health"]:
+            return self.send(200, "ok")
+        if partes == ["health", "mapa"]:
+            cod, est = saude_mapa()
+            return self.send(cod, json.dumps(est), "application/json")
+        if len(partes) == 2 and partes[0] == "torque" and ok_token(partes[1]):
+            q = dict(parse_qsl(u.query))
+            dados = {k: v for k, v in q.items() if k.startswith("k")}
+            print(f"torque: {len(dados)} sensores, sessao={q.get('session','')}, chaves={sorted(q)[:12]}", flush=True)
+            if dados:
+                marca_uso("obd")
+                with db() as c:
+                    c.execute("INSERT INTO leituras (recebido, sessao, dados) VALUES (?,?,?)",
+                              (time.time(), q.get("session", ""), json.dumps(dados)))
+            return self.send(200, "OK!")
+        if len(partes) == 2 and partes[1] in ("api", "ultima") and ok_token(partes[0]):
+            return self.send(200, json.dumps(self.ultimo()), "application/json")
+        if len(partes) == 2 and partes[1] == "versao" and ok_token(partes[0]):
+            import hashlib
+            with open(os.path.join(os.path.dirname(__file__), "painel.html"), "rb") as f:
+                return self.send(200, json.dumps({"versao": hashlib.sha1(f.read()).hexdigest()[:12]}), "application/json")
+        if len(partes) == 2 and partes[1] == "atualizar" and ok_token(partes[0]):
+            return self.send(200, pagina_atualizar(dict(parse_qsl(u.query)).get("v", ""), dict(parse_qsl(u.query)).get("tema", "")), "text/html; charset=utf-8")
+        if len(partes) == 2 and partes[1] == "app-versao" and ok_token(partes[0]):
+            return self.send(200, json.dumps({"versao": notas_versoes().get("publicada", "")}), "application/json")
+        if len(partes) == 2 and partes[1] == "app.apk" and ok_token(partes[0]):
+            caminho = os.path.join(os.path.dirname(__file__), "etios.apk")
+            if not os.path.exists(caminho):
+                return self.send(404, "sem apk")
+            with open(caminho, "rb") as f:
+                b = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.android.package-archive")
+            self.send_header("Content-Disposition", 'attachment; filename="etios.apk"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        if len(partes) >= 2 and partes[1] == "v3" and ok_token(partes[0]):
+            return self.v3(partes[2:])
+        if len(partes) == 2 and partes[1] == "simples" and ok_token(partes[0]):
+            return self.send(200, self.tela(), "text/html; charset=utf-8")
+        if len(partes) == 2 and partes[0] == "agenda":
+            return self.pagina_agenda(partes[1])
+        if len(partes) == 2 and partes[0] == "copiloto":
+            if not cop_codigo_valido(partes[1]):
+                return self.send(404, "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;background:#111;color:#eee;padding:24px'>Link vencido ou inválido. Gere outro no painel do carro.", "text/html; charset=utf-8")
+            return self.send(200, COP_PAGINA, "text/html; charset=utf-8")
+        if len(partes) == 1 and ok_token(partes[0]):
+            with open(os.path.join(os.path.dirname(__file__), "painel.html"), encoding="utf-8") as f:
+                return self.send(200, f.read(), "text/html; charset=utf-8")
+        return self.send(404, "não encontrado")
+
+    def pagina_agenda(self, codigo, msg=None, pronto=False):
+        v, erro = codigo_valido(codigo)
+        css = ("<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
+               "<style>body{font:17px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:22px;max-width:640px}"
+               "h1{font-size:24px;margin:0 0 6px}.s{color:#a1a1a6;font-size:15px}ol{padding-left:22px}li{margin-bottom:8px}"
+               "textarea{width:100%;box-sizing:border-box;min-height:120px;font:15px monospace;background:#1c1c1e;color:#fff;border:1px solid #3a3a3c;border-radius:12px;padding:12px}"
+               "button{width:100%;margin-top:14px;padding:16px;font-size:19px;font-weight:700;border:0;border-radius:14px;background:#0a84ff;color:#fff}"
+               ".e{background:#3a1d1d;color:#ffb4ab;padding:12px;border-radius:12px;margin:12px 0}.b{background:#1c1c1e;border-radius:14px;padding:14px 16px;margin:14px 0}"
+               "label{display:block;margin-top:12px;font-size:16px}</style>")
+        if pronto:
+            return self.send(200, "<!doctype html><meta charset='utf-8'><title>Agenda conectada</title>" + css +
+                             "<h1>Pronto! Agenda conectada.</h1><p>Ela aparece na central em alguns segundos. Pode fechar esta página.</p>"
+                             "<p class='s'>Este link já foi usado e não vale mais.</p>", "text/html; charset=utf-8")
+        if not v:
+            return self.send(429 if erro == "bloqueado" else 404, "<!doctype html><meta charset='utf-8'><title>Link expirado</title>" + css +
+                             "<h1>" + ("Muitas tentativas" if erro == "bloqueado" else "Link expirado ou já usado") + "</h1>"
+                             "<p>Gere um novo QR code na central: Ajustes → Conexões → Agenda.</p>", "text/html; charset=utf-8")
+        ja = len(urls_agenda(v["perfil"])[0]) if urls_agenda(v["perfil"])[1] == "painel" else 0
+        resta = max(1, int((v["exp"] - time.time()) // 60))
+        nome = html.escape(v["nome"] or "este perfil")
+        corpo = ("<!doctype html><meta charset='utf-8'><title>Conectar agenda</title>" + css +
+                 "<h1>Agenda de " + nome + "</h1><div class='s'>Painel do Etios · este link vale mais " + str(resta) + " min e só uma vez</div>" +
+                 ("<div class='e'>" + html.escape(msg) + "</div>" if msg else "") +
+                 "<div class='b'><b>Onde pegar o endereço no Google Agenda</b><ol>"
+                 "<li>Abra <b>calendar.google.com</b> no computador. No celular, abra no navegador e ative <b>“Versão para computador”</b> (o app do Google Agenda não mostra esse endereço).</li>"
+                 "<li>Engrenagem ⚙ → <b>Configurações</b> → à esquerda, clique na sua agenda → <b>Integrar agenda</b>.</li>"
+                 "<li>Copie o <b>Endereço secreto no formato iCal</b> (termina em <b>.ics</b>) e cole abaixo.</li></ol>"
+                 "<div class='s'>Esse endereço deixa ler a sua agenda. Ele fica só no homelab e a central nunca o mostra. Outlook e iCloud também funcionam (endereço .ics ou webcal://).</div></div>"
+                 "<form method='post'><textarea name='urls' placeholder='https://calendar.google.com/calendar/ical/.../basic.ics' autocomplete='off' autocapitalize='off' spellcheck='false'></textarea>"
+                 "<div class='s'>Pode colar até 5 endereços, um por linha (por exemplo, a sua agenda e a da família).</div>" +
+                 ("<label><input type='checkbox' name='somar' value='1'> Manter as " + str(ja) + " agenda(s) que já estão conectadas e somar estas</label>" if ja else "") +
+                 "<button type='submit'>Conectar agenda</button></form>")
+        return self.send(200, corpo, "text/html; charset=utf-8")
+
+    def salva_agenda_pagina(self, codigo):
+        v, erro = codigo_valido(codigo)
+        if not v:
+            return self.pagina_agenda(codigo)
+        try:
+            n = min(int(self.headers.get("Content-Length", 0)), 8192)
+            form = dict(parse_qsl(self.rfile.read(n).decode("utf-8", "replace")))
+        except ValueError:
+            form = {}
+        urls = limpa_urls(form.get("urls"))
+        if not urls:
+            return self.pagina_agenda(codigo, "Não encontrei um endereço válido. Ele começa com https:// e termina em .ics.")
+        ruins = [i + 1 for i, u in enumerate(urls) if not testa_ical(u)]
+        if ruins:
+            return self.pagina_agenda(codigo, ("O endereço" if len(urls) == 1 else "O endereço nº " + ", ".join(map(str, ruins))) +
+                                      " não respondeu como agenda. Confira se copiou o “Endereço secreto no formato iCal” inteiro.")
+        with AGENDA_LOCK:
+            A = ler_agendas()
+            antes = (A.get(v["perfil"]) or {}).get("urls", []) if form.get("somar") else []
+            A[v["perfil"]] = {"urls": (antes + [u for u in urls if u not in antes])[:5], "salvo": int(time.time())}
+            grava_agendas(A)
+        AG_COD.pop(codigo.upper(), None)
+        print("agenda: perfil %s conectou %d agenda(s)" % (v["perfil"], len(urls)), flush=True)
+        return self.pagina_agenda(codigo, pronto=True)
+
+    def do_POST(self):
+        partes = [p for p in urlparse(self.path).path.split("/") if p]
+        if len(partes) == 3 and partes[1] == "v3" and partes[2] == "log" and ok_token(partes[0]):
+            return self.grava_log()
+        if len(partes) == 3 and partes[1] == "v3" and partes[2] == "diag-mapa" and ok_token(partes[0]):
+            return self.v3(["diag-mapa"])
+        if len(partes) == 2 and partes[0] == "agenda":
+            return self.salva_agenda_pagina(partes[1])
+        if len(partes) == 3 and partes[0] == "copiloto" and partes[2] in ("aquecer", "pergunta"):
+            v = cop_codigo_valido(partes[1])
+            if not v:
+                return self.send(404, json.dumps({"ok": False, "erro": "link vencido"}), "application/json")
+            if partes[2] == "aquecer":
+                cop_aquecer()
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            v["n"] += 1
+            return self.copiloto_req(v["perfil"])
+        if len(partes) == 4 and partes[1] == "v3" and partes[2] == "copiloto" and ok_token(partes[0]):
+            q = dict(parse_qsl(urlparse(self.path).query))
+            if partes[3] == "aquecer":
+                return self.send(200, json.dumps({"ok": True, "aqueceu": cop_aquecer()}), "application/json")
+            if partes[3] == "codigo":
+                try:
+                    n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                    j = json.loads(self.rfile.read(n) or b"{}")
+                except ValueError:
+                    j = {}
+                pf = id_perfil(j.get("perfil"))
+                c = cop_novo_codigo(pf)
+                base = str(j.get("base") or "")
+                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else "https://seu-dominio.exemplo"
+                link = base + "/copiloto/" + c
+                return self.send(200, json.dumps({"codigo": c, "link": link, "qr": qr_svg(link, 6), "validade": 600}), "application/json")
+            if partes[3] == "pergunta":
+                return self.copiloto_req(id_perfil(q.get("perfil")), q.get("ctx"))
+            return self.send(404, "não encontrado")
+        if len(partes) == 4 and partes[1] == "v3" and partes[2] == "agenda" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                q = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, "json inválido")
+            pf = id_perfil(q.get("perfil"))
+            if pf == "manob":
+                return self.send(400, "manobrista não tem agenda")
+            if partes[3] == "codigo":
+                c = novo_codigo(pf, str(q.get("nome") or ""))
+                base = str(q.get("base") or "")
+                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else "https://seu-dominio.exemplo"
+                link = base + "/agenda/" + c
+                return self.send(200, json.dumps({"codigo": c, "link": link, "qr": qr_svg(link, 7), "validade": 600}), "application/json")
+            if partes[3] == "remover":
+                with AGENDA_LOCK:
+                    A = ler_agendas()
+                    A.pop(pf, None)
+                    grava_agendas(A)
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            return self.send(404, "não encontrado")
+        if partes[2:] == ["ajustes"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 4096)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, "json inválido")
+            a = ler_ajustes()
+            for k, lo, hi in (("tanque", 20, 120), ("etanol", 1, 20), ("gasolina", 1, 20)):
+                if k in novo:
+                    v = num(novo[k])
+                    if v is not None and lo <= v <= hi:
+                        a[k] = round(v, 2)
+            if novo.get("combustivel") in ("etanol", "gasolina"):
+                a["combustivel"] = novo["combustivel"]
+            if "kml_ref" in novo:
+                v = num(novo["kml_ref"])
+                a["kml_ref"] = round(v, 1) if v is not None and 3 <= v <= 30 else None
+            tmp = AJUSTES + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(a, f)
+            os.replace(tmp, AJUSTES)
+            return self.send(200, json.dumps(a), "application/json")
+        if partes[2:] == ["abasteci"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, "json inválido")
+            atual = estado_tanque(forcar=True)
+            cap = atual["capacidade"]
+            antes = atual["pct"] if atual["pct"] is not None else 0
+            litros, pct = num(novo.get("litros")), num(novo.get("pct"))
+            if novo.get("cheio"):
+                pct = 100.0
+            if litros is not None and not (0 < litros <= 150):
+                return self.send(400, "litros fora da faixa")
+            if pct is None and litros is None:
+                return self.send(400, "informe tanque cheio ou litros")
+            if pct is None:
+                pct = min(100.0, antes + litros / cap * 100)
+            pct = max(0.0, min(100.0, pct))
+            T = ler_tanque()
+            T.setdefault("refs", []).append({"t": time.time(), "pct": round(pct, 1), "fonte": "manual", "litros": litros, "antes": round(antes, 1)})
+            # calibração: com litros e o nível final (ou tanque cheio), dá para calcular o tamanho real do tanque
+            if litros is not None and (novo.get("cheio") or num(novo.get("pct")) is not None) and pct - antes >= 15:
+                T.setdefault("calib", []).append({"t": time.time(), "tanque": round(litros / ((pct - antes) / 100), 1)})
+            grava_tanque(T)
+            return self.send(200, json.dumps(estado_tanque(forcar=True)), "application/json")
+        if partes[2:] == ["manutencao"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, "json inválido")
+            M = ler_manut()
+            acao = novo.get("acao")
+            if acao == "odo":
+                km = num(novo.get("km"))
+                if km is None or not (0 <= km <= 2000000):
+                    return self.send(400, "odômetro inválido")
+                M["odo"] = {"km": round(km), "t": time.time()}
+            elif acao in ("feito", "km"):
+                it = next((x for x in M.get("itens", []) if x.get("id") == novo.get("id")), None)
+                if not it:
+                    return self.send(400, "item não encontrado")
+                if acao == "feito":
+                    atual = estado_manut()["odometro"]
+                    it["km"], it["data"] = atual, time.time()
+                else:
+                    km = num(novo.get("km"))
+                    if km is None or not (0 <= km <= 2000000):
+                        return self.send(400, "km inválido")
+                    it["km"] = round(km)
+                    it["data"] = it.get("data") or None
+            else:
+                return self.send(400, "ação desconhecida")
+            grava_manut(M)
+            return self.send(200, json.dumps(estado_manut()), "application/json")
+        if partes[2:] == ["destino"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 2048)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, "json inválido")
+            lat, lon = num(novo.get("lat")), num(novo.get("lon"))
+            nome = str(novo.get("nome") or "")[:120]
+            if lat is None or lon is None or not nome:
+                return self.send(400, "destino incompleto")
+            L = ler_destinos()[-199:]
+            L.append({"t": time.time(), "nome": nome, "lat": round(lat, 5), "lon": round(lon, 5)})
+            tmp = DESTINOS + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(L, f)
+            os.replace(tmp, DESTINOS)
+            return self.send(200, json.dumps({"ok": True}), "application/json")
+        return self.send(404, "não encontrado")
+
+    def v3(self, resto):
+        """Painel v3: tela nova em caminho separado; o painel atual continua em / e /simples."""
+        aqui = os.path.dirname(__file__)
+        if resto == ["mapa", "acordar"]:
+            marca_uso("acordar")
+            return self.send(200, json.dumps({"ok": True}), "application/json")
+        if resto == ["diag-mapa"] and self.command == "POST":
+            # resumo do mapa enviado pela central a cada 2 min ao dirigir: só números, só no log
+            try:
+                n = min(int(self.headers.get("Content-Length", 0) or 0), 2048)
+                j = json.loads(self.rfile.read(n) or b"{}")
+                campos = {k: j[k] for k in ("v", "app", "leve", "plano", "fps", "fpsMin", "ok", "erro", "lentos", "semPos", "trocaCena", "saltos", "heap") if k in j and isinstance(j[k], (int, float, str, bool)) and len(str(j[k])) < 40}
+                print("diag-mapa: " + json.dumps(campos, ensure_ascii=False), flush=True)
+            except Exception:
+                pass
+            return self.send(200, json.dumps({"ok": True}), "application/json")
+        if not resto:
+            marca_uso("painel")
+            with open(os.path.join(aqui, "painel3.html"), encoding="utf-8") as f:
+                return self.send(200, f.read(), "text/html; charset=utf-8")
+        if resto == ["copiloto", "estado"]:
+            return self.send(200, json.dumps(cop_estado()), "application/json")
+        if resto == ["versao"]:
+            import hashlib
+            with open(os.path.join(aqui, "painel3.html"), "rb") as f:
+                return self.send(200, json.dumps({"versao": hashlib.sha1(f.read()).hexdigest()[:12]}), "application/json")
+        if resto == ["ajustes"]:
+            return self.send(200, json.dumps(ler_ajustes()), "application/json")
+        if resto == ["manutencao"]:
+            return self.send(200, json.dumps(estado_manut()), "application/json")
+        if resto == ["clima"]:
+            return self.send(200, json.dumps(estado_clima()), "application/json")
+        if resto == ["agenda"]:
+            q = dict(parse_qsl(urlparse(self.path).query))
+            return self.send(200, json.dumps(estado_agenda(q.get("perfil") or "p1")), "application/json")
+        if resto == ["postos"]:
+            q = dict(parse_qsl(urlparse(self.path).query))
+            return self.send(200, json.dumps(self.postos(num(q.get("lat")), num(q.get("lon")), max(1000, min(10000, num(q.get("raio")) or 4000)))), "application/json")
+        if resto == ["viagem"]:
+            q = dict(parse_qsl(urlparse(self.path).query))
+            return self.send(200, json.dumps(self.percurso(q.get("sessao") or "")), "application/json")
+        if resto == ["trilha"]:
+            q = dict(parse_qsl(urlparse(self.path).query))
+            return self.send(200, json.dumps(self.trilha(num(q.get("desde")), q.get("sessao"))), "application/json")
+        if len(resto) == 4 and resto[0] in ("mapa", "mapa-escuro") and all(re.fullmatch(r"\d+", x) for x in resto[1:3]) and re.fullmatch(r"\d+\.png", resto[3]):
+            return self.tile(resto[1], resto[2], resto[3], resto[0] == "mapa-escuro")
+        q = dict(parse_qsl(urlparse(self.path).query))
+        if resto == ["busca"]:
+            return self.send(200, json.dumps(self.busca(q.get("q", ""), num(q.get("lat")), num(q.get("lon")))), "application/json")
+        if resto == ["ferramentas"]:
+            return self.send(200, json.dumps({"ferramentas": FERRAMENTAS}, ensure_ascii=False), "application/json")
+        if resto == ["consumo"]:
+            return self.send(200, json.dumps(self.consumo()), "application/json")
+        if resto == ["tanque"]:
+            try:
+                return self.send(200, json.dumps(estado_tanque()), "application/json")
+            except Exception:
+                return self.send(200, json.dumps({"pct": None, "fonte": "sensor"}), "application/json")
+        if resto == ["fala"]:
+            return self.fala(q.get("t", ""))
+        if resto == ["viagens"]:
+            return self.send(200, json.dumps(self.viagens()), "application/json")
+        if resto == ["rota"]:
+            r = self.rota(num(q.get("lat1")), num(q.get("lon1")), num(q.get("lat2")), num(q.get("lon2")), leve=q.get("leve") == "1")
+            if q.get("leve") != "1" and r.get("ok") and r.get("pontos"):
+                preaquece_rota(r["pontos"], q.get("esc") == "1")
+            return self.send(200, json.dumps(r), "application/json")
+        return self.send(404, "não encontrado")
+
+    def tile(self, z, x, y, escuro=False):
+        """Imagem do mapa: do cache em disco do homelab, ou desenhada pelo servidor de mapas e guardada.
+        O navegador e a Cloudflare guardam por 30 dias. Server-Timing diz ao painel quanto tempo foi do servidor."""
+        marca_uso("mapa")
+        t0 = time.time()
+        b, fonte = tile_bytes(int(z), int(x), y, escuro)
+        if b is None:
+            return self.send(502, "mapa indisponível")
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Cache-Control", "public, max-age=2592000, immutable")
+        self.send_header("Server-Timing", f"srv;dur={(time.time()-t0)*1000:.0f};desc={fonte}")
+        self.send_header("Timing-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def busca(self, texto, lat=None, lon=None):
+        """Busca de endereço/lugar no índice de SP. Ordena por relevância e, se der, pela distância do carro.
+        Com número ("Rua X, 135"): usa o endereço exato se o OSM tiver; senão acha a rua e estima o ponto pelos números vizinhos."""
+        marca_uso("busca")
+        abrev = {"r": "rua", "av": "avenida", "avda": "avenida", "al": "alameda", "pca": "praca", "pc": "praca", "pç": "praca", "tv": "travessa", "trav": "travessa", "estr": "estrada", "rod": "rodovia", "lgo": "largo", "lg": "largo", "dr": "doutor", "prof": "professor", "n": "", "no": "", "nº": ""}
+        termos = [abrev.get(t, t) for t in re.findall(r"[0-9a-z]+", sem_acento(texto)) if t]
+        termos = [t for t in termos if t][:8]
+        if not termos or not os.path.exists(BUSCA_DB):
+            return {"itens": [], "pronto": os.path.exists(BUSCA_DB)}
+        numero = next((int(t) for t in reversed(termos) if t.isdigit() and 0 < int(t) < 100000), None)
+        palavras = [t for t in termos if not t.isdigit()]
+        try:
+            c = sqlite3.connect(f"file:{BUSCA_DB}?mode=ro", uri=True, timeout=2)
+            try:
+                rows = c.execute("SELECT nome, tipo, info, lat, lon, rank FROM lugar WHERE lugar MATCH ? ORDER BY rank LIMIT 200", (" ".join(t if t.isdigit() else t + "*" for t in termos),)).fetchall()
+                extra = []
+                if numero is not None and palavras:
+                    ruas = c.execute("SELECT nome, tipo, info, lat, lon, rank FROM lugar WHERE lugar MATCH ? ORDER BY rank LIMIT 200", (" ".join(t + "*" for t in palavras),)).fetchall()
+                    ends = c.execute("SELECT nome, lat, lon FROM lugar WHERE lugar MATCH ? AND tipo = 'endereco' LIMIT 3000", (" ".join(t + "*" for t in palavras),)).fetchall()
+                    extra = self.estima_numero(ruas, ends, numero)
+                    rows = extra + rows + ruas
+            finally:
+                c.close()
+        except sqlite3.Error:
+            return {"itens": [], "pronto": False}
+        itens, vistos = [], set()
+        for nome, tipo, info, la, lo, rank in rows:
+            if tipo.startswith("public_transport:stop_position"):
+                continue
+            chave, chave2 = (round(la, 4), round(lo, 4)), (nome.lower(), round(la, 2), round(lo, 2))
+            if chave in vistos or chave2 in vistos:
+                continue
+            vistos.update((chave, chave2))
+            dist = None
+            if lat is not None and lon is not None:
+                dist = 6371 * math.hypot(math.radians(la - lat), math.radians(lo - lon) * math.cos(math.radians(lat)))
+            if not info and tipo in ("rua", "endereco"):
+                info = self.regiao(la, lo)
+            elif tipo == "endereco" and info.startswith(("no meio", "aproximado", "exato")):
+                info = info + " · " + self.regiao(la, lo)
+            itens.append({"nome": nome, "tipo": tipo, "info": info, "lat": la, "lon": lo, "km": None if dist is None else round(dist, 1), "_r": rank + (math.log1p(dist) if dist is not None else 0)})
+        itens.sort(key=lambda i: i["_r"])
+        for i in itens:
+            del i["_r"]
+        return {"itens": itens[:12], "pronto": True}
+
+    @staticmethod
+    def regiao(la, lo):
+        """Bairro ou cidade mais próximo (lista de lugares do índice, lida uma vez e guardada na memória)."""
+        global REGIOES
+        if REGIOES is None:
+            try:
+                c = sqlite3.connect(f"file:{BUSCA_DB}?mode=ro", uri=True, timeout=5)
+                try:
+                    REGIOES = c.execute("SELECT c1, c2, c4, c5 FROM lugar_content WHERE c2 IN ('place:suburb','place:neighbourhood','place:quarter','place:town','place:city','place:village')").fetchall()
+                finally:
+                    c.close()
+            except sqlite3.Error:
+                REGIOES = []
+        melhor, md = "", 1e9
+        for nome, tipo, rla, rlo in REGIOES:
+            d = (rla - la) ** 2 + ((rlo - lo) * 0.92) ** 2
+            if tipo in ("place:town", "place:city"):
+                d *= 9  # bairro perto ganha da cidade
+            if d < md:
+                melhor, md = nome, d
+        return melhor
+
+    @staticmethod
+    def estima_numero(ruas, ends, numero):
+        """Para cada rua encontrada, estima onde fica o número pelos endereços numerados da mesma rua (até ~2 km).
+        Entre dois números conhecidos, interpola; senão usa o número conhecido mais perto. Sem nenhum, fica no meio da rua."""
+        saida, feitas = [], set()
+        for nome, tipo, info, la, lo, rank in ruas:
+            if tipo != "rua" or (nome.lower(), round(la, 2), round(lo, 2)) in feitas:
+                continue
+            feitas.add((nome.lower(), round(la, 2), round(lo, 2)))
+            pts = []
+            for en, ela, elo in ends:
+                rua_e, _, num_e = en.rpartition(", ")
+                m = re.match(r"\d+", num_e)
+                if not m or sem_acento(rua_e) != sem_acento(nome):
+                    continue
+                if math.hypot(ela - la, (elo - lo) * 0.92) > 0.02:
+                    continue
+                pts.append((int(m.group()), ela, elo))
+            rotulo = f"{nome}, {numero}"
+            if not pts:
+                saida.append((rotulo, "endereco", "no meio da rua (número não mapeado)", la, lo, rank - 5))
+                continue
+            pts.sort()
+            abaixo = [p for p in pts if p[0] <= numero]
+            acima = [p for p in pts if p[0] >= numero]
+            if abaixo and acima and acima[0][0] != abaixo[-1][0] and acima[0][0] - abaixo[-1][0] <= 400:
+                a, b = abaixo[-1], acima[0]
+                f = (numero - a[0]) / (b[0] - a[0])
+                saida.append((rotulo, "endereco", f"aproximado (entre os nº {a[0]} e {b[0]})", a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, rank - 10))
+            else:
+                p = min(pts, key=lambda p: abs(p[0] - numero))
+                saida.append((rotulo, "endereco", "exato" if p[0] == numero else f"aproximado (perto do nº {p[0]})", p[1], p[2], rank - 10))
+        return saida[:6]
+
+    def rota(self, lat1, lon1, lat2, lon2, leve=False):
+        """Rota de carro pelo OSRM do homelab (sem trânsito): distância, tempo, caminho e passos.
+        leve=True: consulta de fundo (tempo até Casa/Trabalho) que não conta como uso dos mapas."""
+        if not leve:
+            marca_uso("rota")
+        if None in (lat1, lon1, lat2, lon2):
+            return {"ok": False, "erro": "faltam coordenadas"}
+        # O endereço pode cair na outra pista de uma avenida: testa as vias mais próximas do destino
+        # (até 60 m além da mais próxima) e fica com a rota mais rápida, para não mandar dar a volta.
+        alvos = [(lon2, lat2)]
+        try:
+            with urllib.request.urlopen(f"{ROTAS}/nearest/v1/driving/{lon2},{lat2}?number=4", timeout=10) as r:
+                wp = json.loads(r.read()).get("waypoints") or []
+            if wp:
+                d0 = wp[0].get("distance", 0)
+                vistos = []
+                for w in wp:
+                    lo, la = w["location"]
+                    if w.get("distance", 0) <= d0 + 60 and all(abs(lo - a) + abs(la - b_) > 0.00008 for a, b_ in vistos):
+                        vistos.append((lo, la))
+                if vistos:
+                    alvos = vistos[:3]
+        except Exception:
+            pass
+        rt = None
+        for lo, la in alvos:
+            url = f"{ROTAS}/route/v1/driving/{lon1},{lat1};{lo},{la}?overview=full&geometries=polyline&steps=true&alternatives=3"
+            try:
+                with urllib.request.urlopen(url, timeout=20) as r:
+                    d = json.loads(r.read())
+            except Exception:
+                continue
+            if d.get("code") == "Ok" and d.get("routes") and (rt is None or d["routes"][0]["duration"] < rt["duration"]):
+                rt = d["routes"][0]
+                alts = d["routes"][1:3]
+        if rt is None:
+            return {"ok": False, "erro": "sem caminho"}
+
+        def monta(r):
+            passos = []
+            for leg in r.get("legs", []):
+                for st in leg.get("steps", []):
+                    m = st.get("maneuver", {})
+                    passos.append({"tipo": m.get("type"), "lado": m.get("modifier"), "rua": st.get("name") or "", "m": round(st.get("distance", 0)), "lat": m.get("location", [0, 0])[1], "lon": m.get("location", [0, 0])[0]})
+            # rua principal: a de maior trecho, para dar nome à alternativa
+            via = max(passos, key=lambda p: p["m"])["rua"] if passos else ""
+            return {"ok": True, "km": round(r["distance"] / 1000, 1), "min": round(r["duration"] / 60), "pontos": polyline(r["geometry"]), "passos": passos, "via": via}
+
+        out = monta(rt)
+        out["alternativas"] = [monta(a) for a in alts if a["duration"] <= rt["duration"] * 1.5]
+        return out
+
+    def postos(self, lat, lon, raio=4000):
+        """Postos de combustível do índice de busca (OSM) perto de um ponto."""
+        global POSTOS
+        if lat is None or lon is None:
+            return {"postos": []}
+        if POSTOS is None:
+            try:
+                c = sqlite3.connect(f"file:{BUSCA_DB}?mode=ro", uri=True)
+                POSTOS = [(n, float(la), float(lo), i) for n, la, lo, i in c.execute("SELECT nome, lat, lon, info FROM lugar WHERE tipo='amenity:fuel'")]
+                c.close()
+            except Exception:
+                return {"postos": []}
+        k = math.cos(math.radians(lat))
+        perto = []
+        for n, la, lo, i in POSTOS:
+            dx, dy = (lo - lon) * 111320 * k, (la - lat) * 110540
+            if abs(dx) < raio and abs(dy) < raio:
+                perto.append((math.hypot(dx, dy), n, la, lo, i))
+        perto.sort()
+        return {"postos": [{"nome": n or "Posto", "lat": la, "lon": lo, "info": i or "", "m": round(dd)} for dd, n, la, lo, i in perto[:150]]}
+
+    def copiloto_req(self, perfil, ctx_q=None):
+        """Corpo: JSON {texto, ctx} ou o próprio áudio (webm, mp4, ogg, wav)."""
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        if n <= 0 or n > 4_000_000:
+            return self.send(400, json.dumps({"ok": False, "erro": "áudio vazio ou grande demais"}), "application/json")
+        corpo = self.rfile.read(n)
+        ct = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        ctx = None
+        if ctx_q:
+            try:
+                ctx = json.loads(ctx_q)
+            except ValueError:
+                ctx = None
+        if ct == "application/json":
+            try:
+                j = json.loads(corpo)
+            except ValueError:
+                return self.send(400, json.dumps({"ok": False, "erro": "json inválido"}), "application/json")
+            r = cop_pergunta(self, perfil, texto=str(j.get("texto") or ""), ctx=j.get("ctx") or ctx, com_voz=j.get("voz", True) is not False)
+        else:
+            r = cop_pergunta(self, perfil, audio=corpo, ctype=ct, ctx=ctx)
+        return self.send(200, json.dumps(r), "application/json")
+
+    def grava_log(self):
+        """8.50: eventos da central (painel e app), em lotes. Um arquivo JSONL por dia em /data/logs, 14 dias, até 40 MB por dia.
+        Tira o token e qualquer endereço http do texto antes de gravar."""
+        try:
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n <= 0 or n > 300_000:
+                return self.send(413, json.dumps({"ok": False}), "application/json")
+            j = json.loads(self.rfile.read(n) or b"{}")
+            ev = j.get("ev") or []
+            if not isinstance(ev, list):
+                return self.send(400, json.dumps({"ok": False}), "application/json")
+            v = str(j.get("v") or "")[:40]
+            app = str(j.get("app") or "")[:12]
+            pasta = os.path.join(os.path.dirname(DB), "logs")
+            os.makedirs(pasta, exist_ok=True)
+            hoje = time.strftime("%Y-%m-%d")
+            arq = os.path.join(pasta, hoje + ".jsonl")
+            if os.path.exists(arq) and os.path.getsize(arq) > 40_000_000:
+                return self.send(200, json.dumps({"ok": True, "cheio": True}), "application/json")
+            linhas = []
+            for e in ev[:400]:
+                if not isinstance(e, dict):
+                    continue
+                m = str(e.get("m") or "")[:400].replace(TOKEN, "TOKEN")
+                m = re.sub(r"https?://\S+", "[url]", m)
+                try:
+                    t = int(e.get("t") or 0)
+                except Exception:
+                    t = 0
+                linhas.append(json.dumps({"t": t, "c": str(e.get("c") or "?")[:10], "n": str(e.get("n") or "i")[:1], "m": m, "v": v, "app": app}, ensure_ascii=False))
+            if linhas:
+                with open(arq, "a", encoding="utf-8") as f:
+                    f.write("\n".join(linhas) + "\n")
+            global LOG_LIMPO
+            if time.time() - LOG_LIMPO > 3600:
+                LOG_LIMPO = time.time()
+                for nome in os.listdir(pasta):
+                    p = os.path.join(pasta, nome)
+                    if nome.endswith(".jsonl") and time.time() - os.path.getmtime(p) > 14 * 86400:
+                        os.remove(p)
+        except Exception as e:
+            print("log: falhou " + type(e).__name__, flush=True)
+            return self.send(500, json.dumps({"ok": False}), "application/json")
+        return self.send(200, json.dumps({"ok": True}), "application/json")
+
+    def fala(self, texto):
+        """Áudio (mp3) de uma frase curta. Cache em memória; 1 geração por vez; no máximo 20 gerações por minuto."""
+        texto = re.sub(r"\s+", " ", str(texto)).strip()[:160]
+        if not texto:
+            return self.send(400, "texto vazio")
+        k = hashlib.sha1((FALA_VOZ + "|" + texto).encode()).hexdigest()
+        b = FALA_CACHE.get(k)
+        if b is None:
+            agora = time.time()
+            while FALA_HIST and agora - FALA_HIST[0] > 60:
+                FALA_HIST.popleft()
+            if len(FALA_HIST) >= 20:
+                return self.send(429, "muitas falas")
+            if not FALA_LOCK.acquire(timeout=20):
+                return self.send(503, "voz ocupada")
+            try:
+                b = FALA_CACHE.get(k)
+                if b is None:
+                    FALA_HIST.append(time.time())
+                    corpo = json.dumps({"model": "kokoro", "input": texto, "voice": FALA_VOZ, "response_format": "mp3", "speed": 1.05}).encode()
+                    req = urllib.request.Request(FALA_URL, data=corpo, headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        b = r.read(2_000_000)
+                    FALA_CACHE[k] = b
+                    while len(FALA_CACHE) > 300:
+                        FALA_CACHE.popitem(last=False)
+            except Exception:
+                return self.send(502, "voz indisponível")
+            finally:
+                FALA_LOCK.release()
+        else:
+            FALA_CACHE.move_to_end(k)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Cache-Control", "public, max-age=2592000")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def viagens(self, limite=30):
+        """Resumo das últimas viagens, calculado das leituras já gravadas (uma sessão do Torque = uma viagem)."""
+        aj = ler_ajustes()
+        preco = aj.get(aj.get("combustivel") or "etanol")
+        dests = ler_destinos()
+        out = []
+        with db() as c:
+            sess = c.execute("SELECT sessao, MIN(recebido), MAX(recebido) FROM leituras WHERE sessao IS NOT NULL AND sessao != 'simulacao' "
+                             "GROUP BY sessao ORDER BY MAX(recebido) DESC LIMIT ?", (limite * 2,)).fetchall()
+            for sessao, ini, fim in sess:
+                rows = c.execute("SELECT recebido, dados FROM leituras WHERE sessao=? ORDER BY id", (sessao,)).fetchall()
+                km = vmax = 0.0
+                ult = ant = None
+                l0 = l1 = c0 = c1 = None
+                p0 = p1 = None
+                for t, d in rows:
+                    d = json.loads(d)
+                    lat, lon = num(d.get("kff1006")), num(d.get("kff1005"))
+                    v = num(d.get("kff1001"))
+                    if v is None:
+                        v = num(d.get("kd"))
+                    if v is not None and v > vmax:
+                        vmax = v
+                    if lat is not None and lon is not None and not (lat == 0 and lon == 0):
+                        if ult and t - ult[0] < 90:
+                            k = math.pi / 180
+                            a = math.sin((lat - ult[1]) * k / 2) ** 2 + math.cos(lat * k) * math.cos(ult[1] * k) * math.sin((lon - ult[2]) * k / 2) ** 2
+                            dd = 2 * 6371 * math.asin(math.sqrt(a))
+                            if dd < 2:
+                                km += dd
+                        ult = (t, lat, lon)
+                        p0 = p0 or [round(lat, 5), round(lon, 5)]
+                        p1 = [round(lat, 5), round(lon, 5)]
+                    elif ant is not None and v is not None and t - ant < 30:
+                        km += v * (t - ant) / 3600
+                    ant = t
+                    lu, cb = num(d.get("kff1271")), num(d.get("k2f"))
+                    if lu is not None:
+                        l0 = lu if l0 is None else l0
+                        l1 = lu
+                    if cb is not None:
+                        c0 = cb if c0 is None else c0
+                        c1 = cb
+                litros = None
+                if l0 is not None and l1 - l0 > 0.05:
+                    litros = l1 - l0
+                elif c0 is not None and c0 - c1 >= 1:
+                    litros = (c0 - c1) / 100 * (aj.get("tanque") or 45)
+                if km < 0.2:
+                    continue
+                # destino: o último escolhido no Mapa entre 10 min antes do início e o fim da viagem
+                dn = None
+                for x in dests:
+                    if ini - 600 <= x.get("t", 0) <= fim:
+                        dn = x.get("nome")
+                out.append({"destino": dn, "ini": ini, "fim": fim, "km": round(km, 2), "seg": round(fim - ini), "max": round(vmax),
+                            "kml": round(km / litros, 1) if litros and km > 1 else None,
+                            "custo": round(litros * preco, 2) if litros and preco else None, "de": p0, "para": p1, "sessao": sessao})
+                if len(out) >= limite:
+                    break
+        return {"viagens": out}
+
+    def consumo(self):
+        """Consumo para a autonomia: média ponderada pela distância das últimas viagens (até ~300 km),
+        não a viagem atual (curta e com muita marcha lenta ela erra feio). Referência do painel do carro, se houver, manda."""
+        aj = ler_ajustes()
+        vs = self.viagens(40).get("viagens") or []
+        lista, km_t, l_t = [], 0.0, 0.0
+        for v in vs:
+            if not v.get("kml"):
+                continue
+            litros = v["km"] / v["kml"]
+            lista.append({"ini": v["ini"], "km": v["km"], "litros": round(litros, 2), "kml": v["kml"], "min": round(v["seg"] / 60)})
+            if v["km"] >= 3 and km_t < 300:
+                km_t += v["km"]
+                l_t += litros
+        longo = round(km_t / l_t, 1) if l_t > 0 and km_t >= 30 else None
+        atual = lista[0] if lista else None
+        ref = aj.get("kml_ref")
+        try:
+            pct = estado_tanque().get("pct")
+        except Exception:
+            pct = None
+        if ref:
+            base, fonte, f = ref, "referência do painel do carro", 0.08
+        elif longo:
+            base, fonte, f = longo, "média de %d km das últimas viagens" % round(km_t), 0.15
+        else:
+            base, fonte, f = 10.0, "calibrando: estimativa conservadora", 0.2
+        cap = aj.get("tanque") or 45
+        out = {"base": base, "fonte": fonte, "ref": ref, "longo": longo, "km_janela": round(km_t, 1), "litros_janela": round(l_t, 2),
+               "atual": atual, "viagens": lista[:8], "tanque_pct": pct, "capacidade": cap, "reserva": 3}
+        if pct is not None:
+            uteis = max(0.0, pct / 100 * cap - 3)
+            out["litros_uteis"] = round(uteis, 1)
+            out["autonomia"] = round(uteis * base)
+            out["faixa"] = [round(uteis * base * (1 - f)), round(uteis * base * (1 + f))]
+            out["por_metodo"] = {k: round(uteis * x) for k, x in (("referencia", ref), ("longo", longo), ("viagem_atual", atual and atual["kml"])) if x}
+        return out
+
+    def percurso(self, sessao):
+        """Trajeto de uma viagem antiga, reduzido a no máximo ~400 pontos [t, lat, lon]."""
+        if not sessao or sessao == "simulacao":
+            return {"pontos": []}
+        with db() as c:
+            rows = c.execute("SELECT recebido, dados FROM leituras WHERE sessao=? ORDER BY id", (sessao,)).fetchall()
+        pts = []
+        for t, d in rows:
+            d = json.loads(d)
+            la, lo = num(d.get("kff1006")), num(d.get("kff1005"))
+            if la is not None and lo is not None and not (la == 0 and lo == 0):
+                pts.append([round(t, 1), round(la, 6), round(lo, 6)])
+        passo = max(1, len(pts) // 400)
+        return {"pontos": pts[::passo] + (pts[-1:] if pts and (len(pts) - 1) % passo else [])}
+
+    def trilha(self, desde=None, sessao_cli=None):
+        """Leituras da última sessão do Torque, compactas: [t, lat, lon, vel, comb%, litros usados]."""
+        with db() as c:
+            r = c.execute("SELECT sessao FROM leituras ORDER BY id DESC LIMIT 1").fetchone()
+            if not r:
+                return {"pontos": []}
+            # incremental: se o painel já tem esta sessão, manda só os pontos novos
+            inc = desde is not None and sessao_cli == r[0]
+            if inc:
+                rows = c.execute("SELECT recebido, dados FROM leituras WHERE sessao=? AND recebido>? ORDER BY id DESC LIMIT 5000", (r[0], desde + 0.05)).fetchall()
+            else:
+                rows = c.execute("SELECT recebido, dados FROM leituras WHERE sessao=? ORDER BY id DESC LIMIT 5000", (r[0],)).fetchall()
+        pts = []
+        for t, d in reversed(rows):
+            d = json.loads(d)
+            vel = num(d.get("kff1001"))
+            if vel is None:
+                vel = num(d.get("kd"))
+            pts.append([round(t, 1), num(d.get("kff1006")), num(d.get("kff1005")), vel, num(d.get("k2f")), num(d.get("kff1271"))])
+        return {"sessao": r[0], "pontos": pts, "inc": inc}
+
+    def ultimo(self):
+        with db() as c:
+            r = c.execute("SELECT recebido, sessao, dados FROM leituras ORDER BY id DESC LIMIT 1").fetchone()
+            n = c.execute("SELECT COUNT(*) FROM leituras").fetchone()[0]
+        if not r:
+            return {"total": 0}
+        return {"total": n, "recebido": r[0], "agora": time.time(), "sessao": r[1], "dados": json.loads(r[2])}
+
+    def tela(self):
+        u = self.ultimo()
+        if not u.get("total"):
+            corpo = "<p>Nenhuma leitura ainda.</p>"
+        else:
+            idade = int(time.time() - u["recebido"])
+            cards = ""
+            for k, v in sorted(u["dados"].items(), key=lambda kv: (kv[0] not in NOMES, kv[0])):
+                nome, un = NOMES.get(k, (k, ""))
+                try:
+                    v = f"{float(v):.1f}" if k not in ("kff1006", "kff1005") else f"{float(v):.5f}"
+                except ValueError:
+                    pass
+                cards += f'<div class="c"><div class="n">{html.escape(nome)}</div><div class="v">{html.escape(str(v))} <small>{un}</small></div></div>'
+            corpo = f'<p class="m">Última leitura há {idade}s · {u["total"]} leituras</p><div class="g">{cards}</div>'
+        return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="5">
+<title>Etios</title><style>
+body{{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px}}
+h1{{font-size:20px;margin:0 0 8px}} .m{{color:#999;margin:0 0 12px}}
+.g{{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}}
+.c{{background:#1e1e1e;border-radius:10px;padding:12px}} .n{{color:#aaa;font-size:14px}}
+.v{{font-size:30px;font-weight:600}} small{{font-size:14px;color:#888}}
+</style></head><body><h1>Etios 2018</h1>{corpo}</body></html>"""
+
+if __name__ == "__main__":
+    db().close()
+    ThreadingHTTPServer(("0.0.0.0", 8090), H).serve_forever()

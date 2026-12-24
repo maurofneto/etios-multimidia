@@ -1,0 +1,33 @@
+# Mapa (imagens das ruas) e rotas do estado de SP, só na rede interna carro-mapa (sem porta exposta, sem internet).
+name: carro_mapa
+services:
+  tiles:
+    image: maptiler/tileserver-gl:v5.1.3
+    container_name: mapa-tiles
+    restart: unless-stopped
+    command: ["--config", "/estilos/config.json", "--port", "8080"]
+    volumes:
+      - ./tiles:/data:ro
+      - ./estilos:/estilos:ro
+    networks: [carro-mapa]
+    mem_limit: 1500m
+    cpus: 1.5
+    cpu_shares: 512
+    security_opt: [no-new-privileges:true]
+  rotas:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: mapa-rotas
+    restart: unless-stopped
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "100", "/data/sp.osrm"]
+    volumes:
+      - ./rotas:/data:ro
+    networks: [carro-mapa]
+    mem_limit: 3g
+    cpus: 1
+    cpu_shares: 512
+    read_only: true
+    security_opt: [no-new-privileges:true]
+networks:
+  carro-mapa:
+    name: carro-mapa
+    internal: true

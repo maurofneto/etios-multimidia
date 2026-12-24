@@ -1,0 +1,23 @@
+{
+ "options": {
+  "paths": {
+   "root": "/estilos",
+   "styles": "styles",
+   "fonts": "fonts",
+   "mbtiles": "/data"
+  }
+ },
+ "styles": {
+  "basic-preview": {
+   "style": "basic-preview/style.json"
+  },
+  "escuro": {
+   "style": "escuro/style.json"
+  }
+ },
+ "data": {
+  "v3": {
+   "mbtiles": "sp.mbtiles"
+  }
+ }
+}

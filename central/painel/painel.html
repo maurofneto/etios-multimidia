@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Etios</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b0d10;--card:#151920;--line:#232a33;--txt:#e9edf2;--mut:#8a94a3;--ac:#2fd3a0;--warn:#ffb020;--bad:#ff4d5e;--blue:#3aa0ff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+.app{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%;padding:12px}
+.main{display:-webkit-flex;display:flex;-webkit-flex:1;flex:1;min-height:0;margin-top:10px}
+.top{display:-webkit-flex;display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.top h1{font-size:20px;margin:0;font-weight:600;letter-spacing:.5px}.top h1 span{color:var(--mut);font-weight:400}
+.st{display:-webkit-flex;display:flex;align-items:center;font-size:14px;color:var(--mut)}.dot{margin-right:8px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.dot.on{background:var(--ac);box-shadow:0 0 10px var(--ac)}.clock{font-size:20px;color:var(--txt);margin-left:14px;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;position:relative}
+.lbl{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+.left{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-flex:1.15;flex:1.15;min-width:0;margin-right:12px}
+.left .gauge{-webkit-flex:1;flex:1;min-height:0;margin-bottom:12px}
+.gauge{display:-webkit-flex;display:flex;align-items:center;justify-content:center;min-height:0}
+.gauge svg{width:100%;height:100%;max-height:100%}
+.minis{display:-webkit-flex;display:flex}.minis .mini{-webkit-flex:1;flex:1;margin-right:12px}.minis .mini:last-child{margin-right:0}
+.mini .v{font-size:30px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}.mini .v small{font-size:15px;color:var(--mut);font-weight:400;margin-left:3px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ac);}
+.right{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-flex:1;flex:1;min-width:0}
+#map{-webkit-flex:1;flex:1;margin:12px 0;position:relative}
+.fuel{display:-webkit-flex;display:flex;align-items:center}
+.tank{-webkit-flex:1;flex:1;margin-right:16px}.tank .big{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums}.tank .big small{font-size:18px;color:var(--mut);font-weight:400}
+.tankbar{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin-top:6px}.tankbar i{display:block;height:100%;width:0;border-radius:7px}
+.range{text-align:right}.range .big{font-size:34px;font-weight:700;color:var(--blue)}.range .big small{font-size:16px;color:var(--mut);font-weight:400}
+#map{border-radius:16px;border:1px solid var(--line);min-height:0;background:#11151a}
+.leaflet-container{background:#11151a}.escuro{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}.leaflet-control-attribution{font-size:9px!important;background:rgba(0,0,0,.4)!important;color:#888!important}
+.leaflet-control-attribution a{color:#aaa!important}
+.copi{display:-webkit-flex;display:flex;align-items:center;font-size:16px;line-height:1.3}.copi .ic{font-size:26px;margin-right:12px}
+.copi.warn{border-color:var(--warn)}.copi.bad{border-color:var(--bad)}
+.empty{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px}
+@media (orientation:portrait){html,body{overflow:auto;height:auto}.app{height:auto}
+.main{-webkit-flex-direction:column;flex-direction:column}.left{margin-right:0;margin-bottom:12px}
+.left .gauge{height:300px;-webkit-flex:none;flex:none}#map{height:280px;-webkit-flex:none;flex:none}}
+.toast{position:fixed;left:50%;bottom:22px;-webkit-transform:translateX(-50%);transform:translateX(-50%);display:none;-webkit-align-items:center;align-items:center;background:#1d2530;border:1px solid #3aa0ff;border-radius:14px;padding:12px 14px 12px 18px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:2000;font-size:16px}
+.toast.on{display:-webkit-flex;display:flex}.toast button{margin-left:16px;background:#3aa0ff;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px;font-weight:600}
+.toast .x{background:transparent;color:#8a94a3;margin-left:6px;padding:10px}
+</style></head><body>
+<div class="app">
+  <div class="top"><h1>ETIOS <span>1.5 · 2018</span></h1>
+    <div class="st"><div class="dot" id="dot"></div><span id="stat">aguardando dados…</span><span class="clock" id="clock"></span></div></div>
+
+  <div class="main">
+  <div class="left">
+    <div class="card gauge">
+      <svg viewBox="0 0 300 232">
+        <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#2fd3a0"/><stop offset=".7" stop-color="#ffb020"/><stop offset="1" stop-color="#ff4d5e"/></linearGradient></defs>
+        <path d="M40 180 A110 110 0 1 1 260 180" fill="none" stroke="#232a33" stroke-width="16" stroke-linecap="round"/>
+        <path id="arc" d="M40 180 A110 110 0 1 1 260 180" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 1000"/>
+        <text x="150" y="148" text-anchor="middle" fill="#e9edf2" font-size="56" font-weight="700" id="spd">--</text>
+        <text x="150" y="170" text-anchor="middle" fill="#8a94a3" font-size="13">KM/H</text>
+        <text x="150" y="210" text-anchor="middle" fill="#e9edf2" font-size="22" font-weight="600" id="rpm">-- rpm</text>
+        <text x="150" y="228" text-anchor="middle" fill="#8a94a3" font-size="11">RPM (arco até 6.500)</text>
+      </svg>
+    </div>
+    <div class="minis">
+      <div class="card mini"><div class="lbl">Motor</div><div class="v" id="tmp">--<small>°C</small></div><div class="bar"><i id="tmpb"></i></div></div>
+      <div class="card mini"><div class="lbl">Bateria</div><div class="v" id="vol">--<small>V</small></div><div class="bar"><i id="volb"></i></div></div>
+      <div class="card mini"><div class="lbl">Carga</div><div class="v" id="ld">--<small>%</small></div><div class="bar"><i id="ldb"></i></div></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card fuel">
+      <div class="tank"><div class="lbl">Combustível</div><div class="big" id="fu">--<small>%</small></div><div class="tankbar"><i id="fub"></i></div></div>
+      <div class="range"><div class="lbl">Autonomia</div><div class="big" id="rg">--<small> km</small></div><div class="lbl" id="kml" style="text-transform:none;letter-spacing:0">-- km/l</div></div>
+    </div>
+    <div id="map"><div class="empty" id="mapempty">sem GPS</div></div>
+    <div class="card copi" id="copi"><div class="ic" id="cic">🤖</div><div id="ctx">Copiloto: aguardando dados do carro.</div></div>
+  </div>
+</div>
+</div>
+<div class="toast" id="toast"><span>Nova versão do painel disponível</span><button onclick="location.reload()">Atualizar</button><button class="x" onclick="depois()">Depois</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var TANQUE = 45, KML_PADRAO = 12; // Etios 1.5: tanque 45 L
+var API = location.pathname.replace(/\/$/, '') + '/api';
+var map = null, mk = null, trilha = null, pts = [];
+function $(i){return document.getElementById(i)}
+function num(d,k){var v=parseFloat(d[k]);return isNaN(v)?null:v}
+function cor(p){return p<0.6?'#2fd3a0':(p<0.85?'#ffb020':'#ff4d5e')}
+function setBar(id,p,c){var e=$(id);p=Math.max(0,Math.min(1,p));e.style.width=(p*100)+'%';e.style.background=c||cor(p)}
+function setV(id,v,dec,un){$(id).innerHTML=(v===null?'--':v.toFixed(dec))+'<small>'+un+'</small>'}
+function relogio(){var d=new Date();$('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function initMap(){
+  if(map||!window.L)return; $('mapempty').style.display='none';
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([-23.55,-46.63],16);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'escuro',attribution:'© OpenStreetMap'}).addTo(map);
+  trilha=L.polyline([],{color:'#3aa0ff',weight:4,opacity:.8}).addTo(map);
+  mk=L.circleMarker([0,0],{radius:9,color:'#fff',weight:3,fillColor:'#3aa0ff',fillOpacity:1}).addTo(map);
+}
+function render(r){
+  var d=r.dados||{}, idade=r.recebido?Math.round(Date.now()/1000-r.recebido):null;
+  var vivo=idade!==null&&idade<20;
+  $('dot').className='dot'+(vivo?' on':'');
+  $('stat').textContent=!r.total?'aguardando dados…':(vivo?'ao vivo':'sem sinal há '+(idade<120?idade+' s':Math.round(idade/60)+' min'));
+  var spd=num(d,'kd'); if(spd===null)spd=num(d,'kff1001');
+  var rpm=num(d,'kc'), tmp=num(d,'k5'), vol=num(d,'kff1238'), ld=num(d,'k4'), fu=num(d,'k2f'), kml=num(d,'kff1203');
+  $('spd').textContent=spd===null?'--':Math.round(spd);
+  $('rpm').textContent=rpm===null?'-- rpm':Math.round(rpm).toLocaleString('pt-BR')+' rpm';
+  var L_ARC=Math.PI*110*1.46; $('arc').setAttribute('stroke-dasharray',(rpm?Math.min(rpm/6500,1)*L_ARC:0)+' 1000');
+  setV('tmp',tmp,0,'°C'); setBar('tmpb',tmp?(tmp-40)/80:0,tmp>=105?'#ff4d5e':(tmp<70?'#3aa0ff':'#2fd3a0'));
+  setV('vol',vol,1,'V'); setBar('volb',vol?(vol-11)/4:0,vol&&(vol<12.2||vol>15)?'#ff4d5e':'#2fd3a0');
+  setV('ld',ld,0,'%'); setBar('ldb',ld?ld/100:0);
+  setV('fu',fu,0,'%'); setBar('fub',fu?fu/100:0,fu<15?'#ff4d5e':(fu<25?'#ffb020':'#2fd3a0'));
+  var k=kml||KML_PADRAO, rg=fu===null?null:fu/100*TANQUE*k;
+  $('rg').innerHTML=(rg===null?'--':Math.round(rg))+'<small> km</small>';
+  $('kml').textContent=k.toFixed(1)+' km/l'+(kml?' (média)':' (estimado)');
+  var lat=num(d,'kff1006'), lon=num(d,'kff1005');
+  if(lat!==null&&lon!==null&&(lat||lon)){initMap(); if(map){var p=[lat,lon];
+    if(!pts.length||pts[pts.length-1][0]!==lat||pts[pts.length-1][1]!==lon){pts.push(p);if(pts.length>300)pts.shift();trilha.setLatLngs(pts)}
+    mk.setLatLng(p);map.panTo(p,{animate:true})}}
+  var c=$('copi'),ic='🤖',t='Tudo certo. Boa viagem!',cl='card copi';
+  if(!r.total){t='Copiloto: aguardando dados do carro.'}
+  else if(!vivo){ic='📡';t='Sem dados recentes: confira o OBD e a internet da central.';cl+=' warn'}
+  else if(tmp!==null&&tmp>=105){ic='🌡️';t='Motor quente ('+Math.round(tmp)+' °C). Reduza e observe.';cl+=' bad'}
+  else if(fu!==null&&fu<15){ic='⛽';t='Reserva: ~'+Math.round(rg)+' km de autonomia. Hora de abastecer.';cl+=' bad'}
+  else if(vol!==null&&vol<12.2){ic='🔋';t='Tensão baixa ('+vol.toFixed(1)+' V). Verifique bateria/alternador.';cl+=' warn'}
+  else if(fu!==null&&fu<25){ic='⛽';t='Combustível em '+Math.round(fu)+'% (~'+Math.round(rg)+' km). Planeje um posto no caminho.';cl+=' warn'}
+  else if(tmp!==null&&tmp<70){ic='❄️';t='Motor ainda frio. Evite giro alto.'}
+  c.className=cl;$('cic').textContent=ic;$('ctx').textContent=t;
+}
+function tick(){var x=new XMLHttpRequest();x.open('GET',API+'?t='+Date.now());x.onload=function(){try{render(JSON.parse(x.responseText))}catch(e){}};x.send()}
+var NOVA=null;function depois(){VER=NOVA;$('toast').className='toast'}
+var VER=null,VAPI=location.pathname.replace(/\/$/,'')+'/versao';
+function checaVersao(){var x=new XMLHttpRequest();x.open('GET',VAPI+'?t='+Date.now());x.onload=function(){try{var v=JSON.parse(x.responseText).versao;NOVA=v;if(VER===null)VER=v;else if(v!==VER)$('toast').className='toast on'}catch(e){}};x.send()}
+relogio();setInterval(relogio,10000);tick();setInterval(tick,2000);checaVersao();setInterval(checaVersao,30000);
+</script></body></html>
