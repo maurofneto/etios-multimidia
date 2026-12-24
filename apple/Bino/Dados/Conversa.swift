@@ -19,16 +19,16 @@ struct SituacaoDoBino: Decodable, Equatable, Sendable {
 
     var dormindo: Bool { ia == true && ia_pronta == false && iaComFerramentas?.disponivel != true }
 
-    private enum Chave: String, CodingKey { case pode_perguntar, voz, ia, ia_pronta }
+    private enum Chave: String, CodingKey { case pode_perguntar, voz, ia, ia_pronta, ia_ferramentas }
 
-    /// `ia` era verdadeiro ou falso e passou a ser um objeto. Os dois formatos valem.
+    /// Um campo da IA fora do formato não impede as perguntas.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Chave.self)
         pode_perguntar = try c.decodeIfPresent(Bool.self, forKey: .pode_perguntar)
         voz = try? c.decode(Bool.self, forKey: .voz)
-        iaComFerramentas = try? c.decode(SituacaoDaIA.self, forKey: .ia)
+        iaComFerramentas = try? c.decode(SituacaoDaIA.self, forKey: .ia_ferramentas)
         ia_pronta = try? c.decode(Bool.self, forKey: .ia_pronta)
-        ia = (try? c.decode(Bool.self, forKey: .ia)) ?? (iaComFerramentas != nil && ia_pronta != nil ? true : nil)
+        ia = try? c.decode(Bool.self, forKey: .ia)
     }
 }
 

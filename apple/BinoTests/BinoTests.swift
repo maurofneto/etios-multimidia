@@ -1128,7 +1128,7 @@ final class ConversaComIATests: XCTestCase {
     private var preferencias: UserDefaults!
     nonisolated(unsafe) private var corpos: [[String: Any]] = []
     nonisolated(unsafe) private var voltas: [(Int, String)] = []
-    nonisolated(unsafe) private var situacao = #"{"pode_perguntar":true,"ia":{"disponivel":true,"motivo":null,"restantes_hoje":97}}"#
+    nonisolated(unsafe) private var situacao = #"{"pode_perguntar":true,"ia":true,"ia_ferramentas":{"disponivel":true,"motivo":null,"restantes_hoje":97}}"#
 
     override func setUp() async throws {
         preferencias = UserDefaults(suiteName: "ia-teste")
@@ -1275,12 +1275,12 @@ final class ConversaComIATests: XCTestCase {
             XCTAssertTrue(m.falas[0].aviso?.contains(trecho) == true, trecho)
         }
         corpos = []
-        situacao = #"{"pode_perguntar":true,"ia":{"disponivel":false,"motivo":"sem_chave"}}"#
+        situacao = #"{"pode_perguntar":true,"ia":true,"ia_ferramentas":{"disponivel":false,"motivo":"sem_chave"}}"#
         var m = modelo(await cadastro())
         await m.perguntar("O que tenho na agenda hoje?")
         XCTAssertEqual(local(m)?.ferramenta, "Agenda")
         XCTAssertNotNil(m.falas[0].aviso)
-        // Servidor antigo, com o "ia" de antes: nada muda e nada é avisado.
+        // Servidor sem "ia_ferramentas": nada muda e nada é avisado.
         situacao = #"{"pode_perguntar":true,"voz":true,"ia":true,"ia_pronta":false}"#
         m = modelo(await cadastro())
         await m.perguntar("Como está o carro?")
