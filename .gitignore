@@ -1,0 +1,56 @@
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pem
+*.key
+*.cer
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+keystore.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
+Secrets.xcconfig
+*.local.xcconfig
+
+# Dados do carro
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+data/
+
+# Xcode
+.DS_Store
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.ipa
+*.dSYM/
+
+# Android
+.gradle/
+build/
+captures/
+*.apk
+*.aab
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Mapas, vozes e cópias
+*.pbf
+*.osrm*
+*.mbtiles
+*.pmtiles
+*.bak
+*.bak-*
