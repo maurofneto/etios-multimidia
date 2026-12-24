@@ -64,3 +64,32 @@ O acesso do celular continua só de leitura, com uma exceção: `POST /TOKEN/v3/
 - Intervalo maior que 2 s entre leituras não gera evento.
 - O perfil ativo no início da viagem é o motorista. Se mudar no meio, vale o que ficou mais tempo.
 - Manobrista e Convidado aparecem com esse nome.
+
+## Bino no iPhone
+
+O app conversa com o mesmo assistente da central. A permissão é por celular, separada da de abastecimento, e vem desligada.
+
+### GET /TOKEN/v3/bino
+
+`{"pode_perguntar": true, "voz": true, "ia": true}`. `voz` e `ia` dizem se cada serviço responde agora. Sem a rota (404), o app mostra "Em breve".
+
+### POST /TOKEN/v3/bino/pergunta
+
+- Texto: `application/json` com `{"texto": "Preciso abastecer?", "voz": false}`. Até 300 caracteres.
+- Voz: o corpo é o próprio áudio, `audio/mp4`, até 30 s e 2 MB. O áudio não é guardado.
+
+```json
+{"ok": true, "texto": "Preciso abastecer?", "resposta": "Você tem 62% do tanque.", "fonte": "regra",
+ "acao": null, "site": null, "audio": null}
+```
+
+- Erro de conversa vem com `200` e `{"ok": false, "erro": "..."}`, com texto pronto para mostrar. `403` sem permissão, `404` acesso inválido, `413` áudio grande demais, `429` limite de perguntas.
+- `fonte`: `regra`, `ferramenta`, `ia` ou `internet`. O app marca as respostas de `ia` e `internet` como "pode errar". `site` traz a origem quando a fonte é `internet`.
+- O limite de perguntas do celular é separado do da central, para um não travar o outro.
+
+### O que o Bino faz pelo celular
+
+- Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
+- `acao` só pode ser `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` ou `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `combustivel`, `direcao`, `viagens` ou `manutencao`. A primeira só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
+- Pedido que mexe na central (rota, música, tema, voz) recebe uma resposta dizendo que isso só funciona no carro. Nada é executado à distância.
+- A agenda só entra na resposta quando o celular está ligado a um perfil, e só a desse perfil.
