@@ -1,82 +1,143 @@
 import SwiftUI
 
 struct InicioView: View {
-    private enum Fase {
-        case carregando
-        case pronto(EstadoDoCarro)
-        case falhou
-    }
-
-    let leitor: any LeitorDoCarro
-    @State private var fase = Fase.carregando
+    let modelo: ModeloDoInicio
+    @Environment(\.scenePhase) private var fase
+    @State private var mostrarConexao = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if leitor.ehExemplo { AvisoDeExemplo() }
-
-                switch fase {
-                case .carregando:
-                    ProgressView("Consultando o carro")
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 80)
-                case .pronto(let estado):
-                    Cabecalho(estado: estado)
-                    Autonomia(estado: estado)
-                    Atalhos()
-                    Informacoes(estado: estado)
-                case .falhou:
-                    Falha { Task { await carregar() } }
-                }
+            // Redesenha para a idade da leitura andar mesmo sem dado novo.
+            TimelineView(.periodic(from: .now, by: 15)) { relogio in
+                conteudo(agora: max(relogio.date, .now))
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
+        .refreshable {
+            // Tarefa própria: o gesto não cancela a leitura quando a tela redesenha.
+            await Task { await modelo.atualizar(completo: true) }.value
+        }
         .background(Tema.fundo.ignoresSafeArea())
         .foregroundStyle(Tema.texto)
         .tint(Tema.acao)
-        .task { await carregar() }
+        .sheet(isPresented: $mostrarConexao) { ConexaoView(modelo: modelo) }
+        .task(id: fase) {
+            guard fase == .active else { return }
+            var completo = true
+            while !Task.isCancelled {
+                await modelo.atualizar(completo: completo)
+                completo = false
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
     }
 
-    private func carregar() async {
-        fase = .carregando
-        do {
-            fase = .pronto(try await leitor.lerEstado())
-        } catch is CancellationError {
-            return
-        } catch {
-            fase = .falhou
+    private func conteudo(agora: Date) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if modelo.modo == .exemplo {
+                AvisoDeExemplo { mostrarConexao = true }
+            } else if let erro = modelo.erro {
+                AvisoDeErro(erro: erro, estado: modelo.estado, agora: agora)
+            } else if modelo.estado?.incompleto == true {
+                Aviso(texto: "Parte dos dados não atualizou agora.", cor: Tema.atencao)
+            }
+
+            if let estado = modelo.estado {
+                Cabecalho(estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
+                Autonomia(estado: estado)
+                Atalhos()
+                Informacoes(estado: estado, agora: agora)
+            } else if modelo.erro != nil {
+                Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }
+                    .buttonStyle(.bordered)
+                    .foregroundStyle(Tema.acao)
+                Button("Conexão com o carro") { mostrarConexao = true }
+                    .buttonStyle(.bordered)
+                    .foregroundStyle(Tema.acao)
+            } else {
+                ProgressView("Consultando o carro")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 80)
+            }
         }
     }
 }
 
-private struct AvisoDeExemplo: View {
+private struct Aviso: View {
+    let texto: String
+    let cor: Color
+
     var body: some View {
-        Label("Dados de exemplo, não são do seu carro", systemImage: "exclamationmark.triangle.fill")
+        Label(texto, systemImage: "exclamationmark.triangle.fill")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Tema.atencao)
+            .foregroundStyle(cor)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Tema.atencao.opacity(0.14), in: .rect(cornerRadius: 10))
+            .background(cor.opacity(0.14), in: .rect(cornerRadius: 10))
             .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AvisoDeExemplo: View {
+    let ligar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Aviso(texto: "Dados de exemplo, não são do seu carro", cor: Tema.atencao)
+            Button(action: ligar) {
+                Text("Ligar ao carro").foregroundStyle(Tema.acao).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+        }
+    }
+}
+
+private struct AvisoDeErro: View {
+    let erro: ErroDoPainel
+    let estado: EstadoDoCarro?
+    let agora: Date
+
+    var body: some View {
+        Aviso(texto: texto, cor: Tema.perigo)
+    }
+
+    private var texto: String {
+        guard let leitura = estado?.leituraEm else { return erro.mensagem }
+        return "\(erro.mensagem) Mostrando a última leitura, de \(Textos.idade(agora.timeIntervalSince(leitura))) atrás."
     }
 }
 
 private struct Cabecalho: View {
     let estado: EstadoDoCarro
+    let agora: Date
+    let abrirConexao: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(estado.nome)
-                .font(.largeTitle.bold())
-                .accessibilityAddTraits(.isHeader)
-            Text("\(estado.situacao), há \(estado.minutosNaSituacao) min")
-                .font(.body)
-                .foregroundStyle(Tema.secundario)
-                .accessibilityLabel("\(estado.situacao), há \(estado.minutosNaSituacao) minutos")
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Etios")
+                    .font(.largeTitle.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(estado.textoDaSituacao(em: agora))
+                    .font(.body)
+                    .foregroundStyle(Tema.secundario)
+                    .accessibilityLabel(estado.textoDaSituacao(em: agora, falado: true))
+            }
+            Spacer(minLength: 8)
+            if let abrirConexao {
+                Button(action: abrirConexao) {
+                    Image(systemName: "gearshape")
+                        .font(.title3)
+                        .foregroundStyle(Tema.acao)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel("Conexão com o carro")
+            }
         }
     }
 }
@@ -86,26 +147,45 @@ private struct Autonomia: View {
     @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 76.0
     @ScaledMetric(relativeTo: .body) private var alturaDaBarra = 12.0
 
-    private var nivel: Double { min(max(estado.nivelDoTanque, 0), 1) }
-    private var porcentagem: Int { Int((nivel * 100).rounded()) }
-
     private var corDoNivel: Color {
-        switch nivel {
+        switch estado.nivelDoTanque ?? 1 {
         case ..<0.1: Tema.perigo
         case ..<0.25: Tema.atencao
         default: Tema.ok
         }
     }
 
+    private var textoDoTanque: String {
+        guard let nivel = estado.nivelDoTanque else { return "Tanque: sem dado" }
+        return "Tanque \(Int((nivel * 100).rounded()))%" + (estado.tanqueEstimado ? ", estimado" : "")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Autonomia")
-                .font(.subheadline)
-                .foregroundStyle(Tema.secundario)
-
-            Text("\(Text("\(estado.autonomiaKm)").font(.system(size: tamanho, weight: .bold, design: .rounded))) \(Text("km").font(.title2.weight(.semibold)).foregroundStyle(Tema.secundario))")
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Autonomia")
+                    .font(.subheadline)
+                    .foregroundStyle(Tema.secundario)
+                if let km = estado.autonomiaKm {
+                    Text("\(pequeno("uns")) \(Text("\(Textos.kmAproximado(km))").font(.system(size: tamanho, weight: .bold, design: .rounded))) \(pequeno("km"))")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .accessibilityLabel("uns \(Textos.kmAproximado(km)) quilômetros")
+                } else {
+                    Text(Textos.semDado)
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(Tema.secundario)
+                }
+                if let faixa = estado.textoDaFaixa {
+                    Text(faixa).font(.subheadline).foregroundStyle(Tema.secundario)
+                }
+                if estado.autonomiaKm != nil, estado.autonomiaSemConsumoMedido {
+                    Text("Estimativa inicial, ainda sem consumo medido")
+                        .font(.subheadline)
+                        .foregroundStyle(Tema.atencao)
+                }
+            }
+            .accessibilityElement(children: .combine)
 
             Capsule()
                 .fill(Tema.trilho)
@@ -114,26 +194,18 @@ private struct Autonomia: View {
                     GeometryReader { espaco in
                         Capsule()
                             .fill(corDoNivel)
-                            .frame(width: espaco.size.width * nivel)
+                            .frame(width: espaco.size.width * (estado.nivelDoTanque ?? 0))
                     }
                 }
+                .accessibilityHidden(true)
 
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    Text("Tanque \(porcentagem)%")
-                    Spacer(minLength: 12)
-                    Text(estado.combustivel.rawValue).foregroundStyle(Tema.secundario)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Tanque \(porcentagem)%")
-                    Text(estado.combustivel.rawValue).foregroundStyle(Tema.secundario)
-                }
-            }
-            .font(.subheadline.weight(.medium))
+            Text(textoDoTanque)
+                .font(.subheadline.weight(.medium))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Autonomia de \(estado.autonomiaKm) quilômetros")
-        .accessibilityValue("Tanque em \(porcentagem) por cento, \(estado.combustivel.rawValue.lowercased())")
+    }
+
+    private func pequeno(_ texto: String) -> Text {
+        Text(texto).font(.title2.weight(.semibold)).foregroundStyle(Tema.secundario)
     }
 }
 
@@ -179,26 +251,45 @@ private struct Atalhos: View {
 
 private struct Informacoes: View {
     let estado: EstadoDoCarro
+    let agora: Date
+    @Environment(\.openURL) private var abrir
 
-    private var corDaSaude: Color {
-        switch estado.saude {
+    private var corDaManutencao: Color {
+        switch estado.manutencao?.pior ?? .semDado {
         case .ok: Tema.ok
-        case .atencao: Tema.atencao
-        case .perigo: Tema.perigo
+        case .logo: Tema.atencao
+        case .vencido: Tema.perigo
+        case .semDado: Tema.secundario
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Linha(titulo: "Localização", detalhe: estado.local, icone: "mappin.and.ellipse")
+            if let posicao = estado.posicao {
+                Button { abrir(posicao.urlDoMapas) } label: {
+                    Linha(titulo: "Localização", detalhe: "Ver no Mapas", icone: "mappin.and.ellipse", corDoDetalhe: Tema.acao)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Abre o Mapas da Apple na posição da última leitura")
+            } else {
+                Linha(titulo: "Localização", detalhe: Textos.semDado, icone: "mappin.and.ellipse")
+            }
             Divider().padding(.leading, 16)
-            Linha(titulo: "Viagens", detalhe: estado.resumoDeViagens, icone: "road.lanes")
+            Linha(titulo: "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")
             Divider().padding(.leading, 16)
-            Linha(titulo: "Combustível", detalhe: estado.resumoDeCombustivel, icone: "fuelpump")
+            Linha(titulo: "Combustível", detalhe: estado.textoDeCombustivel, icone: "fuelpump")
             Divider().padding(.leading, 16)
-            Linha(titulo: "Saúde do carro", detalhe: estado.resumoDeSaude, icone: "heart.fill", corDoIcone: corDaSaude)
+            Linha(titulo: "Manutenção", detalhe: estado.manutencao?.texto ?? Textos.semDado, icone: "wrench.and.screwdriver", corDoIcone: corDaManutencao)
         }
         .background(Tema.cartao, in: .rect(cornerRadius: 16))
+    }
+}
+
+private extension EstadoDoCarro.Posicao {
+    /// Esquema do próprio app Mapas: a coordenada não passa por site nenhum.
+    var urlDoMapas: URL {
+        let ponto = String(format: "%.6f,%.6f", locale: Locale(identifier: "en_US_POSIX"), latitude, longitude)
+        return URL(string: "maps://?ll=\(ponto)&q=Etios")!
     }
 }
 
@@ -207,6 +298,7 @@ private struct Linha: View {
     let detalhe: String
     let icone: String
     var corDoIcone = Tema.secundario
+    var corDoDetalhe = Tema.secundario
     @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
     @ScaledMetric(relativeTo: .body) private var larguraDoIcone = 26.0
 
@@ -224,32 +316,20 @@ private struct Linha: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(titulo).lineLimit(1)
                     Spacer(minLength: 12)
-                    Text(detalhe).lineLimit(1).foregroundStyle(Tema.secundario)
+                    Text(detalhe).lineLimit(1).foregroundStyle(corDoDetalhe)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
-                    Text(detalhe).foregroundStyle(Tema.secundario)
+                    Text(detalhe).foregroundStyle(corDoDetalhe).multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .font(.body)
         .padding(16)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(titulo)
         .accessibilityValue(detalhe)
-    }
-}
-
-private struct Falha: View {
-    let tentarDeNovo: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Não consegui consultar o carro").font(.headline)
-            Text("Verifique a conexão e tente de novo.").foregroundStyle(Tema.secundario)
-            Button("Tentar de novo", action: tentarDeNovo).buttonStyle(.bordered)
-        }
-        .padding(.top, 40)
     }
 }

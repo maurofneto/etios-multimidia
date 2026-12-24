@@ -1,67 +1,72 @@
 import SwiftUI
 
 struct ResumoView: View {
-    let leitor: any LeitorDoCarro
-    @State private var estado: EstadoDoCarro?
-    @State private var falhou = false
+    let resumo: ResumoParaWatch?
     @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 48.0
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                if leitor.ehExemplo {
-                    Label("Exemplo", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Tema.atencao)
-                        .accessibilityLabel("Dados de exemplo, não são do seu carro")
-                }
-                if let estado {
-                    resumo(estado)
-                } else if falhou {
-                    Text("Não consegui consultar o carro")
-                    Button("Tentar de novo") { Task { await carregar() } }
+            Group {
+                if let resumo {
+                    TimelineView(.periodic(from: .now, by: 30)) { relogio in
+                        dados(resumo, agora: max(relogio.date, .now))
+                    }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Image(systemName: "iphone")
+                            .font(.title2)
+                            .foregroundStyle(Tema.acao)
+                            .accessibilityHidden(true)
+                        Text("Abra o Etios no iPhone").font(.headline)
+                        Text("Ligue o app ao carro para ver a autonomia aqui.")
+                            .font(.footnote)
+                            .foregroundStyle(Tema.secundario)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
         }
-        .task { await carregar() }
     }
 
-    @ViewBuilder
-    private func resumo(_ estado: EstadoDoCarro) -> some View {
-        let nivel = min(max(estado.nivelDoTanque, 0), 1)
-        let porcentagem = Int((nivel * 100).rounded())
+    private func dados(_ resumo: ResumoParaWatch, agora: Date) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let km = resumo.autonomiaKm {
+                Text("\(pequeno("uns")) \(Text("\(Textos.kmAproximado(km))").font(.system(size: tamanho, weight: .bold, design: .rounded))) \(pequeno("km"))")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityLabel("Autonomia de uns \(Textos.kmAproximado(km)) quilômetros")
+            } else {
+                Text("Autonomia sem dado").font(.headline)
+            }
 
-        Text("\(Text("\(estado.autonomiaKm)").font(.system(size: tamanho, weight: .bold, design: .rounded))) \(Text("km").font(.title3).foregroundStyle(Tema.secundario))")
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .accessibilityLabel("Autonomia de \(estado.autonomiaKm) quilômetros")
+            if let nivel = resumo.nivelDoTanque {
+                let porcentagem = Int((nivel * 100).rounded())
+                ProgressView(value: min(max(nivel, 0), 1))
+                    .tint(nivel < 0.1 ? Tema.perigo : nivel < 0.25 ? Tema.atencao : Tema.ok)
+                    .accessibilityHidden(true)
+                Text("Tanque \(porcentagem)%")
+                    .font(.body.weight(.medium))
+                    .accessibilityLabel("Tanque em \(porcentagem) por cento")
+            } else {
+                Text("Tanque sem dado").font(.body.weight(.medium))
+            }
 
-        ProgressView(value: nivel)
-            .tint(nivel < 0.1 ? Tema.perigo : nivel < 0.25 ? Tema.atencao : Tema.ok)
-            .accessibilityHidden(true)
-
-        Text("Tanque \(porcentagem)%")
-            .font(.body.weight(.medium))
-            .accessibilityLabel("Tanque em \(porcentagem) por cento")
-
-        Text("Atualizado há \(estado.minutosDesdeALeitura) min")
+            Group {
+                if let leitura = resumo.leituraEm {
+                    let idade = agora.timeIntervalSince(leitura)
+                    Text("Leitura há \(Textos.idade(idade))")
+                        .accessibilityLabel("Leitura há \(Textos.idade(idade, falada: true))")
+                } else {
+                    Text("Nenhuma leitura do carro")
+                }
+            }
             .font(.footnote)
             .foregroundStyle(Tema.secundario)
-            .accessibilityLabel("Atualizado há \(estado.minutosDesdeALeitura) minutos")
+        }
     }
 
-    private func carregar() async {
-        falhou = false
-        do {
-            estado = try await leitor.lerEstado()
-        } catch is CancellationError {
-            return
-        } catch {
-            falhou = true
-        }
+    private func pequeno(_ texto: String) -> Text {
+        Text(texto).font(.title3).foregroundStyle(Tema.secundario)
     }
 }

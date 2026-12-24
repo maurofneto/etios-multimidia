@@ -24,6 +24,10 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        # Libera http local só no Debug, para testar com um servidor neste Mac.
+        Debug:
+          INFOPLIST_FILE: Suporte/Debug-Info.plist
   EtiosWatch:
     type: application
     platform: watchOS
@@ -35,11 +39,23 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Etios
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.etios.ios
         TARGETED_DEVICE_FAMILY: "4"
+  EtiosTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [EtiosTests]
+    dependencies:
+      - target: EtiosApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.etios.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   EtiosApp:
     build:
       targets:
         EtiosApp: all
+    test:
+      targets: [EtiosTests]
   EtiosWatch:
     build:
       targets:

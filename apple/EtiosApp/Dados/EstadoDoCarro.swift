@@ -1,0 +1,97 @@
+import Foundation
+
+/// O que se sabe do carro. Campo nulo quer dizer "Sem dado": nada é completado por palpite.
+struct EstadoDoCarro: Equatable, Sendable, Codable {
+    enum Combustivel: String, Sendable, Codable {
+        case etanol = "Etanol"
+        case gasolina = "Gasolina"
+    }
+
+    struct Posicao: Equatable, Sendable {
+        var latitude: Double
+        var longitude: Double
+    }
+
+    struct Viagem: Equatable, Sendable, Codable {
+        var inicio: Date
+        var km: Double
+    }
+
+    enum Situacao: Equatable, Sendable {
+        case emMovimento, ligado, simulacao, semNenhumaLeitura
+        case semLeituraHa(TimeInterval)
+    }
+
+    var leituraEm: Date?
+    var velocidade: Double?
+    /// O painel grava simulações na mesma tabela. Elas nunca contam como leitura do carro.
+    var emSimulacao = false
+    /// Só na memória: a localização não vai para o arquivo guardado no aparelho.
+    var posicao: Posicao?
+
+    /// De 0 a 1.
+    var nivelDoTanque: Double?
+    var tanqueEstimado = false
+
+    var autonomiaKm: Int?
+    var faixaKm: ClosedRange<Int>?
+    /// O servidor ainda não tem consumo medido e usou um valor padrão.
+    var autonomiaSemConsumoMedido = false
+    var kmPorLitro: Double?
+    var combustivel: Combustivel?
+    var viagens: [Viagem]?
+    var manutencao: Manutencao?
+    /// Alguma parte não atualizou e mostra o valor anterior.
+    var incompleto = false
+
+    private enum CodingKeys: String, CodingKey {
+        case leituraEm, velocidade, emSimulacao, nivelDoTanque, tanqueEstimado, autonomiaKm, faixaKm
+        case autonomiaSemConsumoMedido, kmPorLitro, combustivel, viagens, manutencao, incompleto
+    }
+
+    func situacao(em agora: Date) -> Situacao {
+        if emSimulacao { return .simulacao }
+        guard let leituraEm else { return .semNenhumaLeitura }
+        let idade = max(0, agora.timeIntervalSince(leituraEm))
+        guard idade < 120 else { return .semLeituraHa(idade) }
+        return (velocidade ?? 0) > 3 ? .emMovimento : .ligado
+    }
+
+    func viagensDeHoje(em agora: Date, calendario: Calendar = .current) -> (quantidade: Int, km: Double)? {
+        guard let viagens else { return nil }
+        let deHoje = viagens.filter { calendario.isDate($0.inicio, inSameDayAs: agora) }
+        return (deHoje.count, deHoje.reduce(0) { $0 + $1.km })
+    }
+
+    var resumoParaWatch: ResumoParaWatch {
+        ResumoParaWatch(autonomiaKm: autonomiaKm, nivelDoTanque: nivelDoTanque, leituraEm: leituraEm)
+    }
+}
+
+struct Manutencao: Equatable, Sendable, Codable {
+    enum Status: Int, Sendable, Codable, Comparable {
+        case semDado, ok, logo, vencido
+        static func < (a: Status, b: Status) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    struct Item: Equatable, Sendable, Codable {
+        var nome: String
+        var status: Status
+        var faltaKm: Double?
+        var faltaDias: Double?
+
+        /// Aproxima km em dias (cerca de 30 km por dia) só para ordenar.
+        fileprivate var urgencia: Double {
+            min(faltaKm.map { $0 / 30 } ?? .infinity, faltaDias ?? .infinity)
+        }
+    }
+
+    var itens: [Item]
+
+    var pior: Status { itens.map(\.status).max() ?? .semDado }
+
+    /// O item mais urgente entre os que têm dado.
+    var proximo: Item? {
+        itens.filter { $0.status == pior && $0.status != .semDado }.min { $0.urgencia < $1.urgencia }
+    }
+}
