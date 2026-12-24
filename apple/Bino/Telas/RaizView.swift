@@ -5,15 +5,17 @@ struct RaizView: View {
     let modelo: ModeloDoInicio
     @State private var vendoExemplo = false
     @State private var conectando = false
+    @AppStorage(Aparencia.chave) private var aparencia = Aparencia.escuro
 
     var body: some View {
         Group {
             if modelo.modo == .exemplo, !vendoExemplo {
                 BoasVindasView(conectar: { conectando = true }, verExemplo: { vendoExemplo = true })
             } else {
-                InicioView(modelo: modelo, conectar: { conectando = true })
+                PrincipalView(modelo: modelo, conectar: { conectando = true })
             }
         }
+        .preferredColorScheme(aparencia == .claro ? .light : .dark)
         // Fica aqui, e não nas telas acima, para continuar aberta quando a ligação troca uma pela outra.
         .sheet(isPresented: $conectando) { ConectarView(modelo: modelo) }
         .onChange(of: modelo.modo) { if modelo.modo != .exemplo { vendoExemplo = false } }
@@ -74,6 +76,7 @@ struct BotaoPrincipal: View {
             .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
         .tint(Tema.botao)
         .controlSize(.large)
     }

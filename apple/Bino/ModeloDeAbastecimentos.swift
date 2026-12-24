@@ -43,6 +43,11 @@ final class ModeloDeAbastecimentos {
     var exemplo: Bool { cliente == nil }
     /// O servidor pode ainda não ter esta rota. Um acesso cancelado dá a mesma resposta, e o Início é quem avisa.
     var semRota: Bool { dados == nil && erro == .recusado }
+    /// O do último abastecimento, para o formulário já vir escolhido.
+    var combustivelRecente: EstadoDoCarro.Combustivel? {
+        dados?.itens.lazy.compactMap { $0.combustivel.flatMap(EstadoDoCarro.Combustivel.init(chave:)) }.first
+    }
+
     var podeRegistrar: Bool { !exemplo && !semRota && !semPermissao }
     /// Vem desligada no painel. Sem lista ainda não dá para saber, e o registro fica guardado.
     var semPermissao: Bool { !exemplo && dados != nil && dados?.pode_registrar != true }

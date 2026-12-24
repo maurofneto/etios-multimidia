@@ -126,7 +126,7 @@ struct ConectarView: View {
             .onSubmit(salvarNome)
         BotaoPrincipal(titulo: "Salvar", acao: salvarNome)
         Button("Pular") { fechar() }.foregroundStyle(Tema.acao).frame(minHeight: 44)
-        Text("O nome fica neste iPhone e no Apple Watch. Dá para mudar depois em Conexão.")
+        Text("O nome fica neste iPhone e no Apple Watch. Dá para mudar depois em Ajustes.")
             .font(.footnote)
             .foregroundStyle(Tema.secundario)
             .multilineTextAlignment(.center)

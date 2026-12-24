@@ -237,15 +237,9 @@ final class ModeloDaConversa {
         }.value
     }
 
-    /// O comando vale 30 s no servidor. Depois de 20 consultas sem resposta final, conta como vencido.
     private func acompanhar(_ enviado: ComandoEnviado, da id: Fala.ID) async {
-        var estado = enviado.estado
-        marcar(id, estado == .aguardando ? .aguardando : .terminou(estado))
-        for _ in 0..<20 where estado == .aguardando && !encerrado {
-            try? await Task.sleep(for: consulta)
-            estado = await comandos.estado(de: enviado.id) ?? estado
-        }
-        marcar(id, .terminou(estado == .aguardando ? .vencido : estado))
+        marcar(id, enviado.estado == .aguardando ? .aguardando : .terminou(enviado.estado))
+        marcar(id, .terminou(await comandos.acompanhar(enviado, consulta: consulta)))
     }
 
     private func marcar(_ id: Fala.ID, _ novo: EnvioDeComando) {

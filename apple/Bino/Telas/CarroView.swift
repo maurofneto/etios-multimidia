@@ -9,7 +9,14 @@ struct CarroView: View {
     var body: some View {
         CarroEmCena(corDoTanque: estado.nivelDoTanque == nil ? nil : estado.corDoTanque)
             .aspectRatio(2, contentMode: .fit)
-            .frame(maxWidth: .infinity, maxHeight: 190)
+            .frame(maxWidth: .infinity, maxHeight: 216)
+            .background(alignment: .bottom) {
+                // Luz no chão, embaixo das rodas.
+                Ellipse()
+                    .fill(RadialGradient(colors: [Tema.secundario.opacity(0.28), .clear], center: .center, startRadius: 0, endRadius: 150))
+                    .frame(width: 300, height: 56)
+                    .padding(.bottom, 8)
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isImage)
             .accessibilityLabel(estado.descricaoDoCarro)

@@ -17,6 +17,19 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
     struct Viagem: Equatable, Sendable, Codable {
         var inicio: Date
         var km: Double
+        var fim: Date?
+        var kmPorLitro: Double?
+        var custo: Double?
+        /// Só na memória: diz por onde a pessoa anda, e não vai para o arquivo guardado no aparelho.
+        var destino: String?
+
+        private enum CodingKeys: String, CodingKey { case inicio, km, fim, kmPorLitro, custo }
+
+        /// Em km/h, contando as paradas.
+        var velocidadeMedia: Double? {
+            guard let fim, fim.timeIntervalSince(inicio) >= 60 else { return nil }
+            return km / (fim.timeIntervalSince(inicio) / 3600)
+        }
     }
 
     enum Situacao: Equatable, Sendable {
@@ -34,6 +47,12 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
     /// De 0 a 1.
     var nivelDoTanque: Double?
     var tanqueEstimado = false
+    var capacidadeDoTanque: Double?
+    /// Litros que a conta da autonomia deixa de fora.
+    var reservaDoTanque: Double?
+
+    var bateriaV: Double?
+    var motorC: Double?
 
     var autonomiaKm: Int?
     var faixaKm: ClosedRange<Int>?
@@ -48,6 +67,7 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case leituraEm, velocidade, emSimulacao, nivelDoTanque, tanqueEstimado, autonomiaKm, faixaKm
+        case capacidadeDoTanque, reservaDoTanque, bateriaV, motorC
         case autonomiaSemConsumoMedido, kmPorLitro, combustivel, viagens, manutencao, incompleto
     }
 
@@ -63,6 +83,27 @@ struct EstadoDoCarro: Equatable, Sendable, Codable {
         guard let viagens else { return nil }
         let deHoje = viagens.filter { calendario.isDate($0.inicio, inSameDayAs: agora) }
         return (deHoje.count, deHoje.reduce(0) { $0 + $1.km })
+    }
+
+    /// Os últimos dias, do mais antigo para hoje. Dia sem viagem entra com zero.
+    func dias(_ quantos: Int = 7, ate agora: Date, calendario: Calendar = .current) -> [(dia: Date, km: Double)]? {
+        guard let viagens else { return nil }
+        let hoje = calendario.startOfDay(for: agora)
+        return (0..<quantos).reversed().compactMap { atras in
+            guard let dia = calendario.date(byAdding: .day, value: -atras, to: hoje) else { return nil }
+            return (dia, viagens.filter { calendario.isDate($0.inicio, inSameDayAs: dia) }.reduce(0) { $0 + $1.km })
+        }
+    }
+
+    var litrosNoTanque: Double? {
+        guard let nivelDoTanque, let capacidadeDoTanque else { return nil }
+        return nivelDoTanque * capacidadeDoTanque
+    }
+
+    /// De 0 a 1, onde começa a reserva na barra do tanque.
+    var marcaDaReserva: Double? {
+        guard let reservaDoTanque, let capacidadeDoTanque, capacidadeDoTanque > 0, reservaDoTanque > 0, reservaDoTanque < capacidadeDoTanque else { return nil }
+        return reservaDoTanque / capacidadeDoTanque
     }
 
     var resumoParaWatch: ResumoParaWatch {

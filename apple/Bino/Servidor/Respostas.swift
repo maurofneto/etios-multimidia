@@ -38,6 +38,8 @@ enum Resposta {
         let longo: Double?
         let autonomia: Double?
         let faixa: [Double]?
+        let capacidade: Double?
+        let reserva: Double?
     }
 
     struct Ajustes: Decodable, Sendable {
@@ -48,6 +50,10 @@ enum Resposta {
         struct Viagem: Decodable, Sendable {
             let ini: Double
             let km: Double?
+            let fim: Double?
+            let kml: Double?
+            let custo: Double?
+            let destino: String?
         }
         let viagens: [Viagem]
     }
@@ -67,11 +73,14 @@ extension EstadoDoCarro {
     mutating func aplicar(_ r: Resposta.Ultima, recebidaEm agoraLocal: Date) {
         leituraEm = nil
         velocidade = nil
+        (bateriaV, motorC) = (nil, nil)
         emSimulacao = r.sessao == "simulacao"
         guard r.total > 0, !emSimulacao, let recebido = r.recebido, let agora = r.agora else { return }
         // A idade vem do relógio do servidor, que pode diferir do relógio do iPhone.
         leituraEm = agoraLocal.addingTimeInterval(-max(0, agora - recebido))
         velocidade = r.dados?["kd"]?.valor
+        bateriaV = r.dados?["kff1238"]?.valor
+        motorC = r.dados?["k5"]?.valor
     }
 
     mutating func aplicar(_ r: Resposta.Estacionado) {
@@ -94,6 +103,7 @@ extension EstadoDoCarro {
         autonomiaKm = r.autonomia.flatMap(Self.kmInteiro)
         autonomiaSemConsumoMedido = !medido
         kmPorLitro = medido ? r.base : nil
+        (capacidadeDoTanque, reservaDoTanque) = (r.capacidade, r.reserva)
         faixaKm = nil
         if let f = r.faixa, f.count == 2, let a = Self.kmInteiro(f[0]), let b = Self.kmInteiro(f[1]), a <= b {
             faixaKm = a...b
@@ -109,7 +119,10 @@ extension EstadoDoCarro {
     }
 
     mutating func aplicar(_ r: Resposta.Viagens) {
-        viagens = r.viagens.map { Viagem(inicio: Date(timeIntervalSince1970: $0.ini), km: $0.km ?? 0) }
+        viagens = r.viagens.map {
+            Viagem(inicio: Date(timeIntervalSince1970: $0.ini), km: $0.km ?? 0, fim: $0.fim.map(Date.init(timeIntervalSince1970:)),
+                   kmPorLitro: $0.kml, custo: $0.custo, destino: $0.destino)
+        }
     }
 
     mutating func aplicar(_ r: Resposta.Manutencoes) {

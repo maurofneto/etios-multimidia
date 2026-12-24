@@ -3,11 +3,10 @@ import SwiftUI
 /// Gasto do mês, o que falta resolver e a lista de abastecimentos.
 struct AbastecimentoView: View {
     let modelo: ModeloDeAbastecimentos
-    let combustivel: EstadoDoCarro.Combustivel?
+    let estado: EstadoDoCarro?
     var acessoRecusado = false
     /// O gasto é só deste perfil. O tanque continua sendo do carro.
     var soMeus = false
-    @Environment(\.dismiss) private var fechar
     @Environment(\.scenePhase) private var fase
     @State private var formulario: Formulario?
 
@@ -18,24 +17,13 @@ struct AbastecimentoView: View {
         var substitui: String?
     }
 
-    private var combustivelPadrao: EstadoDoCarro.Combustivel? {
-        modelo.dados?.itens.lazy.compactMap { $0.combustivel.flatMap(EstadoDoCarro.Combustivel.init(chave:)) }.first ?? combustivel
-    }
+    private var combustivelPadrao: EstadoDoCarro.Combustivel? { modelo.combustivelRecente ?? estado?.combustivel }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) { conteudo }
-                    .padding(20)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
-            }
+        Pagina { conteudo }
             .refreshable { await Task { await modelo.atualizar() }.value }
-            .background(Tema.fundo.ignoresSafeArea())
-            .foregroundStyle(Tema.texto)
-            .navigationTitle("Abastecimento")
+            .navigationTitle("Tanque")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } }
             .safeAreaInset(edge: .bottom) {
                 if modelo.podeRegistrar {
                     BotaoPrincipal(titulo: "Registrar abastecimento") {
@@ -50,12 +38,11 @@ struct AbastecimentoView: View {
             .sheet(item: $formulario) { f in
                 RegistrarAbastecimentoView(modelo: modelo, rascunho: f.rascunho, substitui: f.substitui)
             }
-        }
-        .tint(Tema.acao)
-        .task(id: fase) { if fase == .active { await modelo.atualizar() } }
+            .task(id: fase) { if fase == .active { await modelo.atualizar() } }
     }
 
     @ViewBuilder private var conteudo: some View {
+        if let estado { NoTanque(estado: estado) }
         if modelo.exemplo {
             Aviso(texto: "Dados de exemplo, não são do seu carro", cor: Tema.atencao)
         } else if modelo.semRota, !acessoRecusado {
@@ -109,6 +96,24 @@ struct AbastecimentoView: View {
             }
         } else if modelo.erro == nil {
             ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
+        }
+    }
+}
+
+private struct NoTanque: View {
+    let estado: EstadoDoCarro
+
+    private var litros: String {
+        let nivel = estado.litrosNoTanque.flatMap { l in estado.capacidadeDoTanque.map { "\(Textos.numero(l, casas: 1)) de \(Textos.numero($0)) litros" } }
+        let media = estado.kmPorLitro.map { "média de \(Textos.numero($0, casas: 1)) km/l" }
+        return [nivel, media, estado.combustivel?.rawValue.lowercased()].compactMap(\.self).joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            CarroView(estado: estado)
+            TanqueGrande(estado: estado)
+            if !litros.isEmpty { Text(litros).foregroundStyle(Tema.secundario) }
         }
     }
 }

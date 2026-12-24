@@ -5,6 +5,7 @@ import SwiftUI
 struct BinoView: View {
     let modelo: ModeloDoInicio
     let conversa: ModeloDaConversa
+    let navegacao: Navegacao
     @Environment(\.dismiss) private var fechar
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrirLink
@@ -17,14 +18,13 @@ struct BinoView: View {
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
-        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas, direcao, email(EmailPreparado)
+        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), ferramentas, direcao, email(EmailPreparado)
 
         var id: String {
             switch self {
             case .abastecer: "abastecer"
             case .abastecimentos: "abastecimentos"
             case .destino: "destino"
-            case .conexao: "conexao"
             case .ferramentas: "ferramentas"
             case .direcao: "direcao"
             case .email: "email"
@@ -62,20 +62,16 @@ struct BinoView: View {
                 switch tela {
                 case .abastecer(let rascunho): RegistrarAbastecimentoView(modelo: modelo.abastecimentos, rascunho: rascunho)
                 case .abastecimentos:
-                    AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus)
+                    Folha { AbastecimentoView(modelo: modelo.abastecimentos, estado: modelo.estado, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus) }
                 case .destino(let pedido):
                     if let destinos = modelo.destinos {
                         EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
                     }
-                case .conexao: ConexaoView(modelo: modelo)
                 case .email(let email): EscreverEmailView(email: email).ignoresSafeArea()
                 case .direcao:
-                    if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus, eu: modelo.perfil?.nomeLimpo) }
+                    if let direcao = modelo.direcao { Folha { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus, eu: modelo.perfil?.nomeLimpo) } }
                 case .ferramentas:
-                    NavigationStack {
-                        FerramentasView(cadastro: modelo.ferramentas)
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { aberta = nil } } }
-                    }
+                    Folha { FerramentasView(cadastro: modelo.ferramentas) }
                 }
             }
         }
@@ -252,7 +248,7 @@ struct BinoView: View {
         if let acao { await abrir(acao, pelaPessoa: false) }
     }
 
-    /// Voltar ao Início fecharia a conversa com a resposta na tela, então isso espera o toque.
+    /// Mudar de aba fecha a conversa com a resposta na tela, então isso espera o toque.
     private func abrir(_ acao: AcaoDoBino, pelaPessoa: Bool) async {
         guard aberta == nil else { return }
         switch acao {
@@ -267,9 +263,16 @@ struct BinoView: View {
         case .favorito(let favorito): aberta = .destino(.favorito(favorito))
         case .abrirTela(.combustivel): aberta = .abastecimentos
         case .abrirTela(.destino): aberta = .destino(nil)
-        case .abrirTela(.ajustes): aberta = .conexao
         case .abrirTela(.direcao): aberta = .direcao
-        case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): if pelaPessoa { fechar() }
+        case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao), .abrirTela(.ajustes):
+            guard pelaPessoa else { return }
+            switch acao {
+            case .abrirTela(.viagens): navegacao.aba = .viagens
+            case .abrirTela(.manutencao): navegacao.abrirNoCarro(.saude)
+            case .abrirTela(.ajustes): navegacao.aba = .ajustes
+            default: navegacao.aba = .inicio
+            }
+            fechar()
         case .email(let email):
             if MFMailComposeViewController.canSendMail() { aberta = .email(email) } else if let link = email.link { abrirLink(link) }
         case .comando: break
@@ -463,9 +466,11 @@ private extension AcaoDoBino {
         case .abastecimento: "Conferir abastecimento"
         case .destino, .favorito, .abrirTela(.destino): "Abrir Enviar destino"
         case .abrirTela(.combustivel): "Abrir Abastecimento"
-        case .abrirTela(.ajustes): "Abrir Conexão"
+        case .abrirTela(.ajustes): "Abrir Ajustes"
         case .abrirTela(.direcao): "Abrir Direção"
-        case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): "Ver no Início"
+        case .abrirTela(.inicio): "Ver no Início"
+        case .abrirTela(.viagens): "Ver viagens"
+        case .abrirTela(.manutencao): "Ver a saúde do carro"
         case .comando: "Enviar para a central"
         case .email: "Escrever email"
         }

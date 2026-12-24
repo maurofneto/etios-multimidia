@@ -8,25 +8,13 @@ struct DirecaoView: View {
     /// O painel manda só os dados deste perfil.
     var soMeus = false
     var eu: String?
-    @Environment(\.dismiss) private var fechar
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) { conteudo }
-                    .padding(20)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
-            }
+        Pagina(espaco: 20) { conteudo }
             .refreshable { await Task { await modelo.atualizar() }.value }
-            .background(Tema.fundo.ignoresSafeArea())
-            .foregroundStyle(Tema.texto)
             .navigationTitle("Direção")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } }
-        }
-        .tint(Tema.acao)
-        .task { await modelo.atualizar() }
+            .task { await modelo.atualizar() }
     }
 
     @ViewBuilder private var conteudo: some View {

@@ -177,7 +177,7 @@ final class LeituraDoJSONTests: XCTestCase {
 }
 
 /// Servidor de mentira dentro do processo.
-private final class ServidorFalso: URLProtocol, @unchecked Sendable {
+final class ServidorFalso: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responder: (URLRequest) -> Result<(Int, String), URLError> = { _ in .success((404, "")) }
     nonisolated(unsafe) static var pedidos: [String] = []
     static let trava = NSLock()

@@ -66,4 +66,14 @@ struct ClienteDeComandos: Sendable {
         else { return nil }
         return (try? JSONDecoder().decode(ComandoEnviado.self, from: dados))?.estado
     }
+
+    /// O comando vale 30 s no servidor. Depois de 20 consultas sem resposta final, conta como vencido.
+    func acompanhar(_ enviado: ComandoEnviado, consulta: Duration) async -> ComandoEnviado.Estado {
+        var agora = enviado.estado
+        for _ in 0..<20 where agora == .aguardando {
+            do { try await Task.sleep(for: consulta) } catch { break }
+            agora = await estado(de: enviado.id) ?? agora
+        }
+        return agora == .aguardando ? .vencido : agora
+    }
 }
