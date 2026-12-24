@@ -266,7 +266,7 @@ O painel envia o andamento ao servidor de tempos em tempos (a cada 15 s com rota
 - `rota` e `musica` são `null` quando não há. `artista`, `duracao_s` e `posicao_s` podem ser `null`. Sem coordenadas.
 - A posição da música vale no instante `lido`; o app avança a barra sozinho enquanto `tocando`.
 - Leitura com mais de 60 s: o servidor devolve `rota` e `musica` como `null`.
-- Só o celular do perfil que está em uso na central recebe os dados, o Dono incluído. Os outros recebem `null`. Manobrista e Convidado não enviam destino.
+- Só o celular do perfil que está em uso na central recebe os dados, o Dono incluído. Os outros recebem `null`. Manobrista e Convidado não enviam destino. O `destino` vem só para celular com a permissão de ver onde o carro está; sem ela, `destino` é `null` e o resto da rota segue.
 - Servidor sem a rota (404): o app não mostra os cartões nem erro.
 - O conteúdo não vai para log nem para a IA.
 
