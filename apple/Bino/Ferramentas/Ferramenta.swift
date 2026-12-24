@@ -13,6 +13,10 @@ protocol Ferramenta: AnyObject {
     var funcoes: [FuncaoDaFerramenta] { get }
     /// Falso quando a permissão do iPhone foi retirada depois de conectar.
     var temAcesso: Bool { get }
+    /// Lê dados da pessoa: a IA só usa depois de um aceite separado.
+    var pessoal: Bool { get }
+    /// O texto foi escrito por outros, como um convite ou uma página.
+    var trazConteudoExterno: Bool { get }
 
     /// Pede a permissão que faltar. Só pelo toque em "Conectar".
     func conectar() async throws
@@ -25,6 +29,8 @@ protocol Ferramenta: AnyObject {
 extension Ferramenta {
     var funcoes: [FuncaoDaFerramenta] { [] }
     var temAcesso: Bool { true }
+    var pessoal: Bool { false }
+    var trazConteudoExterno: Bool { pessoal }
     func conectar() async throws {}
     func executar(_ funcao: String, argumentos: Data, agora: Date) async throws -> ResultadoDaFerramenta { throw FalhaDaFerramenta("Não sei fazer isso ainda.") }
     func salvar(_ rascunho: RascunhoDaFerramenta) async throws { throw FalhaDaFerramenta("Não sei salvar isso.") }
@@ -39,12 +45,18 @@ struct FuncaoDaFerramenta: Equatable, Sendable {
     /// JSON Schema dos argumentos.
     let parametros: String
     let altera: Bool
+    /// O que a tela mostra enquanto a função roda.
+    var fazendo: String?
+    /// Nunca oferecida à IA.
+    var soNoIPhone = false
 }
 
 /// O texto é só para mostrar: o que vem de um evento, de uma lista ou da internet nunca vira ação.
 enum ResultadoDaFerramenta: Equatable, Sendable {
     case texto(String, fonte: String? = nil)
     case rascunho(RascunhoDaFerramenta)
+    /// Abre uma tela preenchida ou mostra um botão. Quem salva ou envia é a pessoa.
+    case acao(AcaoDoBino)
 }
 
 struct RascunhoDaFerramenta: Equatable, Sendable {

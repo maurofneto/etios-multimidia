@@ -97,6 +97,7 @@ struct BinoView: View {
                 Button("Já liguei") { Task { await conversa.atualizar() } }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
             }
         }
+        if conversa.comIA, !modelo.ferramentas.semResposta.isEmpty { AceiteDaIA(cadastro: modelo.ferramentas) }
         if conversa.falas.isEmpty, conversa.podePerguntar {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Pergunte sobre o carro, a agenda, o clima ou um caminho.").foregroundStyle(Tema.secundario)
@@ -298,7 +299,7 @@ private struct FalaView: View {
     @ViewBuilder private var resultado: some View {
         switch fala.resultado {
         case .esperando:
-            EstadoDoBino(texto: acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando", simbolo: "sparkles")
+            EstadoDoBino(texto: fala.andamento ?? (acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando"), simbolo: "sparkles")
         case .veio(let r):
             // Texto puro: o que vem do servidor não vira link nem formatação.
             Text(verbatim: r.resposta.isEmpty ? "Pronto." : r.resposta).textSelection(.enabled)
@@ -309,11 +310,8 @@ private struct FalaView: View {
             if r.podeErrar {
                 Text("O Bino pode errar. Confira o que for importante.").font(.footnote).foregroundStyle(Tema.secundario)
             }
-            if case .comando(_, let texto) = r.acao {
-                ComandoView(texto: texto, envio: fala.comando, enviar: enviarComando)
-            } else if let acao = r.acao {
-                Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
-            }
+            botaoDaAcao
+            avisoSemIA
         case .local(let r):
             // Texto puro: título de evento ou de lista não vira link nem ação.
             Text(verbatim: r.texto).foregroundStyle(r.falhou ? Tema.perigo : Tema.texto).textSelection(.enabled)
@@ -321,14 +319,47 @@ private struct FalaView: View {
             if r.faltaConectar {
                 Button("Abrir Ferramentas", action: conectar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
                 if let repetir { Button("Já conectei", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
-            } else {
+            } else if !r.ferramenta.isEmpty {
                 Text("Usou: \(r.ferramenta)\(r.fonte.map { ". Dados: \($0)" } ?? "")").font(.footnote).foregroundStyle(Tema.secundario)
             }
+            if r.ia, !r.falhou { Text("O Bino pode errar. Confira o que for importante.").font(.footnote).foregroundStyle(Tema.secundario) }
+            botaoDaAcao
+            avisoSemIA
         case .problema(let mensagem):
             Label(mensagem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo)
             if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
         }
     }
+}
+
+private extension FalaView {
+    @ViewBuilder var botaoDaAcao: some View {
+        if case .comando(_, let texto) = fala.acao {
+            ComandoView(texto: texto, envio: fala.comando, enviar: enviarComando)
+        } else if let acao = fala.acao {
+            Button(acao.titulo) { abrir(acao) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+        }
+    }
+
+    @ViewBuilder var avisoSemIA: some View {
+        if let aviso = fala.aviso { Text(aviso).font(.footnote).foregroundStyle(Tema.secundario) }
+    }
+}
+
+/// Para quem conectou Agenda ou Listas antes de a IA existir.
+private struct AceiteDaIA: View {
+    let cadastro: CadastroDeFerramentas
+
+    var body: some View {
+        let nomes = cadastro.semResposta.map(\.nome).formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))
+        Bloco(titulo: "A IA do Bino pode usar \(nomes)?") {
+            Text(TextosDaIA.explicacao).foregroundStyle(Tema.secundario)
+            Button("Permitir") { responder(true) }.buttonStyle(.borderedProminent).tint(Tema.botao)
+            Button("Não permitir") { responder(false) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
+        }
+    }
+
+    private func responder(_ sim: Bool) { for f in cadastro.semResposta { cadastro.responderAceite(sim, para: f) } }
 }
 
 /// Ouvindo, pensando ou respondendo.

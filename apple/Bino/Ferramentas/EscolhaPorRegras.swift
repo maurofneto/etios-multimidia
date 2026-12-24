@@ -34,6 +34,10 @@ struct EscolhaPorRegras: EscolheFerramenta {
 
     private func ler(_ frase: String, _ agora: Date) -> ChamadaDeFerramenta? {
         func tem(_ p: String) -> Bool { trechos(p, em: frase) != nil }
+        // A localização do carro nunca vai para a IA.
+        if tem(#"\bonde (eu )?(estacionei|parei|deixei o carro)\b|\bonde (est[áa]|ficou|parou|t[áa]) (o |meu |o meu )?carro\b|\bcad[êe] (o |meu |o meu )?carro\b|\bver no mapas?\b"#) {
+            return .init("carro_onde", [String: String]())
+        }
         // Ir até um compromisso é destino, e isso é com o servidor.
         if tem(#"\b(me lev[ae]|rota|ir para|ir pro|caminho|como chego)\b"#) { return nil }
         if tem(#"\b(clima|previs[ãa]o do tempo|chover|chove|chuva|vai fazer (frio|calor|sol))\b|\bo tempo (hoje|amanh[ãa]|em|l[áa])\b|como (est[áa]|vai estar|fica) o tempo\b"#)

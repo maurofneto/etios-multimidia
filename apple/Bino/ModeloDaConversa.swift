@@ -20,6 +20,18 @@ final class ModeloDaConversa {
         var resultado = Resultado.esperando
         var comando = EnvioDeComando.parado
         var salvamento = Salvamento.parado
+        /// O que a IA está fazendo agora, como "Vendo sua agenda".
+        var andamento: String?
+        /// Por que a resposta veio sem a IA.
+        var aviso: String?
+
+        var acao: AcaoDoBino? {
+            switch resultado {
+            case .veio(let r): r.acao
+            case .local(let r): r.acao
+            case .esperando, .problema: nil
+            }
+        }
     }
 
     private(set) var situacao: SituacaoDoBino?
@@ -31,6 +43,7 @@ final class ModeloDaConversa {
     @ObservationIgnored private let comandos: ClienteDeComandos
     @ObservationIgnored private let consulta: Duration
     @ObservationIgnored private let ferramentas: CadastroDeFerramentas?
+    @ObservationIgnored private let ia: ConversaComIA?
     /// Guardado quando não se sabe se chegou: a nova tentativa repete o mesmo pedido.
     @ObservationIgnored private var incertos: [Fala.ID: PedidoDeComando] = [:]
     @ObservationIgnored private var encerrado = false
@@ -44,11 +57,15 @@ final class ModeloDaConversa {
         let paciente = configuracao.copy() as! URLSessionConfiguration
         paciente.timeoutIntervalForRequest = 60
         paciente.timeoutIntervalForResource = 75
-        envio = EnvioAoPainel(endereco: endereco, configuracao: paciente)
+        let envio = EnvioAoPainel(endereco: endereco, configuracao: paciente)
+        self.envio = envio
+        ferramentas?.canal.envio = envio
+        ia = ferramentas.map { ConversaComIA(envio: envio, ferramentas: $0) }
     }
 
     var semRota: Bool { situacao == nil && erro == .recusado }
-    var podePerguntar: Bool { situacao?.pode_perguntar == true }
+    var comIA: Bool { situacao?.iaComFerramentas?.disponivel == true }
+    var podePerguntar: Bool { situacao?.pode_perguntar == true || comIA }
     var semPermissao: Bool { situacao != nil && !podePerguntar }
     var pensando: Bool { falas.last?.resultado == .esperando }
     var acordando: Bool { pensando && situacao?.dormindo == true }
@@ -94,7 +111,10 @@ final class ModeloDaConversa {
     }
 
     private func responder(_ fala: Fala) async -> AcaoDoBino? {
-        // As ferramentas do iPhone vêm antes: agenda, listas e clima não passam pelo servidor.
+        // O Watch pergunta sem ter aberto a conversa antes.
+        if situacao == nil { await atualizar() }
+        if fala.audio == nil, let feito = await responderComIA(fala, fala.pergunta) { return feito.acao }
+        // Sem a IA, as ferramentas do iPhone vêm antes: agenda, listas e clima não passam pelo servidor.
         if fala.audio == nil, let local = await ferramentas?.responder(fala.pergunta) {
             if let i = falas.firstIndex(where: { $0.id == fala.id }) { falas[i].resultado = .local(local) }
             return nil
@@ -113,6 +133,7 @@ final class ModeloDaConversa {
             if erro == .semPermissao { situacao?.pode_perguntar = false }
             resultado = .problema(erro.mensagemDaConversa)
         }
+        if fala.audio != nil, case .veio(let r) = resultado, let ouvido = r.texto, let feito = await responderComIA(fala, ouvido) { return feito.acao }
         // Pergunta gravada só vira texto no servidor: com o texto, as ferramentas do iPhone têm a vez.
         if fala.audio != nil, case .veio(let r) = resultado, let ouvido = r.texto, let local = await ferramentas?.responder(ouvido) {
             if let i = falas.firstIndex(where: { $0.id == fala.id }) {
@@ -130,6 +151,37 @@ final class ModeloDaConversa {
         return nil
     }
 
+    /// Nulo: sem IA para esta pergunta, segue pelas regras. A ação volta só quando a tela pode abrir sozinha.
+    private func responderComIA(_ fala: Fala, _ pergunta: String) async -> (acao: AcaoDoBino?, Void)? {
+        guard let ia, let ferramentas, let situacaoDaIA = situacao?.iaComFerramentas else { return nil }
+        guard situacaoDaIA.disponivel else {
+            mudar(fala.id) { $0.aviso = situacaoDaIA.aviso }
+            return nil
+        }
+        let resposta: RespostaLocal
+        if let local = await ferramentas.responderSemIA(pergunta) {
+            // Localização do carro, ferramenta desligada ou sem aceite: a pergunta nem vai para a IA.
+            resposta = local
+        } else {
+            do {
+                resposta = try await ia.perguntar(pergunta) { texto in mudar(fala.id) { $0.andamento = texto } }
+            } catch {
+                let nova = SituacaoDaIA(error)
+                if nova.motivo != "fora_do_ar" { situacao?.iaComFerramentas = nova }
+                mudar(fala.id) { ($0.andamento, $0.aviso) = (nil, nova.aviso) }
+                return nil
+            }
+        }
+        mudar(fala.id) { ($0.pergunta, $0.audio, $0.andamento, $0.resultado) = (pergunta, nil, nil, .local(resposta)) }
+        // Depois de ler texto de fora, a tela só abre com o toque da pessoa.
+        return (resposta.ia && !ia.leuConteudoExterno ? resposta.acao : nil, ())
+    }
+
+    private func mudar(_ id: Fala.ID, _ mudanca: (inout Fala) -> Void) {
+        guard !encerrado, let i = falas.firstIndex(where: { $0.id == id }) else { return }
+        mudanca(&falas[i])
+    }
+
     /// Chamado só pelo toque em "Salvar", com o que a pessoa conferiu.
     func salvar(_ rascunho: RascunhoDaFerramenta, da id: Fala.ID) async {
         guard let ferramentas, let i = falas.firstIndex(where: { $0.id == id }), case .local(let r) = falas[i].resultado, r.rascunho != nil,
@@ -137,7 +189,7 @@ final class ModeloDaConversa {
         else { return }
         falas[i].salvamento = .salvando
         var fim = Salvamento.salvo
-        do { try await ferramentas.salvar(rascunho, em: r.ferramenta) } catch {
+        do { try await ferramentas.salvar(rascunho, em: r.donaDoRascunho ?? r.ferramenta) } catch {
             fim = .problema((error as? FalhaDaFerramenta)?.mensagem ?? "Não consegui salvar. Tente de novo.")
         }
         if let i = falas.firstIndex(where: { $0.id == id }) { falas[i].salvamento = fim }
@@ -145,7 +197,7 @@ final class ModeloDaConversa {
 
     /// Chamado só pelo toque da pessoa. Acompanha até a central responder ou o comando vencer.
     func enviarComando(da id: Fala.ID) async {
-        guard let fala = falas.first(where: { $0.id == id }), case .veio(let r) = fala.resultado, case .comando(let cmd, _) = r.acao,
+        guard let fala = falas.first(where: { $0.id == id }), case .comando(let cmd, _) = fala.acao,
               fala.comando != .enviando, fala.comando != .aguardando
         else { return }
         marcar(id, .enviando)
@@ -183,6 +235,8 @@ final class ModeloDaConversa {
     func encerrar() {
         encerrado = true
         falas = []
+        ia?.recomecar()
+        ferramentas?.canal.envio = nil
         cliente.encerrar()
         envio.encerrar()
         comandos.encerrar()

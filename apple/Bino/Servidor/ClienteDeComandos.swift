@@ -6,6 +6,23 @@ enum Comando: String, Codable, CaseIterable, Sendable {
     case voz_normal, voz_menos, voz_alertas, voz_mudo
     case tema_claro, tema_escuro, tema_auto
     case cancelar_rota
+
+    /// Nome do botão quando quem prepara o comando é a IA.
+    var nome: String {
+        switch self {
+        case .midia_alternar: "Tocar ou pausar a música"
+        case .midia_proxima: "Próxima música"
+        case .midia_anterior: "Música anterior"
+        case .voz_normal: "Voz do mapa normal"
+        case .voz_menos: "Voz do mapa com menos avisos"
+        case .voz_alertas: "Voz do mapa só com alertas"
+        case .voz_mudo: "Voz do mapa sem som"
+        case .tema_claro: "Tela clara"
+        case .tema_escuro: "Tela escura"
+        case .tema_auto: "Tema automático"
+        case .cancelar_rota: "Encerrar a rota"
+        }
+    }
 }
 
 /// O mesmo `pedido` se repete na nova tentativa, e a central recebe um comando só.

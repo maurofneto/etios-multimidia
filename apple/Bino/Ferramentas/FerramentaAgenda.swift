@@ -2,7 +2,8 @@ import Foundation
 
 final class FerramentaAgenda: Ferramenta {
     let id = "agenda", nome = "Agenda", icone = "calendar"
-    let descricao = "Lê o Calendário do iPhone, com as contas que você já usa nele, e prepara eventos para você salvar. Nada sai do iPhone."
+    let descricao = "Lê o Calendário do iPhone, com as contas que você já usa nele, e prepara eventos para você salvar."
+    let pessoal = true
     let ligacao = LigacaoDaFerramenta.conectavel
     private let calendario: any Calendario
 
@@ -13,14 +14,14 @@ final class FerramentaAgenda: Ferramenta {
 
     let funcoes = [
         FuncaoDaFerramenta(
-            nome: "agenda_ler", descricao: "Lista os compromissos entre dois momentos.",
+            nome: "agenda_ler", descricao: "Lista os compromissos entre dois momentos. Peça só o período de que a pergunta precisa, até 62 dias.",
             parametros: #"{"type":"object","properties":{"inicio":{"type":"string","description":"2026-12-25 ou 2026-12-25T15:00"},"fim":{"type":"string","description":"Fim, sem incluir"},"maximo":{"type":"integer"}},"required":["inicio","fim"]}"#,
-            altera: false
+            altera: false, fazendo: "Vendo sua agenda"
         ),
         FuncaoDaFerramenta(
             nome: "agenda_criar", descricao: "Prepara um evento para a pessoa conferir e salvar.",
             parametros: #"{"type":"object","properties":{"titulo":{"type":"string"},"quando":{"type":"string","description":"2026-12-25 para o dia inteiro ou 2026-12-25T15:00"}},"required":["titulo"]}"#,
-            altera: true
+            altera: true, fazendo: "Preparando o evento"
         ),
     ]
 
@@ -40,6 +41,7 @@ final class FerramentaAgenda: Ferramenta {
         guard let inicio = DataDoArgumento.ler(a.inicio)?.data, let fim = DataDoArgumento.ler(a.fim)?.data, inicio < fim else {
             throw FalhaDaFerramenta("Não entendi o dia.")
         }
+        guard fim.timeIntervalSince(inicio) <= 62 * 86_400 else { throw FalhaDaFerramenta("Período longo demais. Peça até 62 dias.") }
         let achados = calendario.eventos(de: inicio, ate: fim)
         guard !achados.isEmpty else { return .texto("Nada na agenda nesse período.") }
         let mostrar = achados.prefix(min(max(a.maximo ?? 10, 1), 20))

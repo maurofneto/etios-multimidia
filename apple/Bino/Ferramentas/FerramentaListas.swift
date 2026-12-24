@@ -2,7 +2,8 @@ import Foundation
 
 final class FerramentaListas: Ferramenta {
     let id = "listas", nome = "Listas", icone = "checklist"
-    let descricao = "Lê os Lembretes do iPhone e prepara itens para você salvar. Nada sai do iPhone."
+    let descricao = "Lê os Lembretes do iPhone e prepara itens para você salvar."
+    let pessoal = true
     let ligacao = LigacaoDaFerramenta.conectavel
     private let calendario: any Calendario
 
@@ -13,13 +14,13 @@ final class FerramentaListas: Ferramenta {
 
     let funcoes = [
         FuncaoDaFerramenta(
-            nome: "listas_ler", descricao: "Mostra os itens abertos de uma lista ou de todas.",
-            parametros: #"{"type":"object","properties":{"lista":{"type":"string","description":"Nome da lista. Sem ele, todas"}}}"#, altera: false
+            nome: "listas_ler", descricao: "Mostra os itens abertos de uma lista. Só leia todas se a pessoa pedir todas.",
+            parametros: #"{"type":"object","properties":{"lista":{"type":"string","description":"Nome da lista. Sem ele, todas"}}}"#, altera: false, fazendo: "Vendo suas listas"
         ),
         FuncaoDaFerramenta(
             nome: "listas_criar", descricao: "Prepara um lembrete ou item de lista para a pessoa conferir e salvar.",
             parametros: #"{"type":"object","properties":{"titulo":{"type":"string"},"lista":{"type":"string"},"quando":{"type":"string","description":"2026-12-25 ou 2026-12-25T15:00"}},"required":["titulo"]}"#,
-            altera: true
+            altera: true, fazendo: "Preparando o item"
         ),
     ]
 

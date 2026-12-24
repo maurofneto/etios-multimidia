@@ -27,8 +27,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Bino
         INFOPLIST_KEY_NSCameraUsageDescription: A câmera lê o QR Code do painel para conectar o app ao carro. Nenhuma imagem é guardada.
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: O Bino lê sua agenda quando você pergunta e cria eventos só quando você toca em Salvar. Nada sai do iPhone.
-        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: O Bino lê suas listas quando você pergunta e cria itens só quando você toca em Salvar. Nada sai do iPhone.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: O Bino lê sua agenda quando você pergunta e cria eventos só quando você toca em Salvar. A IA só recebe o trecho usado se você permitir.
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: O Bino lê suas listas quando você pergunta e cria itens só quando você toca em Salvar. A IA só recebe o trecho usado se você permitir.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Sua região aproximada serve só para a previsão do tempo, quando você pergunta.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: O microfone ouve a pergunta que você faz ao Bino.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transforma sua pergunta falada em texto, no próprio iPhone, para o Bino responder.

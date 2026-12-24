@@ -38,23 +38,28 @@ final class PonteDoWatch {
         case .problema(let p): return .falha(p)
         case .local(let r):
             if r.rascunho != nil { return .init(texto: "Para criar e salvar, peça ao Bino no iPhone.") }
-            return .init(texto: r.faltaConectar ? "\(r.texto) Faça isso no iPhone." : r.texto, falhou: r.falhou)
+            return await completar(.init(texto: r.faltaConectar ? "\(r.texto) Faça isso no iPhone." : r.texto, falhou: r.falhou, podeErrar: r.ia), com: fala)
         case .veio(let r):
-            var resposta = RespostaAoWatch(texto: r.resposta.isEmpty ? "Pronto." : r.resposta, podeErrar: r.podeErrar)
-            switch r.acao {
-            case .comando(_, let nome): resposta.opcoes = [oferecer(.comando(fala.id), nome: nome)]
-            case .favorito(let f): resposta.opcoes = [oferecer(.destino(.favorito(f)), nome: f.nome)]
-            case .destino(let busca):
-                await destinos.buscar(busca)
-                if let problema = destinos.problema { return .falha(problema) }
-                let lugares = destinos.resultados ?? []
-                if lugares.isEmpty { return .falha("Não achei \"\(busca)\".") }
-                resposta.opcoes = lugares.map { oferecer(.destino(.lugar($0)), nome: $0.nome, info: $0.info) }
-            case .abastecimento, .abrirTela: resposta.texto += "\nContinue no Bino do iPhone."
-            case nil: break
-            }
-            return resposta
+            return await completar(.init(texto: r.resposta.isEmpty ? "Pronto." : r.resposta, podeErrar: r.podeErrar), com: fala)
         }
+    }
+
+    private func completar(_ inicial: RespostaAoWatch, com fala: ModeloDaConversa.Fala) async -> RespostaAoWatch {
+        var resposta = inicial
+        if let aviso = fala.aviso { resposta.texto += "\n\(aviso)" }
+        switch fala.acao {
+        case .comando(_, let nome): resposta.opcoes = [oferecer(.comando(fala.id), nome: nome)]
+        case .favorito(let f): resposta.opcoes = [oferecer(.destino(.favorito(f)), nome: f.nome)]
+        case .destino(let busca):
+            await destinos.buscar(busca)
+            if let problema = destinos.problema { return .falha(problema) }
+            let lugares = destinos.resultados ?? []
+            if lugares.isEmpty { return .falha("Não achei \"\(busca)\".") }
+            resposta.opcoes = lugares.map { oferecer(.destino(.lugar($0)), nome: $0.nome, info: $0.info) }
+        case .abastecimento, .abrirTela: resposta.texto += "\nContinue no Bino do iPhone."
+        case nil: break
+        }
+        return resposta
     }
 
     private func oferecer(_ alvo: Alvo, nome: String, info: String? = nil) -> RespostaAoWatch.Opcao {

@@ -30,7 +30,7 @@ final class FerramentaClima: Ferramenta {
     let funcoes = [FuncaoDaFerramenta(
         nome: "clima_ver", descricao: "Temperatura e chance de chuva de hoje ou de amanhã.",
         parametros: #"{"type":"object","properties":{"cidade":{"type":"string","description":"Sem ela, a região da pessoa"},"dia":{"type":"string","enum":["hoje","amanha"]}}}"#,
-        altera: false
+        altera: false, fazendo: "Vendo o clima"
     )]
 
     private var cidadeSalva: String? {

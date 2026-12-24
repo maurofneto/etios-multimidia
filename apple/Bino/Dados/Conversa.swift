@@ -1,15 +1,35 @@
 import Foundation
 
 /// As respostas das rotas do Bino (docs/contrato-iphone.md) são lidas só aqui.
+struct SituacaoDaIA: Decodable, Equatable, Sendable {
+    var disponivel: Bool
+    /// `sem_chave`, `sem_permissao`, `limite` ou `fora_do_ar`.
+    var motivo: String?
+}
+
 struct SituacaoDoBino: Decodable, Equatable, Sendable {
     var pode_perguntar: Bool?
     /// O servidor consegue ouvir uma pergunta gravada.
     var voz: Bool?
     var ia: Bool?
+    /// Nulo: o servidor ainda não tem a IA com ferramentas.
+    var iaComFerramentas: SituacaoDaIA?
     /// Falso: a primeira resposta da IA demora uns 12 s.
     var ia_pronta: Bool?
 
-    var dormindo: Bool { ia == true && ia_pronta == false }
+    var dormindo: Bool { ia == true && ia_pronta == false && iaComFerramentas?.disponivel != true }
+
+    private enum Chave: String, CodingKey { case pode_perguntar, voz, ia, ia_pronta }
+
+    /// `ia` era verdadeiro ou falso e passou a ser um objeto. Os dois formatos valem.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Chave.self)
+        pode_perguntar = try c.decodeIfPresent(Bool.self, forKey: .pode_perguntar)
+        voz = try? c.decode(Bool.self, forKey: .voz)
+        iaComFerramentas = try? c.decode(SituacaoDaIA.self, forKey: .ia)
+        ia_pronta = try? c.decode(Bool.self, forKey: .ia_pronta)
+        ia = (try? c.decode(Bool.self, forKey: .ia)) ?? (iaComFerramentas != nil && ia_pronta != nil ? true : nil)
+    }
 }
 
 struct PerguntaAoBino: Encodable, Equatable, Sendable {

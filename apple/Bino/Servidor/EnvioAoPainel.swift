@@ -21,6 +21,8 @@ enum RotaDeEnvio: String, CaseIterable, Sendable {
     case pergunta = "v3/bino/pergunta"
     case destinos = "v3/destinos"
     case comandos = "v3/comandos"
+    case ia = "v3/bino/ia"
+    case ferramenta = "v3/bino/ferramenta"
 }
 
 /// Faz POST nas rotas de `RotaDeEnvio` e nada mais. Fica fora do `ClienteDoPainel`, que continua fazendo apenas GET.
