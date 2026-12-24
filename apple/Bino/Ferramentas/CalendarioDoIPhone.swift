@@ -5,6 +5,8 @@ struct CompromissoDaAgenda: Equatable, Sendable {
     var titulo: String
     var inicio: Date
     var diaInteiro: Bool
+    var fim: Date?
+    var local: String?
 }
 
 struct ItemDaLista: Equatable, Sendable {
@@ -38,7 +40,7 @@ final class CalendarioDoIPhone: Calendario {
 
     func eventos(de: Date, ate: Date) -> [CompromissoDaAgenda] {
         loja.events(matching: loja.predicateForEvents(withStart: de, end: ate, calendars: nil))
-            .map { CompromissoDaAgenda(titulo: $0.title ?? "Sem título", inicio: $0.startDate, diaInteiro: $0.isAllDay) }
+            .map { CompromissoDaAgenda(titulo: $0.title ?? "Sem título", inicio: $0.startDate, diaInteiro: $0.isAllDay, fim: $0.endDate, local: $0.location) }
             .sorted { $0.inicio < $1.inicio }
     }
 

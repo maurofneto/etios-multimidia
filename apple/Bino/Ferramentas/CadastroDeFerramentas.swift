@@ -29,6 +29,7 @@ final class CadastroDeFerramentas {
     /// Resposta da pessoa sobre a IA usar cada ferramenta pessoal. Sem resposta, não usa.
     private(set) var aceites: [String: Bool]
     @ObservationIgnored let canal: CanalDoServidor
+    let agendaNoCarro: AgendaNoCarro?
 
     @ObservationIgnored private let escolha: any EscolheFerramenta
     @ObservationIgnored private let preferencias: UserDefaults
@@ -37,7 +38,8 @@ final class CadastroDeFerramentas {
     private static let chave = "ferramentasLigadas", chaveDosAceites = "ferramentasAceitasNaIA", chaveDosServicos = "servicosAdicionados"
 
     init(_ ferramentas: [any Ferramenta], escolha: any EscolheFerramenta = EscolhaPorRegras(), preferencias: UserDefaults = .standard, canal: CanalDoServidor = .init(),
-         cofreDosServicos: (any CofreDosServicos)? = nil, configuracaoDosServicos: URLSessionConfiguration = ClienteDoPainel.configuracaoPadrao) {
+         cofreDosServicos: (any CofreDosServicos)? = nil, configuracaoDosServicos: URLSessionConfiguration = ClienteDoPainel.configuracaoPadrao, agendaNoCarro: AgendaNoCarro? = nil) {
+        self.agendaNoCarro = agendaNoCarro
         (self.cofreDosServicos, self.configuracaoDosServicos) = (cofreDosServicos, configuracaoDosServicos)
         self.canal = canal
         self.ferramentas = ferramentas
@@ -60,7 +62,8 @@ final class CadastroDeFerramentas {
         return CadastroDeFerramentas([
             FerramentaCentral(canal: canal), FerramentaInternet(canal: canal), FerramentaClima(preferencias: preferencias),
             FerramentaAgenda(calendario: calendario), FerramentaListas(calendario: calendario), FerramentaEmail(),
-        ], preferencias: preferencias, canal: canal, cofreDosServicos: CofreDosServicosNoKeychain())
+        ], preferencias: preferencias, canal: canal, cofreDosServicos: CofreDosServicosNoKeychain(),
+           agendaNoCarro: AgendaNoCarro(calendario: calendario, preferencias: preferencias))
     }
 
     // MARK: Serviços adicionados pelo endereço
@@ -132,6 +135,7 @@ final class CadastroDeFerramentas {
         do {
             try await f.conectar()
             guardar(ligadas.union([f.id]))
+            if f is FerramentaAgenda { agendaNoCarro?.mudar(true) }
             return nil
         } catch {
             return (error as? FalhaDaFerramenta)?.mensagem ?? "Não consegui conectar agora."
@@ -141,6 +145,7 @@ final class CadastroDeFerramentas {
     func desligar(_ f: any Ferramenta) {
         guardar(ligadas.subtracting([f.id]))
         f.desligar()
+        if f is FerramentaAgenda { agendaNoCarro?.mudar(false) }
         responderAceite(nil, para: f)
         if let s = f as? FerramentaServico {
             s.aoMudar = {}

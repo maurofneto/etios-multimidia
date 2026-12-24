@@ -3,7 +3,12 @@ import SwiftUI
 enum TextosDaIA {
     static let doEmail = " Códigos de acesso e links de senha são ocultados antes, mas algum pode escapar."
 
-    static func explicar(_ f: any Ferramenta) -> String { f is FerramentaEmail ? explicacao + doEmail : explicacao }
+    static func explicar(_ f: any Ferramenta) -> String {
+        f is FerramentaEmail ? explicacao + doEmail : explicacao
+    }
+
+    /// No aviso de conectar, a agenda também diz o que vai para o carro.
+    static func aoConectar(_ f: any Ferramenta) -> String { f is FerramentaAgenda ? explicacao + "\n\n" + AgendaNoCarro.explicacao + " Dá para desligar depois." : explicar(f) }
 
     static let explicacao = "O Bino usa a IA Claude, da Anthropic. Quando a pergunta precisar, o trecho lido passa pelo servidor do carro e vai para a Anthropic. Sem permitir, o Bino responde só com regras simples, no iPhone."
 }
@@ -145,6 +150,10 @@ private struct FerramentaLinha: View {
                     .accessibilityLabel("A IA pode usar \(ferramenta.nome)")
                 Text(TextosDaIA.explicar(ferramenta)).font(.footnote).foregroundStyle(Tema.secundario)
             }
+            if ferramenta is FerramentaAgenda, ligada, let carro = cadastro.agendaNoCarro {
+                Toggle("Mostrar no carro", isOn: Binding { carro.mostrar } set: { carro.mudar($0) })
+                Text(AgendaNoCarro.explicacao).font(.footnote).foregroundStyle(Tema.secundario)
+            }
         }
         .padding(.vertical, 4)
         .alert("Conectar \(ferramenta.nome)", isPresented: $perguntando) {
@@ -152,7 +161,7 @@ private struct FerramentaLinha: View {
             Button("Conectar sem a IA") { conectar(ia: false) }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text(TextosDaIA.explicar(ferramenta))
+            Text(TextosDaIA.aoConectar(ferramenta))
         }
     }
 

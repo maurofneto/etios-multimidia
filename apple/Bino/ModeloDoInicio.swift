@@ -99,6 +99,7 @@ final class ModeloDoInicio {
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
         direcao = ModeloDaDirecao(endereco: endereco, configuracao: configuracao)
         comandos = ModeloDeComandos(endereco: endereco, configuracao: configuracao)
+        ferramentas.agendaNoCarro?.usar(endereco, configuracao: configuracao)
         ponte = PonteDoWatch(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         modo = .ligado
     }
@@ -139,7 +140,10 @@ final class ModeloDoInicio {
         await tarefa.value
         if trocou { return await atualizar(completo: true) }
         if minha == geracao { emAndamento = nil }
-        if minha == geracao, erro == nil { Task { [abastecimentos] in await abastecimentos.enviarOQueFalta() } }
+        if minha == geracao, erro == nil {
+            Task { [abastecimentos] in await abastecimentos.enviarOQueFalta() }
+            if modo == .ligado { Task { [ferramentas] in await ferramentas.agendaNoCarro?.sincronizar(forcar: completo) } }
+        }
     }
 
     /// Verdadeiro se o acesso passou a outro perfil, com tudo o que era do anterior já apagado.
@@ -164,6 +168,8 @@ final class ModeloDoInicio {
             encerrarConversa()
             arquivo.apagar()
             watch?.desconectar()
+            // O acesso já é do outro perfil: não dá mais para apagar a lista do anterior.
+            ferramentas.agendaNoCarro?.esquecer(apagando: false)
             usar(endereco)
         }
         // Só depois de apagar: se o app fechar antes, a limpeza recomeça na próxima leitura.
@@ -257,6 +263,7 @@ final class ModeloDoInicio {
         encerrarConversa()
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
+        if self.endereco != nil { ferramentas.agendaNoCarro?.esquecer(apagando: true) }
         usar(endereco)
         watch?.desconectar()
         await atualizar(completo: true)
@@ -286,6 +293,7 @@ final class ModeloDoInicio {
         if let endereco { preferencias.removeObject(forKey: Self.chaveDoPerfil(endereco)) }
         (endereco, perfil, soMeus) = (nil, nil, false)
         abastecimentos.encerrar(apagando: true)
+        ferramentas.agendaNoCarro?.esquecer(apagando: true)
         encerrarConversa()
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()

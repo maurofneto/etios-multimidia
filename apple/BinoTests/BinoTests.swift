@@ -35,7 +35,7 @@ final class EnderecoTests: XCTestCase {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
                        ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos",
                         "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado", "v3/direcao", "v3/eu"])
-        XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos", "v3/comandos", "v3/bino/ia", "v3/bino/ferramenta"])
+        XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/bino/agenda", "v3/abastecimentos", "v3/bino/pergunta", "v3/destinos", "v3/comandos", "v3/bino/ia", "v3/bino/ferramenta"])
     }
 }
 
