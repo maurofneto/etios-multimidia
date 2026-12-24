@@ -1,6 +1,22 @@
 {
- "publicada": "0.19",
+ "publicada": "0.21",
  "versoes": [
+  {
+   "v": "0.21",
+   "data": "24/12/2026",
+   "notas": [
+    "O app ganha o ícone do Bino: o carrinho sorrindo aparece na lista de apps.",
+    "Atualiza por cima, sem perder nada."
+   ]
+  },
+  {
+   "v": "0.20",
+   "data": "24/12/2026",
+   "notas": [
+    "O app passa a se chamar Bino: o nome muda na lista de apps e no aviso da central.",
+    "Atualiza por cima, sem perder nada."
+   ]
+  },
   {
    "v": "0.19",
    "data": "24/12/2026",

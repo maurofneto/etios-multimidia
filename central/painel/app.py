@@ -6,6 +6,7 @@ import math, re, unicodedata, urllib.request, threading, hashlib, collections
 
 TOKEN = os.environ["CARRO_TOKEN"]
 LOG_LIMPO = 0
+LOG_VISTOS = {}
 DB = os.environ.get("CARRO_DB", "/data/carro.db")
 NOMES = {  # PIDs mais comuns do Torque
     "kd": ("Velocidade OBD", "km/h"), "kc": ("RPM", "rpm"), "k5": ("Temp. motor", "°C"),
@@ -604,7 +605,8 @@ def estado_tanque(forcar=False):
                 r = c.execute("SELECT dados FROM leituras WHERE sessao = ? ORDER BY id DESC LIMIT 1", (atual[0],)).fetchone()
                 bruto = num(json.loads(r[0]).get("k2f")) if r else None
             refs = T.get("refs", [])
-            ref = refs[-1] if refs else None
+            niv = [x for x in refs if x.get("pct") is not None]   # registros antigos lançados depois não servem de nível
+            ref = niv[-1] if niv else None
             # abastecimento detectado: o sensor assentado desta saída está 15+ pontos acima do fim da anterior
             if cur is not None and antes is not None and cur - antes >= 15 and not (ref and ref["t"] > antes_fim) and not (ref and ref.get("fonte") == "manual" and agora - ref["t"] < 6 * 3600):
                 ref = {"t": agora, "pct": round(cur, 1), "fonte": "detectado", "confirmado": True, "litros": round((cur - antes) / 100 * cap, 1), "antes": round(antes, 1)}
@@ -643,7 +645,7 @@ def estado_tanque(forcar=False):
         TQ_CACHE.update(t=agora, v=res)
         return res
 
-PADRAO = {"tanque": 45, "etanol": None, "gasolina": None, "combustivel": "etanol", "kml_ref": None}
+PADRAO = {"tanque": 45, "etanol": None, "gasolina": None, "combustivel": "etanol", "kml_ref": None, "direcao": True}
 
 def ler_ajustes():
     a = dict(PADRAO)
@@ -1166,6 +1168,294 @@ def cop_internet(texto, f):
         txt = (res[0]["resumo"] or res[0]["titulo"])[:250]
     return txt, res[0]["site"]
 
+# ---------- pareamento de celular (iPhone): QR/código de uso único -> token próprio, só leitura, guardado como hash ----------
+PAREAR_ATIVO = True    # rotas públicas /parear/CODIGO: liga só com a aprovação do dono
+CEL_F = os.path.join(os.path.dirname(DB), "celulares.json")
+PAR_COD = {}                       # código -> expira
+PAR_FALHAS = collections.deque()
+PAR_ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # sem 0/O, 1/I/L
+PAR_LOCK = threading.Lock()
+PAR_ULTIMO = {}   # perfil do convite que acabou de ser usado
+LEITURA_V3 = ("tanque", "consumo", "ajustes", "viagens", "manutencao", "abastecimentos", "direcao")
+DIR_F = os.path.join(os.path.dirname(DB), "direcao.json")   # resumos de direção (com posição dos eventos): só aqui, nunca em log
+KMV_CACHE = {}
+CEL_ESCRITAS = {}   # id do celular -> horários dos registros (limite de taxa)
+
+def ler_celulares():
+    try:
+        with open(CEL_F, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return []
+
+def grava_celulares(L):
+    tmp = CEL_F + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(L, fh)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, CEL_F)
+
+def _norm_cod(c):
+    from urllib.parse import unquote
+    return re.sub(r"[^A-Z0-9]", "", unquote(c or "").upper())[:16]
+
+def novo_cod_parear(perfil=None):
+    """Um convite por vez: código de 8 letras (QR) e de 6 dígitos (digitar), ligados ao mesmo convite."""
+    with PAR_LOCK:
+        PAR_COD.clear()
+        c8 = "".join(PAR_ALFA[b % len(PAR_ALFA)] for b in os.urandom(8))
+        c6 = "%06d" % (int.from_bytes(os.urandom(4), "big") % 1000000)
+        PAR_COD["atual"] = {"c8": c8, "c6": c6, "exp": time.time() + 600, "erros": 0, "perfil": perfil}
+        return c8, c6
+
+def convite_ativo():
+    v = PAR_COD.get("atual")
+    return bool(v and v["exp"] >= time.time())
+
+def cod_parear_ok(c, gastar=False):
+    """None se válido; 'bloqueado' ou 'invalido'. Usar um código gasta o convite inteiro (os dois códigos).
+    5 erros com convite ativo cancelam o convite; 10 erros em 10 min bloqueiam tudo."""
+    c = _norm_cod(c)
+    with PAR_LOCK:
+        agora = time.time()
+        while PAR_FALHAS and PAR_FALHAS[0] < agora - 600:
+            PAR_FALHAS.popleft()
+        if len(PAR_FALHAS) >= 10:
+            return "bloqueado"
+        v = PAR_COD.get("atual")
+        if v and v["exp"] < agora:
+            PAR_COD.clear(); v = None
+        ok = bool(v) and len(c) in (6, 8) and hmac.compare_digest(c, v["c6"] if c.isdigit() and len(c) == 6 else v["c8"])
+        if not ok:
+            PAR_FALHAS.append(agora)
+            if v:
+                v["erros"] += 1
+                if v["erros"] >= 5:
+                    PAR_COD.clear()
+                    print("parear: convite cancelado por erros", flush=True)
+            return "invalido"
+        if gastar:
+            PAR_ULTIMO["perfil"] = v.get("perfil")
+            PAR_COD.clear()
+        return None
+
+def cel_do_token(t):
+    """Celular dono deste token (ou None). Nunca passa por ok_token."""
+    if not PAREAR_ATIVO or not t or len(t) < 30:
+        return None
+    h = hashlib.sha256(t.encode()).hexdigest()
+    for c in ler_celulares():
+        if hmac.compare_digest(h, c.get("hash", "")):
+            return c
+    return None
+
+def ok_leitura(t):
+    """Token de celular: só para as rotas de leitura da lista."""
+    return cel_do_token(t) is not None
+
+COMBUSTIVEIS = ("etanol", "gasolina")
+
+def _id_abast(x):
+    return x.get("id") or "a%d" % int(x.get("t") or 0)
+
+def _item_abast(x):
+    tot = x.get("total")
+    if tot is None and x.get("litros") is not None and x.get("preco") is not None:
+        tot = round(x["litros"] * x["preco"], 2)
+    return {"id": _id_abast(x), "t": int(x.get("t") or 0), "fonte": "detectado" if x.get("fonte") == "detectado" else "manual",
+            "litros": x.get("litros"), "preco_litro": x.get("preco"), "total": tot, "combustivel": x.get("combustivel"),
+            "cheio": bool(x.get("cheio")) if x.get("fonte") != "detectado" else None, "posto": x.get("posto"),
+            "antes": x.get("antes"), "pct": x.get("pct")}
+
+def lista_abastecimentos(km_viagens, pode):
+    """Contrato v1 (docs/contrato-iphone.md): itens do mais novo para o mais antigo e resumo de até 12 meses."""
+    itens = [_item_abast(x) for x in ler_tanque().get("refs", [])[::-1]][:50]
+    km = {}
+    for v in km_viagens:
+        m = time.strftime("%Y-%m", time.localtime(v.get("ini") or 0))
+        km[m] = km.get(m, 0.0) + (v.get("km") or 0)
+    meses = {}
+    for x in itens:
+        m = time.strftime("%Y-%m", time.localtime(x["t"]))
+        r = meses.setdefault(m, {"mes": m, "gasto": 0.0, "litros": 0.0, "incompleto": False})
+        if x["litros"] is None or x["preco_litro"] is None:
+            r["incompleto"] = True
+        r["litros"] = round(r["litros"] + (x["litros"] or 0), 2)
+        r["gasto"] = round(r["gasto"] + (x["total"] or 0), 2)
+    for m in km:
+        meses.setdefault(m, {"mes": m, "gasto": 0.0, "litros": 0.0, "incompleto": False})
+    out = []
+    for r in sorted(meses.values(), key=lambda r: r["mes"], reverse=True)[:12]:
+        k = round(km.get(r["mes"], 0.0), 1) or None
+        r["km"] = k
+        r["custo_km"] = round(r["gasto"] / k, 2) if k and r["gasto"] else None
+        r["kml"] = round(k / r["litros"], 1) if k and r["litros"] else None
+        r["gasto"] = r["gasto"] or None
+        r["litros"] = r["litros"] or None
+        out.append(r)
+    return {"pode_registrar": bool(pode), "itens": itens, "meses": out}
+
+def ler_direcao():
+    try:
+        with open(DIR_F, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return []
+
+def _n(v, lo, hi, nd=1):
+    x = num(v)
+    return round(x, nd) if x is not None and lo <= x <= hi else None
+
+def grava_resumo_direcao(bruto):
+    """Resumo de uma viagem enviado pela central (pela fila do envio, que sobrevive a desligar). Valida tudo; Manobrista e Convidado não gravam."""
+    if not ler_ajustes().get("direcao", True):
+        return
+    try:
+        d = json.loads(bruto)
+    except ValueError:
+        return
+    if not isinstance(d, dict) or str(d.get("perfil_id") or "") in ("manob", "conv"):
+        return
+    vid = re.sub(r"[^0-9A-Za-z_-]", "", str(d.get("id") or ""))[:40]
+    ini, fim = num(d.get("inicio")), num(d.get("fim"))
+    if not vid or ini is None or fim is None or not (0 < fim - ini < 24 * 3600):
+        return
+    medida = d.get("medida") is True
+    ev = []
+    if medida and isinstance(d.get("eventos"), list):
+        for e in d["eventos"][:100]:
+            if isinstance(e, dict) and e.get("tipo") in ("freada", "arrancada") and ini - 60 <= (num(e.get("t")) or 0) <= fim + 60:
+                ev.append({"t": int(num(e["t"])), "tipo": e["tipo"], "lat": _n(e.get("lat"), -90, 90, 5), "lon": _n(e.get("lon"), -180, 180, 5)})
+    nome = re.sub(r"[\x00-\x1f<>]", "", str(d.get("motorista") or "")).strip()[:30] or None
+    v = {"id": vid, "inicio": int(ini), "fim": int(fim), "km": _n(d.get("km"), 0, 2000, 2), "motorista": nome,
+         "perfil_id": re.sub(r"[^0-9A-Za-z_]", "", str(d.get("perfil_id") or ""))[:20] or None, "medida": medida,
+         "freadas": int(d["freadas"]) if medida and isinstance(d.get("freadas"), int) and 0 <= d["freadas"] < 10000 else None,
+         "arrancadas": int(d["arrancadas"]) if medida and isinstance(d.get("arrancadas"), int) and 0 <= d["arrancadas"] < 10000 else None,
+         "curvas": None, "giro_alto_s": _n(d.get("giro_alto_s"), 0, 86400, 0), "frio_exigido_s": None,
+         "parado_ligado_s": _n(d.get("parado_ligado_s"), 0, 86400, 0), "vmax": _n(d.get("vmax"), 0, 250, 0),
+         "vmedia": _n(d.get("vmedia"), 0, 250, 0), "kml": _n(d.get("kml"), 1, 40, 1),
+         "seg_acima_110": _n(d.get("seg_acima_110"), 0, 86400, 0), "eventos": ev}
+    with PAR_LOCK:
+        L = [x for x in ler_direcao() if x.get("id") != vid]
+        L.append(v)
+        L.sort(key=lambda x: x["inicio"])
+        tmp = DIR_F + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(L[-200:], fh)
+        os.replace(tmp, DIR_F)
+    print("direcao: resumo de viagem gravado", flush=True)
+
+def estado_direcao(perfil=None):
+    """Contrato v1: viagens (mais novas primeiro) e a semana (7 dias) por motorista. Com perfil, só as viagens daquele motorista."""
+    L = ler_direcao()[::-1]
+    if perfil:
+        L = [x for x in L if x.get("perfil_id") == perfil]
+    sem = {}
+    lim = time.time() - 7 * 86400
+    for x in L:
+        if x["inicio"] < lim:
+            continue
+        r = sem.setdefault(x.get("motorista"), {"motorista": x.get("motorista"), "viagens": 0, "km": 0.0, "_f": 0, "_a": 0, "_km_med": 0.0,
+                                                "parado_ligado_s": 0, "_l": 0.0, "_kmk": 0.0})
+        r["viagens"] += 1
+        r["km"] = round(r["km"] + (x["km"] or 0), 1)
+        r["parado_ligado_s"] += int(x["parado_ligado_s"] or 0)
+        if x["medida"] and x["freadas"] is not None:
+            r["_f"] += x["freadas"]; r["_a"] += x["arrancadas"] or 0; r["_km_med"] += x["km"] or 0
+        if x["kml"] and x["km"]:
+            r["_l"] += x["km"] / x["kml"]; r["_kmk"] += x["km"]
+    semana = []
+    for r in sem.values():
+        km = r.pop("_km_med"); f, a, l, kk = r.pop("_f"), r.pop("_a"), r.pop("_l"), r.pop("_kmk")
+        r["freadas_100km"] = round(f / km * 100, 1) if km >= 5 else None
+        r["arrancadas_100km"] = round(a / km * 100, 1) if km >= 5 else None
+        r["kml"] = round(kk / l, 1) if l else None
+        semana.append(r)
+    out = [{k: v for k, v in x.items() if k != "perfil_id"} for x in L[:50]]
+    return {"viagens": out, "semana": semana}
+
+def _erro(m):
+    return 400, json.dumps({"erro": m}, ensure_ascii=False)
+
+def registra_abastecimento(novo, origem):
+    """Contrato v1. Devolve (código, corpo JSON). 'pedido' repetido devolve o mesmo item sem gravar de novo."""
+    if not isinstance(novo, dict):
+        return _erro("dados inválidos")
+    pedido = str(novo.get("pedido") or "")
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", pedido):
+        return _erro("pedido inválido")
+    T = ler_tanque()
+    feito = T.setdefault("pedidos", {})
+    if pedido in feito:
+        for x in T.get("refs", []):
+            if _id_abast(x) == feito[pedido]:
+                return 200, json.dumps(_item_abast(x), ensure_ascii=False)
+    litros, preco, t = num(novo.get("litros")), num(novo.get("preco_litro")), num(novo.get("t"))
+    comb = novo.get("combustivel")
+    if litros is None or not (0 < litros <= 150):
+        return _erro("litros: maior que 0 e até 150")
+    if preco is None or not (0.5 <= preco <= 20):
+        return _erro("preço por litro: de 0,50 a 20")
+    if comb not in COMBUSTIVEIS:
+        return _erro("combustível: etanol ou gasolina")
+    agora = time.time()
+    if t is None:
+        t = agora
+    if t > agora + 120 or t < agora - 30 * 86400:
+        return _erro("data: nem no futuro nem com mais de 30 dias")
+    posto = novo.get("posto")
+    if posto is not None and (not isinstance(posto, str) or len(posto) > 60):
+        return _erro("posto: até 60 caracteres")
+    posto = re.sub(r"[\x00-\x1f<>]", "", posto or "").strip() or None
+    cheio = novo.get("cheio") is True
+    refs = T.setdefault("refs", [])
+    extra = {"preco": round(preco, 3), "total": round(litros * preco, 2), "combustivel": comb, "posto": posto, "cheio": cheio, "origem": origem}
+    rec = None
+    if novo.get("completa"):
+        rec = next((x for x in refs if _id_abast(x) == str(novo["completa"]) and x.get("fonte") == "detectado"), None)
+        if rec is None:
+            return _erro("completa: item detectado não encontrado")
+        rec.update(litros=round(litros, 2), **extra)
+    else:
+        atual = estado_tanque(forcar=True)
+        cap = atual["capacidade"]
+        antes = atual["pct"] if atual["pct"] is not None else 0
+        pct = 100.0 if cheio else max(0.0, min(100.0, antes + litros / cap * 100))
+        recente = t > agora - 3600
+        rec = dict({"id": "a%d" % int(t), "t": int(t), "pct": round(pct, 1) if recente else None, "fonte": "manual", "litros": round(litros, 2),
+                    "antes": round(antes, 1) if recente else None}, **extra)
+        while any(_id_abast(x) == rec["id"] for x in refs):
+            rec["id"] += "b"
+        refs.append(rec)
+        refs.sort(key=lambda x: x.get("t") or 0)
+        if recente and cheio and pct - antes >= 15:
+            T.setdefault("calib", []).append({"t": agora, "tanque": round(litros / ((pct - antes) / 100), 1)})
+    feito[pedido] = _id_abast(rec)
+    while len(feito) > 100:
+        feito.pop(next(iter(feito)))
+    grava_tanque(T)
+    a = ler_ajustes()
+    if a.get("combustivel") != comb or a.get(comb) != round(preco, 3):
+        a["combustivel"], a[comb] = comb, round(preco, 3)
+        try:
+            with open(AJUSTES, "w", encoding="utf-8") as f:
+                json.dump(a, f)
+        except OSError:
+            pass
+    return 200, json.dumps(_item_abast(rec), ensure_ascii=False)
+
+def limite_escrita(cid):
+    agora = time.time()
+    L = [x for x in CEL_ESCRITAS.get(cid, []) if x > agora - 3600]
+    if len(L) >= 6:
+        CEL_ESCRITAS[cid] = L
+        return False
+    L.append(agora)
+    CEL_ESCRITAS[cid] = L
+    return True
+
 def cop_tts(texto):
     corpo = json.dumps({"model": "kokoro", "input": texto[:400], "voice": FALA_VOZ, "response_format": "mp3", "speed": 1.05}).encode()
     req = urllib.request.Request(FALA_URL, data=corpo, headers={"Content-Type": "application/json"})
@@ -1477,6 +1767,7 @@ h2{font-size:15px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;
 <a class="bt" href="app.apk">Baixar o app %s</a>
 <ol><li>Toque em <b>Baixar</b>. Se aparecer, toque em <b>Fazer o download novamente</b>.</li><li>Abra o arquivo baixado (o mais novo).</li><li>Toque em <b>Instalar</b>: ele instala por cima, sem perder nada.</li><li>Abra o <b>Bino</b> de novo.</li></ol></div>
 <h2>O que mudou em cada versão</h2><ul class="hist">%s</ul>
+<div style="text-align:center;margin-top:26px;line-height:0"><svg width="56" height="56" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="binog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs><rect x="32" y="32" width="960" height="960" rx="216" fill="url(#binog)"/><g transform="translate(512 512) scale(1.06) translate(-512 -525)"><g fill="#fff"><path d="M330 300Q345 250 400 250H624Q679 250 694 300L752 470Q820 490 820 570V700Q820 730 790 730H234Q204 730 204 700V570Q204 490 272 470Z"/><rect x="238" y="690" width="120" height="110" rx="40"/><rect x="666" y="690" width="120" height="110" rx="40"/></g><path d="M388 322H636L678 456H346Z" fill="#0b3fae" stroke="#0b3fae" stroke-width="30" stroke-linejoin="round"/><circle cx="318" cy="580" r="50" fill="#ffb020"/><circle cx="706" cy="580" r="50" fill="#ffb020"/><path d="M430 596Q512 664 594 596" fill="none" stroke="#0b3fae" stroke-width="34" stroke-linecap="round"/></g></svg></div><p style="color:var(--t2);font-size:14px;margin-top:8px;text-align:center">Bino · Furigo Neto Tecnologia</p>
 </main></body></html>""" % (claro, estado, e(pub), hist)
 
 class H(BaseHTTPRequestHandler):
@@ -1505,8 +1796,24 @@ class H(BaseHTTPRequestHandler):
         if partes == ["health", "mapa"]:
             cod, est = saude_mapa()
             return self.send(cod, json.dumps(est), "application/json")
+        if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
+            return self.pagina_parear(partes[1])
+        if PAREAR_ATIVO and len(partes) >= 2 and partes[0] != "torque" and not ok_token(partes[0]) and ok_leitura(partes[0]):
+            if partes[1:] == ["ultima"]:
+                return self.send(200, json.dumps(self.ultimo()), "application/json")
+            if partes[1:] == ["v3", "direcao"]:
+                pf = cel_do_token(partes[0]).get("perfil")
+                return self.send(200, json.dumps(estado_direcao(None if pf in (None, "p1") else pf), ensure_ascii=False), "application/json")
+            if partes[1:] == ["v3", "abastecimentos"]:
+                return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), cel_do_token(partes[0]).get("abast")), ensure_ascii=False), "application/json")
+            if len(partes) == 3 and partes[1] == "v3" and partes[2] in LEITURA_V3:
+                return self.v3([partes[2]])
+            return self.send(404, "não encontrado")
         if len(partes) == 2 and partes[0] == "torque" and ok_token(partes[1]):
             q = dict(parse_qsl(u.query))
+            if q.get("dir"):
+                grava_resumo_direcao(q["dir"][:20000])
+                return self.send(200, "OK!")
             dados = {k: v for k, v in q.items() if k.startswith("k")}
             print(f"torque: {len(dados)} sensores, sessao={q.get('session','')}, chaves={sorted(q)[:12]}", flush=True)
             if dados:
@@ -1673,8 +1980,60 @@ class H(BaseHTTPRequestHandler):
         print("internet: chave conectada pelo painel", flush=True)
         return self.pagina_chave(codigo, pronto=True)
 
+    def pagina_parear(self, codigo):
+        """GET não gasta o código (prévias de link abrem a página sozinhas)."""
+        e = cod_parear_ok(codigo)
+        msg = "Abra o Bino no iPhone e leia este código." if not e else ("Muitas tentativas. Espere alguns minutos." if e == "bloqueado" else "Código vencido ou já usado. Gere outro na central.")
+        corpo = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
+                 "<title>Bino</title><style>body{font:19px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:28px}</style>"
+                 "<h1>Bino</h1><p>" + msg + "</p>")
+        return self.send(200 if not e else (429 if e == "bloqueado" else 404), corpo, "text/html; charset=utf-8")
+
+    def parear_post(self, codigo):
+        e = cod_parear_ok(codigo, gastar=True)
+        if e:
+            return self.send(429 if e == "bloqueado" else 404, json.dumps({"erro": "bloqueado" if e == "bloqueado" else "invalido"}), "application/json")
+        try:
+            n = min(int(self.headers.get("Content-Length", 0)), 1024)
+            q = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            q = {}
+        nome = re.sub(r"[^\w .'-]", "", str(q.get("nome") or "celular"))[:30] or "celular"
+        import secrets
+        tok = secrets.token_urlsafe(32)
+        with PAR_LOCK:
+            L = ler_celulares()
+            pf = PAR_ULTIMO.pop("perfil", None) or {}
+            L.append({"id": secrets.token_hex(4), "nome": nome, "desde": int(time.time()), "hash": hashlib.sha256(tok.encode()).hexdigest(),
+                      "perfil": pf.get("id"), "perfil_nome": pf.get("nome")})
+            grava_celulares(L[-10:])
+        print("parear: celular ligado", flush=True)
+        r = {"token": tok, "nome": nome}
+        if pf.get("nome"):
+            r["perfil"] = pf["nome"]
+        return self.send(200, json.dumps(r, ensure_ascii=False), "application/json")
+
     def do_POST(self):
         partes = [p for p in urlparse(self.path).path.split("/") if p]
+        if PAREAR_ATIVO and len(partes) == 2 and partes[0] == "parear":
+            return self.parear_post(partes[1])
+        if PAREAR_ATIVO and len(partes) >= 2 and partes[0] != "torque" and not ok_token(partes[0]):
+            cel = cel_do_token(partes[0])
+            if cel is not None:
+                if partes[1:] == ["v3", "abastecimentos"]:
+                    if not cel.get("abast"):
+                        return self.send(403, json.dumps({"erro": "sem permissão para registrar"}, ensure_ascii=False), "application/json")
+                    if not limite_escrita(cel["id"]):
+                        return self.send(429, json.dumps({"erro": "muitos registros; tente mais tarde"}, ensure_ascii=False), "application/json")
+                    try:
+                        n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                        novo = json.loads(self.rfile.read(n) or b"{}")
+                    except ValueError:
+                        return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
+                    c, corpo = registra_abastecimento(novo, "celular")
+                    print("abastecimento: registro do celular", c, flush=True)
+                    return self.send(c, corpo, "application/json")
+                return self.send(404, "não encontrado")
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "log" and ok_token(partes[0]):
             return self.grava_log()
         if len(partes) == 3 and partes[1] == "v3" and partes[2] == "diag-mapa" and ok_token(partes[0]):
@@ -1683,6 +2042,37 @@ class H(BaseHTTPRequestHandler):
             return self.salva_agenda_pagina(partes[1])
         if len(partes) == 2 and partes[0] == "chave" and PAGINA_CHAVE_ATIVA:
             return self.salva_chave_pagina(partes[1])
+        if len(partes) == 4 and partes[1] == "v3" and partes[2] == "celulares" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                q = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                q = {}
+            if partes[3] == "codigo" and PAREAR_ATIVO:
+                pf = q.get("perfil") if isinstance(q.get("perfil"), dict) else {}
+                pid = re.sub(r"[^0-9A-Za-z_]", "", str(pf.get("id") or ""))[:20]
+                pnome = re.sub(r"[\x00-\x1f<>]", "", str(pf.get("nome") or "")).strip()[:30]
+                c, c6 = novo_cod_parear({"id": pid, "nome": pnome} if pid and pid not in ("manob", "conv") else None)
+                base = str(q.get("base") or "")
+                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else os.environ.get("CARRO_BASE", "")
+                link = base + "/parear/" + c
+                return self.send(200, json.dumps({"codigo": c, "digitos": c6, "link": link, "qr": qr_svg(link, 7), "validade": 600}), "application/json")
+            if partes[3] == "permissao":
+                with PAR_LOCK:
+                    L = ler_celulares()
+                    for c in L:
+                        if c.get("id") == str(q.get("id")):
+                            c["abast"] = q.get("abast") is True
+                    grava_celulares(L)
+                print("parear: permissão de abastecimento alterada", flush=True)
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            if partes[3] == "remover":
+                with PAR_LOCK:
+                    L = [c for c in ler_celulares() if c.get("id") != str(q.get("id"))]
+                    grava_celulares(L)
+                print("parear: celular removido", flush=True)
+                return self.send(200, json.dumps({"ok": True}), "application/json")
+            return self.send(404, "não encontrado")
         if len(partes) == 4 and partes[1] == "v3" and partes[2] == "internet" and ok_token(partes[0]):
             if partes[3] == "codigo" and PAGINA_CHAVE_ATIVA:
                 agora = time.time()
@@ -1772,6 +2162,8 @@ class H(BaseHTTPRequestHandler):
                         a[k] = round(v, 2)
             if novo.get("combustivel") in ("etanol", "gasolina"):
                 a["combustivel"] = novo["combustivel"]
+            if isinstance(novo.get("direcao"), bool):
+                a["direcao"] = novo["direcao"]
             if "kml_ref" in novo:
                 v = num(novo["kml_ref"])
                 a["kml_ref"] = round(v, 1) if v is not None and 3 <= v <= 30 else None
@@ -1780,6 +2172,14 @@ class H(BaseHTTPRequestHandler):
                 json.dump(a, f)
             os.replace(tmp, AJUSTES)
             return self.send(200, json.dumps(a), "application/json")
+        if partes[2:] == ["abastecimentos"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0)), 1024)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
+            c, corpo = registra_abastecimento(novo, "painel")
+            return self.send(c, corpo, "application/json")
         if partes[2:] == ["abasteci"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
             try:
                 n = min(int(self.headers.get("Content-Length", 0)), 1024)
@@ -1910,6 +2310,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({"ferramentas": L}, ensure_ascii=False), "application/json")
         if resto == ["internet"]:
             return self.send(200, json.dumps(estado_internet()), "application/json")
+        if resto == ["direcao"]:
+            return self.send(200, json.dumps(estado_direcao(), ensure_ascii=False), "application/json")
+        if resto == ["abastecimentos"]:
+            return self.send(200, json.dumps(lista_abastecimentos(self.km_viagens(), True), ensure_ascii=False), "application/json")
+        if resto == ["celulares"]:
+            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
         if resto == ["consumo"]:
             return self.send(200, json.dumps(self.consumo()), "application/json")
         if resto == ["tanque"]:
@@ -2172,6 +2578,12 @@ class H(BaseHTTPRequestHandler):
                     t = int(e.get("t") or 0)
                 except Exception:
                     t = 0
+                chave = (t, str(e.get("c") or "?")[:10], m)
+                if chave in LOG_VISTOS:   # o app às vezes reenvia o mesmo lote: grava uma vez só
+                    continue
+                LOG_VISTOS[chave] = 1
+                if len(LOG_VISTOS) > 5000:
+                    LOG_VISTOS.pop(next(iter(LOG_VISTOS)))
                 linhas.append(json.dumps({"t": t, "c": str(e.get("c") or "?")[:10], "n": str(e.get("n") or "i")[:1], "m": m, "v": v, "app": app}, ensure_ascii=False))
             if linhas:
                 with open(arq, "a", encoding="utf-8") as f:
@@ -2226,6 +2638,15 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
+
+    def km_viagens(self):
+        """Viagens (início e km) para o resumo mensal; caro, então guarda por 10 min."""
+        if time.time() - KMV_CACHE.get("t", 0) > 600:
+            try:
+                KMV_CACHE.update(t=time.time(), v=[{"ini": v["ini"], "km": v["km"]} for v in self.viagens(400)["viagens"]])
+            except Exception:
+                KMV_CACHE.update(t=time.time(), v=[])
+        return KMV_CACHE["v"]
 
     def viagens(self, limite=30):
         """Resumo das últimas viagens, calculado das leituras já gravadas (uma sessão do Torque = uma viagem)."""

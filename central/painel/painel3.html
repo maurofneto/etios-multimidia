@@ -342,6 +342,7 @@ aplicaTema();
 <div class="ajs" id="ajs-geral">
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Abrir o Mapa ao andar</div><div class="sub">depois de 3 s acima de 5 km/h</div></div><div class="seg2"><a data-pref="abreMapa" data-v="1">Ligado</a><a data-pref="abreMapa" data-v="0">Desligado</a></div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Voltar ao Início parado há</div><div class="sub">sem rota ativa</div></div><a class="btn" data-volta="-1">−</a><div class="v" id="aj-volta">--</div><a class="btn" data-volta="1">+</a></div>
+<div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Registrar a direção</div><div class="sub">conta freadas e arrancadas fortes e guarda onde aconteceram, só no homelab · Manobrista e Convidado nunca</div></div><div class="seg2"><a data-dirc="1">Ligado</a><a data-dirc="0">Desligado</a></div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Perguntar quem dirige</div><div class="sub">ao ligar o carro, se houver mais de um perfil</div></div><div class="seg2"><a data-pref="pergunta" data-v="1">Ligado</a><a data-pref="pergunta" data-v="0">Desligado</a></div></div>
 </div>
 <div class="ajs" id="ajs-apar">
@@ -373,9 +374,9 @@ aplicaTema();
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Internet</div><div class="sub">envio ao homelab</div></div><div class="v" id="aj-c-net" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">GPS</div><div class="sub">posição do aparelho</div></div><div class="v" id="aj-c-gps" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Fila</div><div class="sub">leituras esperando internet</div></div><div class="v" id="aj-c-fila" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
-<div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Agenda</div><div class="sub">Google Agenda do perfil atual, só leitura</div></div><div class="v" id="aj-c-ag" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-ag-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Conectar</a></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Pesquisa na internet</div><div class="sub">o Bino pesquisa pelo Firecrawl; vai só a pergunta</div></div><div class="v" id="aj-c-net2" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-net2-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Conectar</a></div>
+<div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Agenda</div><div class="sub">Google Agenda do perfil atual, só leitura</div></div><div class="v" id="aj-c-ag" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-ag-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Conectar</a></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Pesquisa na internet</div><div class="sub">o Bino pesquisa pelo Firecrawl; vai só a pergunta</div></div><div class="v" id="aj-c-net2" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-net2-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Conectar</a></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Celulares</div><div class="sub" id="aj-c-cel-l">o app Bino no iPhone lê o carro, sem poder mudar nada</div></div><div class="v" id="aj-c-cel" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-cel-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Ligar celular</a></div>
 </div>
-<div class="ajs" id="ajs-sobre">
+<div class="ajs" id="ajs-sobre"><div style="text-align:center;padding:14px 0 6px;line-height:0"><svg width="72" height="72" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="binog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs><rect x="32" y="32" width="960" height="960" rx="216" fill="url(#binog)"/><g transform="translate(512 512) scale(1.06) translate(-512 -525)"><g fill="#fff"><path d="M330 300Q345 250 400 250H624Q679 250 694 300L752 470Q820 490 820 570V700Q820 730 790 730H234Q204 730 204 700V570Q204 490 272 470Z"/><rect x="238" y="690" width="120" height="110" rx="40"/><rect x="666" y="690" width="120" height="110" rx="40"/></g><path d="M388 322H636L678 456H346Z" fill="#0b3fae" stroke="#0b3fae" stroke-width="30" stroke-linejoin="round"/><circle cx="318" cy="580" r="50" fill="#ffb020"/><circle cx="706" cy="580" r="50" fill="#ffb020"/><path d="M430 596Q512 664 594 596" fill="none" stroke="#0b3fae" stroke-width="34" stroke-linecap="round"/></g></svg></div><div style="text-align:center;font-size:19px;font-weight:600">Bino</div><div class="sub" style="text-align:center;margin-bottom:10px">central do carro · Furigo Neto Tecnologia</div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Áudio</div><div class="sub" id="aj-aud-sub">se a música ficar baixa ou o Bino mudo</div></div><a href="#" id="aj-aud-r" class="btn2" style="font-weight:700">Reiniciar áudio</a><a href="#" id="aj-aud-d" class="btn2" style="margin-left:10px">Diagnóstico</a></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">App no aparelho</div><div class="sub" id="aj-s-app-sub">versão instalada</div></div><div class="v" id="aj-s-app" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div><a href="#" id="aj-app" class="btn2" style="margin-left:12px;font-weight:700">Atualizar o app</a></div>
 <div class="aj" id="aj-s-not" data-explica="notif" style="display:none;cursor:pointer"><div class="f1"><div style="font-size:19px;font-weight:600">Ligações e música na tela</div><div class="sub" id="aj-s-not-s" style="font-size:12px;word-break:break-all">apps que mostraram notificação</div></div></div>
 <div class="aj" data-explica="diagm" style="cursor:pointer"><div class="f1"><div style="font-size:19px;font-weight:600">Diagnóstico do mapa</div><div class="sub">grava 10 min dirigindo e mostra um resumo para fotografar</div></div><span style="font-size:24px;color:#8e8e93;color:var(--k8e8e93)">›</span></div>
@@ -588,7 +589,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.54 · 24/12';
+var VERSAO_PAINEL='etapa 8.59 · 24/12';
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
 /* ---------- escala 1024x600 para qualquer tela ---------- */
@@ -835,11 +836,11 @@ function render(){if(tab!==render._t){lg('ui','tela '+tab);render._t=tab;setTime
   var ss=solSP(new Date());$('aj-tema-s').textContent='telas e mapa · Auto: claro das '+hmSol(ss[0]-15)+' às '+hmSol(ss[1]+20)+' (nascer e pôr do sol)';var mlz=document.querySelectorAll('[data-mleve]'),ml=mapaLeve()?'leve':'auto';for(i=0;i<mlz.length;i++)mlz[i].className=mlz[i].getAttribute('data-mleve')===ml?'on':'';var txz=document.querySelectorAll('[data-texto]'),tg=textoGrande()?'grande':'normal';for(i=0;i<txz.length;i++)txz[i].className=txz[i].getAttribute('data-texto')===tg?'on':'';var vzm=document.querySelectorAll('[data-vozm]'),vmo=vozModo();for(i=0;i<vzm.length;i++)vzm[i].className=vzm[i].getAttribute('data-vozm')===vmo?'on':'';$('aj-vozm-s').textContent=VOZ_MODOS[vmo][1];var bz=document.querySelectorAll('[data-brilho]'),bm=brilhoModo();for(i=0;i<bz.length;i++)bz[i].className=+bz[i].getAttribute('data-brilho')===bm?'on':'';var tm=document.querySelectorAll('[data-tema]'),tmo=temaModo();for(i=0;i<tm.length;i++)tm[i].className=tm[i].getAttribute('data-tema')===tmo?'on':'';
   if(AJSEC==='sobre'&&REC&&REC.diag){var dg={};try{dg=JSON.parse(EtiosApp.midiaDiag());}catch(x){}$('aj-s-dg').style.display='flex';DG=dg;var ses=(dg.sessoes||[]).map(function(s){return nomePk(s.split('|')[0]);});var hdg=esc((dg.somAtivo?'Som tocando':'Sem som')+(ses.length?' · '+ses.join(', '):' · nenhum app de mídia')+' · '+(dg.apps||[]).length+' apps da central')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-dg-s')._h!==hdg){$('aj-s-dg-s').innerHTML=hdg;$('aj-s-dg-s')._h=hdg;}}
   if(AJSEC==='sobre'&&REC&&REC.chamada){$('aj-s-not').style.display='flex';var nd=[];try{nd=JSON.parse(EtiosApp.notifDiag());}catch(x){}ND=nd;var un={},ul=[];for(var ni=0;ni<nd.length;ni++){var pk0=nd[ni].split('|')[0];if(!un[pk0]){un[pk0]=1;ul.push(nomePk(pk0));}}var hnt=esc(ul.length?'Vistos: '+ul.join(', '):'Nenhuma notificação vista ainda')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-not-s')._h!==hnt){$('aj-s-not-s').innerHTML=hnt;$('aj-s-not-s')._h=hnt;}}
-  if(AJSEC==='con'){netEstado();$('aj-c-ag').textContent=PERFIL==='manob'?'manobrista':!AGD?'--':!AGD.configurada?'não conectada':AGD.erro&&!AGD.eventos.length?'sem resposta':AGD.eventos.length+' compromisso'+(AGD.eventos.length===1?'':'s');var agb=$('aj-c-ag-b'),agt=AGD&&AGD.configurada?'Trocar':'Conectar';agb.style.display=PERFIL==='manob'?'none':'';if(agb.textContent!==agt)agb.textContent=agt;var st=STATUS||{},NM={ok:'conectado',conectando:'conectando…',fraco:'fraco',off:'desligado'};$('aj-c-obd').textContent=NM[st.obd]||'--';$('aj-c-net').textContent=(NM[st.net]||'--')+(st.wifi>=0&&st.net!=='off'?' · sinal '+st.wifi+'/3':'');$('aj-c-gps').textContent=(NM[st.gps]||'--')+(n((U&&U.dados||{}).kff1239)!==null?' · ±'+br(n(U.dados.kff1239))+' m':'');$('aj-c-fila').textContent=st.fila>0?st.fila+' leituras':'vazia';}
+  if(AJSEC==='con'){netEstado();celEstado();$('aj-c-ag').textContent=PERFIL==='manob'?'manobrista':!AGD?'--':!AGD.configurada?'não conectada':AGD.erro&&!AGD.eventos.length?'sem resposta':AGD.eventos.length+' compromisso'+(AGD.eventos.length===1?'':'s');var agb=$('aj-c-ag-b'),agt=AGD&&AGD.configurada?'Trocar':'Conectar';agb.style.display=PERFIL==='manob'?'none':'';if(agb.textContent!==agt)agb.textContent=agt;var st=STATUS||{},NM={ok:'conectado',conectando:'conectando…',fraco:'fraco',off:'desligado'};$('aj-c-obd').textContent=NM[st.obd]||'--';$('aj-c-net').textContent=(NM[st.net]||'--')+(st.wifi>=0&&st.net!=='off'?' · sinal '+st.wifi+'/3':'');$('aj-c-gps').textContent=(NM[st.gps]||'--')+(n((U&&U.dados||{}).kff1239)!==null?' · ±'+br(n(U.dados.kff1239))+' m':'');$('aj-c-fila').textContent=st.fila>0?st.fila+' leituras':'vazia';}
   if(AJSEC==='sobre'){var av='navegador';try{if(REC&&REC.versao)av=REC.versao;else if(window.EtiosApp&&EtiosApp.versao)av=EtiosApp.versao();else if(window.EtiosApp)av=EtiosApp.leitura?'0.8 ou mais nova':'0.7 ou anterior';}catch(x){}$('aj-s-app').textContent=av;$('aj-s-painel').textContent=VERSAO_PAINEL;var nv_=NOVA&&VER&&NOVA!==VER;$('aj-atual').textContent=nv_?'Atualizar (nova versão)':'Atualizar agora';$('aj-atual').style.background=nv_?TC('#0a84ff'):'';$('aj-atual').style.color=nv_?'#fff':'';appVersaoAj(av);}
   if($('aj-tq-s')&&$('aj-tq-s').textContent!=='salvando…'){var cn=nivel();$('aj-tq-s').textContent=cn===null?'sem leitura do tanque':br(cn)+'% · '+(estimado()?'estimado':'sensor')+(TQ&&TQ.tanque_calculado?' · tanque real ~'+br(TQ.tanque_calculado)+' L':'');}
   $('aj-tanque').textContent=br(AJ.tanque)+' L';$('aj-kml').textContent=AJ.kml_ref?br(AJ.kml_ref,1)+' km/l':'auto';$('aj-kml-sub').textContent=AJ.kml_ref?'usando '+br(AJ.kml_ref,1)+' km/l na autonomia':'automático: '+(CONS&&CONS.longo?br(CONS.longo,1)+' km/l das últimas viagens':'calibrando (10 km/l)');$('aj-etanol').textContent=AJ.etanol?rs(AJ.etanol):'--';$('aj-gasolina').textContent=AJ.gasolina?rs(AJ.gasolina):'--';
-  var cs=document.querySelectorAll('[data-comb]');for(i=0;i<cs.length;i++)cs[i].className=cs[i].getAttribute('data-comb')===AJ.combustivel?'on':'';
+  var cs=document.querySelectorAll('[data-comb]');for(i=0;i<cs.length;i++)cs[i].className=cs[i].getAttribute('data-comb')===AJ.combustivel?'on':'';var dcs=document.querySelectorAll('[data-dirc]');for(var di=0;di<dcs.length;di++)dcs[di].className=(dcs[di].getAttribute('data-dirc')==='1')===(AJ.direcao!==false)?'on':'';
  }
 }
 var detFixo=false;
@@ -932,7 +933,7 @@ function tick(){try{buscaSugPosto();mostraSugMapa();if(tab==='inicio')atualizaEt
   decide();render();if(U&&U.total){if(idade()>600)QD_VISTO=false;else if(!QD_VISTO&&idade()<120)quemDirige();}
  });
 }
-get(BASE+'/v3/ajustes',function(a){if(a)AJ=a;render();});
+get(BASE+'/v3/ajustes',function(a){if(a)AJ=a;render();dirApp();});
 
 /* ---------- toques ---------- */
 function alvo(e,attr){var el=e.target;while(el&&el!==document){if(el.getAttribute&&el.getAttribute(attr)!==null)return el;el=el.parentNode;}return null;}
@@ -983,6 +984,12 @@ document.addEventListener('click',function(e){
  if(e.target.id==='dtc-apaga'){e.preventDefault();confirma('Apagar os códigos de falha?','Apaga os códigos e a luz de injeção no carro. Se o defeito continuar, eles voltam. Se vai levar à oficina, anote os códigos antes. Faça com o carro parado e a ignição ligada.','Apagar',function(){DTC_PEDIDO=Date.now();try{EtiosApp.dtcApagar('apagar');}catch(x){}toast('Pedido enviado ao carro.');falhas();});return;}
  if(e.target.id==='cf-n'){e.preventDefault();$('cf').style.display='none';return;}
  if(e.target.id==='aj-c-ag-b'){e.preventDefault();conectaAgenda();return;}
+ if(e.target.id==='cel-novo'){e.preventDefault();celQR();return;}
+ if(e.target.id==='aj-c-cel-b'){e.preventDefault();ligaCelular();return;}
+ if((a=alvo(e,'data-celab'))){e.preventDefault();var liga=a.getAttribute('data-celabv')==='1',cid=a.getAttribute('data-celab');
+  var faz=function(){post(BASE+'/v3/celulares/permissao',{id:cid,abast:liga},function(){celEstado(1);toast(liga?'Este celular pode registrar abastecimentos.':'Este celular voltou a só ler.');});};
+  if(liga)confirma('Deixar registrar abastecimento?','O celular passa a poder lançar litros, preço e posto. Ele continua sem mudar mais nada.','Deixar',faz);else faz();return;}
+ if((a=alvo(e,'data-celrm'))){e.preventDefault();removeCel(a.getAttribute('data-celrm'),a.getAttribute('data-celnm'));return;}
  if(e.target.id==='aj-c-net2-b'){e.preventDefault();if(NETS&&NETS.conectada)removeNet();else conectaNet();return;}
  if(e.target.id==='ag-rm'){e.preventDefault();removeAgenda();return;}
  if(e.target.id==='ex-x'||e.target.id==='ex'){e.preventDefault();$('ex').style.display='none';return;}
@@ -1028,12 +1035,13 @@ document.addEventListener('click',function(e){
  if(e.target.id==='aj-aud-r'){e.preventDefault();reiniciaAudio();return;}
  if(e.target.id==='aj-aud-d'){e.preventDefault();diagAudio();return;}
  if((a=alvo(e,'data-comb'))){e.preventDefault();AJ.combustivel=a.getAttribute('data-comb');render();salva();return;}
+ if((a=alvo(e,'data-dirc'))){e.preventDefault();AJ.direcao=a.getAttribute('data-dirc')==='1';render();salva();dirApp();toast(AJ.direcao?'A central volta a registrar a direção.':'A central para de registrar a direção.');return;}
  if(e.target.id==='f-ok'||(e.target.parentNode&&e.target.parentNode.id==='f-ok')){fimVisto=V&&V.fim;estado='pronto';render();return;}
  if(e.target.id==='t-ok'){e.preventDefault();location.reload();return;}
  if(e.target.id==='t-no'){e.preventDefault();VER=NOVA;$('toast').className='toast';return;}
 });
 var stT=null;
-function salva(){$('aj-salvo').textContent='salvando…';clearTimeout(stT);stT=setTimeout(function(){post(BASE+'/v3/ajustes',{tanque:AJ.tanque,etanol:AJ.etanol,gasolina:AJ.gasolina,combustivel:AJ.combustivel,kml_ref:AJ.kml_ref||0},function(a){if(a){AJ=a;$('aj-salvo').textContent='salvo no homelab';if(TR.pontos){V=resumo(TR.pontos);}render();}});},600);}
+function salva(){$('aj-salvo').textContent='salvando…';clearTimeout(stT);stT=setTimeout(function(){post(BASE+'/v3/ajustes',{tanque:AJ.tanque,etanol:AJ.etanol,gasolina:AJ.gasolina,combustivel:AJ.combustivel,kml_ref:AJ.kml_ref||0,direcao:AJ.direcao!==false},function(a){if(a){AJ=a;$('aj-salvo').textContent='salvo no homelab';if(TR.pontos){V=resumo(TR.pontos);}render();}});},600);}
 
 /* ---------- toast de nova versão ---------- */
 var VER=null,NOVA=null;
@@ -1534,14 +1542,14 @@ function novoFavorito(){$('ff-t').textContent='Novo favorito';$('ff-x').style.di
 var INP='width:100%;box-sizing:border-box;height:56px;border-radius:12px;border:0;background:#2c2c2e;background:var(--k2c2c2e);color:#f5f5f7;color:var(--kf5f5f7);font-size:20px;padding:0 16px;font-family:inherit';
 
 /* ----- Perfis: celular por Bluetooth dispensa o PIN; manobrista não tem PIN ----- */
-function perfis(){var P=lerLSg('perfis',null);if(!P||!P.length){P=[{id:'p1',nome:'Motorista',mac:'',pin:''}];salvaLSg('perfis',P);}return P;}
+function perfis(){var P=lerLSg('perfis',null);if(!P||!P.length){P=[{id:'p1',nome:'Dono',mac:'',pin:''}];salvaLSg('perfis',P);}return P;}
 function lerLSg(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v===null?d:v;}catch(e){return d;}}
 function salvaLSg(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function perfilDe(id){var P=perfis();for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i];return null;}
 function btCon(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].conectado;return false;}
 function btNome(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].nome;return 'celular';}
 function hashPin(p){var h=5381,s='etios:'+p;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h>>>0);}
-function trocaPerfil(id){PERFIL=id;try{localStorage.setItem('perfil',id);}catch(e){}var pd=null;try{pd=JSON.parse(localStorage.getItem(chaveLS('proxDest'))||'null');}catch(e){}PROX_DEST=pd&&Date.now()-pd.t<3*3600*1000?pd.d:null;
+function trocaPerfil(id){PERFIL=id;dirApp();try{localStorage.setItem('perfil',id);}catch(e){}var pd=null;try{pd=JSON.parse(localStorage.getItem(chaveLS('proxDest'))||'null');}catch(e){}PROX_DEST=pd&&Date.now()-pd.t<3*3600*1000?pd.d:null;
  VTAB=null;AGD=null;carregaAgenda();if(aplicaTema()&&window.rotTemaG)rotTemaG();toast(id==='manob'?'Modo manobrista: casa, trabalho, recentes e viagens escondidos.':'Perfil: '+perfilDe(id).nome);render();}
 function usaPerfil(id){if(id===PERFIL)return;if(id==='manob'){trocaPerfil(id);return;}var p=perfilDe(id);if(!p)return;
  if(p.mac&&btCon(p.mac)){trocaPerfil(id);return;}if(!p.pin){trocaPerfil(id);return;}
@@ -1767,6 +1775,31 @@ function conectaNet(){if(NETS&&!NETS.pagina){explica('Pesquisa na internet','<p>
    get(BASE+'/v3/internet',function(a){if(a&&a.conectada){clearInterval(conectaNet._t);NETS=a;$('ex').style.display='none';toast('Pesquisa na internet conectada.');netMostra();}});},3000);});}
 function removeNet(){if(NETS&&NETS.origem==='env'){explica('Pesquisa na internet','<p>A chave está no arquivo de configuração do servidor. Para desconectar, ela precisa ser tirada de lá.</p>');return;}
  confirma('Desconectar a pesquisa?','O Bino deixa de pesquisar na internet e a chave é apagada do homelab.','Desconectar',function(){post(BASE+'/v3/internet/remover',{},function(r){if(r)NETS=r;NET_T=0;netMostra();toast('Pesquisa desconectada.');});});}
+/* 8.55: ligar o iPhone. QR e código de uso único (10 min); o iPhone recebe um token próprio, só de leitura. O token do painel nunca sai daqui. */
+var CELS=null,CEL_T=0;
+function celMostra(){var v=$('aj-c-cel'),l=$('aj-c-cel-l');if(!v)return;var L=CELS&&CELS.celulares||[];v.textContent=!CELS?'--':L.length?L.length+' ligado'+(L.length>1?'s':''):'nenhum';
+ l.innerHTML=L.length?L.map(function(c){return esc(c.nome)+' · desde '+new Date(c.desde*1000).toLocaleDateString('pt-BR')+' · <a href="#" data-celab="'+esc(c.id)+'" data-celabv="'+(c.abast?'0':'1')+'" style="color:'+(c.abast?TC('#30d158'):TC('#a1a1a6'))+'">'+(c.abast?'registra abastecimento: sim':'registra abastecimento: não')+'</a> · <a href="#" data-celrm="'+esc(c.id)+'" data-celnm="'+esc(c.nome)+'" style="color:#ff453a;color:var(--kff453a)">Remover</a>';}).join('<br>'):'o app Bino no iPhone lê o carro, sem poder mudar nada';}
+function celEstado(f){if(!f&&Date.now()-CEL_T<15000){celMostra();return;}CEL_T=Date.now();get(BASE+'/v3/celulares',function(r){if(r){CELS=r;celMostra();}});}
+function ligaCelular(){if(vel()>3){toast('Para ligar um celular, pare o carro.');return;}if(PERFIL==='manob'||PERFIL==='conv'){toast('Troque para o perfil do dono para ligar um celular.');return;}
+ if(CELS&&!CELS.ativo){explica('Ligar celular','<p>O pareamento do iPhone ainda está desligado no servidor.</p>');return;}
+ var dono=perfilDe('p1');if(dono&&dono.nome==='Dono'&&perfis().length===1){editaPerfil('p1');toast('Primeiro, escreva seu nome: este perfil fica sendo o do dono. Depois toque em Ligar celular de novo.');return;}
+ if(dono&&dono.pin){pedePin(dono.nome,'PIN de '+dono.nome+' para ligar um celular',function(v){if(hashPin(v)===dono.pin){PIN_ERROS=0;setTimeout(celQR,50);return true;}PIN_ERROS++;if(PIN_ERROS>=3){PIN_ATE=Date.now()+60000;PIN_ERROS=0;toast('PIN errado 3 vezes: espere 1 minuto.');return true;}toast('PIN errado.');return false;});return;}
+ celQR();}
+function celQR(){var base=(location.protocol==='https:'&&location.host.indexOf('.')>0)?location.protocol+'//'+location.host:'';var antes=(CELS&&CELS.celulares||[]).length;
+ explica('Ligar celular','<p>Gerando o código…</p>');
+ var pf=perfilDe(PERFIL);post(BASE+'/v3/celulares/codigo',{base:base,perfil:pf?{id:pf.id,nome:pf.nome}:null},function(r){if(!r||!r.qr){$('ex-c').innerHTML='<p>Não consegui falar com o homelab. Tente de novo em instantes.</p>';return;}var fim=Date.now()+r.validade*1000,cd=r.digitos.slice(0,3)+' '+r.digitos.slice(3);
+  $('ex-c').innerHTML='<div class="row" style="-webkit-align-items:center;align-items:center"><div style="-webkit-flex:none;flex:none;border-radius:14px;overflow:hidden;margin-right:26px;line-height:0">'+r.qr+'</div><div class="f1">'+
+   '<div style="font-size:17px;color:#a1a1a6;color:var(--ka1a1a6)">'+(pf?'Celular de '+esc(pf.nome)+'. ':'')+'No iPhone, abra o Bino e toque em Ligar ao carro. Leia o QR ou digite o código:</div>'+
+   '<div style="font-size:56px;font-weight:800;letter-spacing:6px;color:#f5f5f7;color:var(--kf5f5f7);font-family:monospace;margin:10px 0 2px">'+cd+'</div>'+
+   '<div id="cel-exp" style="font-size:16px;color:#a1a1a6;color:var(--ka1a1a6);margin-top:8px">Vale 10 min e só uma vez.</div></div></div>';
+  clearInterval(celQR._t);celQR._t=setInterval(function(){if($('ex').style.display==='none'){clearInterval(celQR._t);return;}var s=Math.round((fim-Date.now())/1000);
+   if(s<=0){clearInterval(celQR._t);$('ex').style.display='none';toast('O código venceu. Toque em Ligar celular de novo.');return;}
+   if($('cel-exp'))$('cel-exp').textContent='Vale mais '+Math.floor(s/60)+':'+('0'+s%60).slice(-2)+' e só uma vez.';
+   if(s%3===0)get(BASE+'/v3/celulares',function(a){if(!a)return;if((a.celulares||[]).length>antes){clearInterval(celQR._t);CELS=a;$('ex').style.display='none';toast('Celular ligado: '+a.celulares[a.celulares.length-1].nome+'.');celMostra();return;}
+    if(a.convite===false){clearInterval(celQR._t);$('ex-c').innerHTML='<p>O código foi cancelado depois de tentativas erradas, ou já venceu.</p><a href="#" id="cel-novo" class="btn2" style="display:inline-block;margin-top:10px;padding:14px 26px;background:#0a84ff;background:var(--k0a84ff);color:#fff;font-weight:600">Gerar novo</a>';}});},1000);});}
+function removeCel(id,nm){confirma('Remover '+nm+'?','O celular perde o acesso na hora. Para voltar, ligue de novo.','Remover',function(){post(BASE+'/v3/celulares/remover',{id:id},function(){celEstado(1);toast('Celular removido.');});});}
+/* 8.59: avisa o app da central quem dirige e se a coleta da direção está ligada (o app conta freadas e arrancadas e manda só o resumo da viagem). */
+function dirApp(){if(!(window.EtiosApp&&EtiosApp.direcao))return;try{var p=perfilDe(PERFIL);EtiosApp.direcao(PERFIL,PERFIL==='manob'?'Manobrista':(p?p.nome:''),!(AJ&&AJ.direcao===false));}catch(e){}}
 function removeAgenda(){var pf=PERFIL;$('ex').style.display='none';clearInterval(AG_T);confirma('Desconectar a agenda?','A central deixa de mostrar os compromissos deste perfil. O endereço é apagado do homelab.','Desconectar',function(){
  post(BASE+'/v3/agenda/remover',{perfil:pf},function(){AGD=null;carregaAgenda();toast('Agenda desconectada.');render();});});}
 function carregaAgenda(){var pf=PERFIL==='manob'?null:PERFIL;if(!pf){AGD=null;return;}get(BASE+'/v3/agenda?perfil='+encodeURIComponent(pf),function(r){if(r&&pf===PERFIL){r.perfil=pf;AGD=r;if(tab==='inicio')inicioDireita();}});}
