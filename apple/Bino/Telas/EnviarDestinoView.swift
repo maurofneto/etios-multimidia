@@ -36,12 +36,21 @@ struct EnviarDestinoView: View {
             guard fase == .active else { return }
             await modelo.atualizar()
             await preparar()
+        }
+        .task(id: intervalo) {
+            guard let intervalo else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(modelo.dados?.envio?.emAberto == true ? 5 : 30))
+                try? await Task.sleep(for: .seconds(intervalo))
                 if !Task.isCancelled { await modelo.atualizar() }
             }
         }
         .onDisappear { modelo.limparBusca() }
+    }
+
+    /// Mais curto enquanto a central não responde. Mudar o valor recomeça a espera na hora.
+    private var intervalo: Int? {
+        guard fase == .active else { return nil }
+        return modelo.dados?.envio?.emAberto == true ? 5 : 30
     }
 
     @ViewBuilder private var conteudo: some View {
