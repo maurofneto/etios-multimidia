@@ -27,8 +27,14 @@ struct DirecaoView: View {
             if dados.viagens.isEmpty {
                 ContentUnavailableView("Nenhuma viagem ainda", systemImage: "steeringwheel", description: Text("As próximas viagens aparecem aqui."))
             } else {
-                StatusDaDirecao(geral: dados.geral(em: .now), soMeus: soMeus)
-                if !dados.semana.isEmpty {
+                // Com uma pessoa só, viagens e km sobem para o cartão grande.
+                let unica = dados.semana.count == 1 ? dados.semana.first : nil
+                StatusDaDirecao(geral: dados.geral(em: .now), soMeus: soMeus, viagens: unica?.textoDasViagens)
+                if let unica {
+                    if unica.temDetalhe {
+                        Bloco(titulo: unica.freadas_100km != nil && unica.arrancadas_100km != nil ? "A cada 100 km" : "Consumo") { SemanaView(semana: unica, eu: eu, sozinha: true) }
+                    }
+                } else if !dados.semana.isEmpty {
                     Bloco(titulo: soMeus ? "Sua semana" : "Esta semana") {
                         ForEach(Array(dados.semana.enumerated()), id: \.offset) { SemanaView(semana: $0.element, eu: eu) }
                     }
@@ -50,6 +56,7 @@ struct DirecaoView: View {
 private struct StatusDaDirecao: View {
     let geral: ResumoDaDirecao?
     let soMeus: Bool
+    let viagens: String?
     @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 46.0
 
     var body: some View {
@@ -60,7 +67,8 @@ private struct StatusDaDirecao: View {
                 .tracking(-1)
                 .foregroundStyle(geral == nil ? Tema.secundario : geral?.palavra == "Suave" ? Tema.ok : Tema.atencao)
                 .minimumScaleFactor(0.5)
-            Text(geral?.frase ?? "Freadas e arrancadas ainda não foram medidas")
+            if let viagens { Text(viagens) }
+            Text(geral?.frase ?? "Freadas e arrancadas ainda não foram medidas").font(viagens == nil ? .body : .subheadline).foregroundStyle(viagens == nil ? Tema.texto : Tema.secundario)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,14 +77,22 @@ private struct StatusDaDirecao: View {
     }
 }
 
+private extension Direcao.Semana {
+    var textoDasViagens: String {
+        let n = Int(viagens ?? 0)
+        return "\(n) \(n == 1 ? "viagem" : "viagens")\(km.map { ", \(Textos.numero($0, casas: 1)) km" } ?? "")"
+    }
+
+    var temDetalhe: Bool { kml != nil || (parado_ligado_s ?? 0) >= 60 || (freadas_100km != nil && arrancadas_100km != nil) }
+}
+
 private struct SemanaView: View {
     let semana: Direcao.Semana
     let eu: String?
+    var sozinha = false
 
     private var linhas: [String] {
-        var l: [String] = []
-        let viagens = Int(semana.viagens ?? 0)
-        l.append("\(viagens) \(viagens == 1 ? "viagem" : "viagens")\(semana.km.map { ", \(Textos.numero($0, casas: 1)) km" } ?? "")")
+        var l = sozinha ? [] : [semana.textoDasViagens]
         if let k = semana.kml { l.append("Média de \(Textos.numero(k, casas: 1)) km/l") }
         if let p = semana.parado_ligado_s, p >= 60 { l.append("Parado com o motor ligado por \(Direcao.Viagem.tempo(p))") }
         return l
@@ -85,12 +101,13 @@ private struct SemanaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let quem = Direcao.Viagem.quem(semana.motorista, menos: eu) { Text(verbatim: quem).fontWeight(.semibold) }
-            ForEach(linhas, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tema.secundario) }
+            if !sozinha { textos }
             if let f = semana.freadas_100km, let a = semana.arrancadas_100km {
-                Text("A cada 100 km").font(.subheadline.weight(.semibold)).padding(.top, 8)
+                if !sozinha { Text("A cada 100 km").font(.subheadline.weight(.semibold)).padding(.top, 8) }
                 barra("Freadas fortes", f, de: max(f, a, 10))
-                barra("Arrancadas fortes", a, de: max(f, a, 10))
+                barra("Arrancadas fortes", a, de: max(f, a, 10)).padding(.bottom, sozinha ? 8 : 0)
             }
+            if sozinha { textos }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -98,6 +115,10 @@ private struct SemanaView: View {
 }
 
 private extension SemanaView {
+    var textos: some View {
+        ForEach(linhas, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tema.secundario) }
+    }
+
     func barra(_ nome: String, _ valor: Double, de maior: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             LabeledContent(nome, value: Textos.numero(valor, casas: 1)).font(.subheadline)
