@@ -1,6 +1,6 @@
-# Etios Multimídia
+# Bino
 
-Projeto da multimídia do Etios 2018: a central Android do carro, o painel e os apps para iPhone e Apple Watch.
+Multimídia para o carro: a central Android, o painel e os apps para iPhone e Apple Watch. O primeiro carro é um Toyota Etios 2018.
 
 | Pasta | O que tem |
 | --- | --- |
