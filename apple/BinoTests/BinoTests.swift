@@ -1179,6 +1179,75 @@ final class ComandoTests: XCTestCase {
 }
 
 @MainActor
+final class PonteDoWatchTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    nonisolated(unsafe) private var enviados: [[String: Any]] = []
+
+    private func ponte(acao: String, busca: String = "[]") -> PonteDoWatch {
+        ServidorFalso.pedidos = []
+        enviados = []
+        ServidorFalso.responder = { r in
+            switch (r.httpMethod, r.url!.path.replacingOccurrences(of: "/abc123/v3/", with: "")) {
+            case ("POST", "bino/pergunta"): return .success((200, #"{"ok":true,"resposta":"Certo.","fonte":"regra","acao":\#(acao)}"#))
+            case ("GET", "busca"): return .success((200, #"{"itens":\#(busca)}"#))
+            case ("POST", "destinos"):
+                self.enviados.append(lerCorpo(r))
+                return .success((200, #"{"id":"e1","estado":"aguardando"}"#))
+            case ("POST", "comandos"):
+                self.enviados.append(lerCorpo(r))
+                return .success((409, #"{"erro":"central desligada"}"#))
+            default: return .success((200, "{}"))
+            }
+        }
+        return PonteDoWatch(endereco: endereco, configuracao: ServidorFalso.configuracao)
+    }
+
+    func testLugarSoVaiComOToqueESemCoordenadasNoWatch() async throws {
+        let p = ponte(acao: #"{"f":"destino","texto":"posto"}"#, busca: #"[{"nome":"Posto A","lat":-1.5,"lon":-2.5,"info":"Centro"},{"nome":"Posto B","lat":-3,"lon":-4}]"#)
+        let r = await p.atender(.perguntar("tem posto?"))
+        XCTAssertEqual(r.opcoes.map(\.nome), ["Posto A", "Posto B"])
+        XCTAssertEqual(RespostaAoWatch(mensagem: r.mensagem), r)
+        for segredo in ["1.5", "2.5", "abc123", "carro.exemplo"] { XCTAssertFalse("\(r.mensagem)".contains(segredo)) }
+        XCTAssertTrue(enviados.isEmpty)
+        let e = await p.atender(.enviar(id: r.opcoes[1].id))
+        XCTAssertFalse(e.falhou)
+        XCTAssertEqual(enviados.count, 1)
+        XCTAssertEqual(enviados[0]["nome"] as? String, "Posto B")
+    }
+
+    func testComandoComACentralDesligada() async {
+        let p = ponte(acao: #"{"f":"comando","cmd":"tema_claro","texto":"Tela clara"}"#)
+        let r = await p.atender(.perguntar("tela clara"))
+        XCTAssertEqual(r.opcoes.map(\.nome), ["Tela clara"])
+        let e = await p.atender(.enviar(id: r.opcoes[0].id))
+        XCTAssertEqual(e, .falha("A central está desligada."))
+    }
+
+    func testOpcaoAntigaESemResultado() async {
+        let p = ponte(acao: #"{"f":"destino","texto":"lugar nenhum"}"#)
+        let r = await p.atender(.perguntar("lugar nenhum"))
+        XCTAssertTrue(r.falhou && r.opcoes.isEmpty)
+        let e = await p.atender(.enviar(id: "inventado"))
+        XCTAssertTrue(e.falhou)
+        XCTAssertTrue(enviados.isEmpty)
+    }
+
+    func testAgendaPeloWatchNaoVaiAoServidor() async throws {
+        _ = ponte(acao: "null")
+        let p = UserDefaults(suiteName: "ponte-teste")!
+        p.removePersistentDomain(forName: "ponte-teste")
+        let r = await PonteDoWatch(endereco: endereco, configuracao: ServidorFalso.configuracao, ferramentas: .padrao(preferencias: p)).atender(.perguntar("agenda de hoje"))
+        XCTAssertTrue(r.texto.contains("Agenda"))
+        XCTAssertFalse(ServidorFalso.pedidos.contains { $0.contains("pergunta") })
+    }
+
+    func testPedidoVaiEVolta() {
+        for p in [PedidoDoWatch.perguntar("oi"), .enviar(id: "x")] { XCTAssertEqual(PedidoDoWatch(mensagem: p.mensagem), p) }
+        XCTAssertNil(PedidoDoWatch(mensagem: ["outro": 1]))
+    }
+}
+
+@MainActor
 final class DestinoTests: XCTestCase {
     private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
     private var modelo: ModeloDeDestinos { .init(endereco: endereco, configuracao: ServidorFalso.configuracao) }

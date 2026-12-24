@@ -6,7 +6,7 @@ struct BinoWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ResumoView(resumo: receptor.resumo)
+            NavigationStack { ResumoView(resumo: receptor.resumo) }
         }
     }
 }

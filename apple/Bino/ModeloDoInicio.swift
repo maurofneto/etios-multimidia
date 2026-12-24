@@ -27,6 +27,7 @@ final class ModeloDoInicio {
     @ObservationIgnored private let arquivo: ArquivoDaUltimaLeitura
     @ObservationIgnored private let configuracao: URLSessionConfiguration
     @ObservationIgnored private let watch: EnvioAoWatch?
+    @ObservationIgnored private var ponte: PonteDoWatch?
     @ObservationIgnored private var leitor: any LeitorDoCarro = LeitorDeExemplo()
     @ObservationIgnored private var emAndamento: Task<Void, Never>?
     /// Muda ao ligar ou desligar: resposta de uma conexão antiga é descartada.
@@ -50,8 +51,9 @@ final class ModeloDoInicio {
         self.arquivo = arquivo
         self.configuracao = configuracao
         self.watch = watch
-        watch?.ativar()
+        watch?.atender = { [weak self] in await self?.atender($0) ?? .falha("Abra o Bino no iPhone.") }
         abrirCofre()
+        watch?.ativar()
         temPendente = (try? cofrePendente.ler()) != nil
     }
 
@@ -67,6 +69,15 @@ final class ModeloDoInicio {
         }
     }
 
+    /// Pergunta ou envio que veio do Watch.
+    func atender(_ pedido: PedidoDoWatch) async -> RespostaAoWatch {
+        if modo == .cofreFechado { abrirCofre() }
+        guard let ponte else {
+            return .falha(modo == .cofreFechado ? "Desbloqueie o iPhone e tente de novo." : "Conecte o iPhone ao carro primeiro.")
+        }
+        return await ponte.atender(pedido)
+    }
+
     private func usar(_ endereco: EnderecoDoPainel) {
         trocarLeitor(LeitorDoServidor(cliente: ClienteDoPainel(endereco: endereco, configuracao: configuracao), arquivo: arquivo))
         abastecimentos = ModeloDeAbastecimentos(
@@ -74,6 +85,7 @@ final class ModeloDoInicio {
         )
         conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
+        ponte = PonteDoWatch(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         modo = .ligado
     }
 
@@ -202,7 +214,8 @@ final class ModeloDoInicio {
     private func encerrarConversa() {
         conversa?.encerrar()
         destinos?.encerrar()
-        (conversa, destinos) = (nil, nil)
+        ponte?.encerrar()
+        (conversa, destinos, ponte) = (nil, nil, nil)
     }
 
     private func apagarPendente() {

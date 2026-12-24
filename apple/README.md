@@ -52,7 +52,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 - Agenda, Listas e Clima funcionam no iPhone, e a pessoa conecta cada um em Ferramentas. As perguntas sobre eles não vão ao servidor do carro, a não ser quando a pergunta foi gravada para ele transcrever. O Open-Meteo recebe só a cidade ou a posição arredondada para uma casa decimal.
 - Eventos e lembretes só são criados com o toque em Salvar. O app não apaga nem muda os que já existem.
 - Para acrescentar uma ferramenta, crie um tipo que siga `Ferramenta` em `Bino/Ferramentas/` e registre em `CadastroDeFerramentas.padrao`. Os parâmetros são JSON Schema, e quem escolhe a ferramenta fica atrás de `EscolheFerramenta`.
-- O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro.
+- O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro. Quando a pessoa pergunta por ele, recebe também a resposta do Bino e o nome dos lugares encontrados, sem coordenadas.
 
 ## Bino e Enviar destino
 

@@ -11,6 +11,8 @@ struct ResumoView: View {
                     TimelineView(.periodic(from: .now, by: 30)) { relogio in
                         dados(resumo, agora: max(relogio.date, .now))
                     }
+                    NavigationLink { BinoNoWatchView() } label: { Label("Bino", systemImage: "bubble.left.and.text.bubble.right.fill") }
+                        .accessibilityLabel("Perguntar ao Bino")
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "iphone")
