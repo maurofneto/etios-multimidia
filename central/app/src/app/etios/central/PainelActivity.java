@@ -27,7 +27,7 @@ import java.net.URL;
  * o app só entrega o estado por uma ponte JavaScript (window.EtiosApp). Sem internet, mostra uma página local de reserva.
  */
 public class PainelActivity extends Activity {
-    static final String VERSAO = "0.18";
+    String versao() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
     private WebView web;
     private String url;
     private boolean reserva = false;
@@ -56,7 +56,7 @@ public class PainelActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String status() { return Indicadores.statusJson(PainelActivity.this, VERSAO); }
+        public String status() { return Indicadores.statusJson(PainelActivity.this, versao()); }
 
         @JavascriptInterface
         public void abrirStatus() {
@@ -126,7 +126,7 @@ public class PainelActivity extends Activity {
 
         /** Funções que este app oferece ao painel (o painel esconde o que faltar). */
         @JavascriptInterface
-        public String recursos() { return "{\"versao\":\"" + VERSAO + "\",\"mic\":true,\"foco\":true,\"vozNativa\":true,\"apps\":true,\"navegador\":true,\"audio\":true,\"dtc\":true,\"bt\":true,\"midia\":true,\"discador\":true,\"chamada\":true,\"diag\":true,\"capa\":true}"; }
+        public String recursos() { return "{\"versao\":\"" + versao() + "\",\"mic\":true,\"foco\":true,\"vozNativa\":true,\"apps\":true,\"navegador\":true,\"audio\":true,\"dtc\":true,\"bt\":true,\"midia\":true,\"discador\":true,\"chamada\":true,\"diag\":true,\"capa\":true}"; }
 
         /** Códigos de falha: {lido, luz, gravados[], pendentes[]} (lido=0 enquanto não houver leitura). */
         @JavascriptInterface
@@ -314,6 +314,8 @@ public class PainelActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView v, String u) { if (!reserva) executaPendente(1800); }
+            @Override
             public void onReceivedError(WebView v, int code, String desc, String falhou) {
                 if (falhou != null && falhou.equals(url)) {
                     if (abreCopia(v)) return; // sem rede: painel guardado, com GPS e OBD locais
@@ -324,6 +326,7 @@ public class PainelActivity extends Activity {
         });
         setContentView(web);
         url = urlPainel(ObdService.prefs(this).getString("url", ""));
+        pegaPendente(getIntent());
         carrega();
         guardaCopia();
     }
@@ -333,10 +336,53 @@ public class PainelActivity extends Activity {
         super.onResume();
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         h.post(vigia);
+        Bolha.esconde(this);
     }
 
     @Override
-    protected void onPause() { super.onPause(); h.removeCallbacks(vigia); }
+    protected void onPause() { super.onPause(); h.removeCallbacks(vigia); Bolha.mostra(this); }
+
+    // ---------- 0.26: pedidos vindos de fora (assistente e links de endereço) ----------
+    private String pendente = null;
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        pegaPendente(i);
+        executaPendente(300);
+    }
+
+    static String js(String s) { return org.json.JSONObject.quote(s == null ? "" : s); }
+
+    void pegaPendente(Intent i) {
+        if (i == null) return;
+        String a = i.getStringExtra("bino_acao");
+        if (a == null) return;
+        i.removeExtra("bino_acao");
+        if ("ouvir".equals(a)) {
+            pendente = "if(window.abreCop){abreCop();setTimeout(function(){if(window.micCop&&!window.COP_OUVE)micCop();},700);}";
+        } else if ("destino".equals(a)) {
+            String nome = i.getStringExtra("nome"), lat = i.getStringExtra("lat"), lon = i.getStringExtra("lon");
+            if (lat != null && lon != null) {
+                double la, lo;
+                try { la = Double.parseDouble(lat); lo = Double.parseDouble(lon); } catch (Exception e) { return; }
+                pendente = "if(window.escolhe){tab='mapa';render();setTimeout(function(){escolhe({nome:" + js(nome) + ",lat:" + la + ",lon:" + lo + "});},300);}";
+            } else if (nome != null) {
+                pendente = "if(window.irPara)irPara(" + js(nome) + ");";
+            }
+        }
+    }
+
+    void executaPendente(long atraso) {
+        if (pendente == null) return;
+        h.postDelayed(new Runnable() { public void run() {
+            if (pendente == null || reserva) return;
+            final String p = pendente;
+            pendente = null;
+            try { web.evaluateJavascript(p, null); } catch (Exception ignorado) { }
+        } }, atraso);
+    }
 
     // ---------- 0.14: foco de áudio (música abaixa na fala) e microfone do Copiloto ----------
     private android.media.MediaRecorder grav;

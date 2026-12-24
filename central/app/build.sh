@@ -6,6 +6,7 @@ cd /work; rm -rf out; mkdir -p out/classes out/test keys
 echo "== testes do parser"; javac -encoding UTF-8 -d out/test src/app/etios/central/Elm.java test/ElmTest.java; java -cp out/test ElmTest
 echo "== teste de queda do adaptador"; javac -encoding UTF-8 -d out/test src/app/etios/central/Congelado.java test/CongeladoTest.java; java -cp out/test CongeladoTest
 echo "== teste da direção"; javac -encoding UTF-8 -d out/test src/app/etios/central/Direcao.java test/DirecaoTest.java; java -cp out/test DirecaoTest
+echo "== teste dos links de mapa"; javac -encoding UTF-8 -d out/test src/app/etios/central/LinkMapa.java test/LinkMapaTest.java; java -cp out/test LinkMapaTest
 echo "== compilando"; javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $AJ -Xlint:-options -d out/classes $(find src -name '*.java')
 $BT/d8 --min-api 21 --lib $AJ --output out $(find out/classes -name '*.class')
 mkdir -p out/res && $BT/aapt2 compile --dir res -o out/res/res.zip

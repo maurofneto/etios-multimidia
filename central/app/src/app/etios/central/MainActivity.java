@@ -54,12 +54,13 @@ public class MainActivity extends Activity {
 
     private final Runnable atualiza = new Runnable() {
         public void run() {
-            if (tStatus != null) {
+            resumo();
+            if (tStatus != null && ind != null && tAdaptador != null) {
                 long seg = ObdService.ultimaLeitura == 0 ? -1 : (System.currentTimeMillis() - ObdService.ultimaLeitura) / 1000;
                 ind.atualiza();
                 tStatus.setText((ObdService.obdOk ? "● " : "○ ") + ObdService.status
-                        + "\nÚltima leitura: " + (seg < 0 ? "nenhuma ainda" : "há " + seg + " s")
-                        + "   ·   enviadas " + ObdService.enviadas + "   ·   na fila " + ObdService.fila);
+                        + "\nÚltima leitura " + (seg < 0 ? "nenhuma ainda" : "há " + seg + " s")
+                        + " · enviadas " + ObdService.enviadas + " · na fila " + ObdService.fila);
                 tStatus.setTextColor(ObdService.obdOk ? VERDE : LARANJA);
                 tAdaptador.setText("Adaptador: " + (ObdService.adaptador.length() > 0 ? ObdService.adaptador : prefs().getString("nome", "automático")));
             }
@@ -153,19 +154,17 @@ public class MainActivity extends Activity {
             }
         });
         desenha();
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-        }
         startService(new Intent(this, ObdService.class));
-        if (getIntent().getBooleanExtra("auto", false)) abreSeConfigurado();
+        if (getIntent().getBooleanExtra("auto", false) && passoAtual() < 0) abreSeConfigurado();
     }
 
     void desenha() {
-        tStatus = null;
+        tStatus = null; tResumo = null; bAcao = null;
         h.removeCallbacks(consulta);
         if (editando || prefs().getString("url", "").length() == 0) {
             if (Servidor.HOST.length() > 0 && !digitar) telaCodigo(); else telaConectar();
-        } else telaStatus();
+        } else if (passoAtual() >= 0) telaPasso(passoAtual());
+        else telaStatus();
     }
 
     /* ---------- conectar por código: o endereço vem no app, o Dono aprova na configuração do Bino ---------- */
@@ -407,49 +406,249 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- com servidor: estado e ajustes do aparelho ---------- */
+    /* 0.25: tela inicial enxuta. Só o essencial: está tudo certo? e Abrir painel. O resto fica em Detalhes. */
+    private boolean detalhes = false;
+    private TextView tResumo;
+    private Button bAcao;
+    private int acaoAtual = 0;   // 0 nada, 1 permitir localização, 2 parear no Bluetooth, 3 escolher adaptador
+    private long semObdDesde = 0;
+
+    void acao() {
+        if (acaoAtual == 1 && Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+        else if (acaoAtual == 2) { try { startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (Exception e) { escolheAdaptador(); } }
+        else if (acaoAtual == 3) escolheAdaptador();
+    }
+
+    void mostraAcao(int qual, String texto) {
+        acaoAtual = qual;
+        if (bAcao == null) return;
+        bAcao.setVisibility(qual == 0 ? View.GONE : View.VISIBLE);
+        bAcao.setText(texto);
+    }
+
     void telaStatus() {
         LinearLayout c = cartao();
-        cabecalho(c, "Bino", "Conectado ao seu servidor");
-        ind = new Indicadores(this);
-        LinearLayout.LayoutParams pi = lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 16);
-        pi.gravity = Gravity.CENTER_HORIZONTAL;
-        c.addView(ind, pi);
-        tStatus = texto("", 16, LARANJA, false);
-        c.addView(tStatus, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 12));
-        tAdaptador = texto("", 15, MUDO, false);
-        c.addView(tAdaptador, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 4));
+        cabecalho(c, "Bino", null);
+        tResumo = texto("", 18, VERDE, false);
+        c.addView(tResumo, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 10));
+        bAcao = botao("", false, new View.OnClickListener() { public void onClick(View v) { acao(); } });
+        bAcao.setVisibility(View.GONE);
+        c.addView(bAcao, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(52), 14));
         c.addView(botao("Abrir painel", true, new View.OnClickListener() { public void onClick(View v) { abrePainel(); } }),
-                lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(60), 20));
+                lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(64), 24));
+        TextView lk = texto(detalhes ? "Esconder detalhes" : "Detalhes e ajustes", 15, Color.rgb(62, 139, 255), false);
+        lk.setPadding(0, dp(14), 0, dp(4));
+        lk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { detalhes = !detalhes; desenha(); } });
+        c.addView(lk, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 4));
+        tStatus = null; tAdaptador = null; ind = null;
+        if (detalhes) {
+            ind = new Indicadores(this);
+            LinearLayout.LayoutParams pi = lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 14);
+            pi.gravity = Gravity.CENTER_HORIZONTAL;
+            c.addView(ind, pi);
+            tStatus = texto("", 14, MUDO, false);
+            c.addView(tStatus, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 10));
+            tAdaptador = texto("", 14, MUDO, false);
+            c.addView(tAdaptador, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 2));
+            LinearLayout par = new LinearLayout(this);
+            par.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams m1 = new LinearLayout.LayoutParams(0, dp(52), 1), m2 = new LinearLayout.LayoutParams(0, dp(52), 1);
+            m1.rightMargin = dp(6); m2.leftMargin = dp(6);
+            par.addView(botao("Adaptador OBD", false, new View.OnClickListener() { public void onClick(View v) { escolheAdaptador(); } }), m1);
+            par.addView(botao("Trocar servidor", false, new View.OnClickListener() { public void onClick(View v) { editando = true; detalhes = false; desenha(); } }), m2);
+            c.addView(par, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(52), 12));
+            tVoz = texto(vozCod == 0 ? "Voz: verificando…" : vozMsg(), 14, MUDO, false);
+            tVoz.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (vozOk) voz.speak("Em 300 metros, vire à direita.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null);
+                    else tVoz.setText(vozMsg());
+                }
+            });
+            c.addView(tVoz, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 12));
+            Switch sim = new Switch(this);
+            sim.setText("OBD simulado (teste em casa)");
+            sim.setTextColor(MUDO);
+            sim.setTextSize(14);
+            sim.setChecked(prefs().getBoolean("simulado", false));
+            sim.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(android.widget.CompoundButton x, boolean on) { prefs().edit().putBoolean("simulado", on).apply(); }
+            });
+            LinearLayout.LayoutParams ps = lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 8);
+            ps.gravity = Gravity.CENTER_HORIZONTAL;
+            c.addView(sim, ps);
 
-        LinearLayout par = new LinearLayout(this);
-        par.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams m1 = new LinearLayout.LayoutParams(0, dp(52), 1), m2 = new LinearLayout.LayoutParams(0, dp(52), 1);
-        m1.rightMargin = dp(6); m2.leftMargin = dp(6);
-        par.addView(botao("Adaptador OBD", false, new View.OnClickListener() { public void onClick(View v) { escolheAdaptador(); } }), m1);
-        par.addView(botao("Trocar servidor", false, new View.OnClickListener() { public void onClick(View v) { editando = true; desenha(); } }), m2);
-        c.addView(par, lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(52), 10));
+            final Switch bo = new Switch(this);
+            bo.setText("Botão flutuante do Bino");
+            bo.setTextColor(MUDO);
+            bo.setTextSize(14);
+            bo.setChecked(Bolha.ligada(this) && Bolha.pode(this));
+            bo.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(android.widget.CompoundButton x, boolean on) {
+                    prefs().edit().putBoolean("bolha", on).apply();
+                    if (on && !Bolha.pode(MainActivity.this)) acaoPasso(P_SOB);
+                }
+            });
+            LinearLayout.LayoutParams pb = lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 8);
+            pb.gravity = Gravity.CENTER_HORIZONTAL;
+            c.addView(bo, pb);
 
-        tVoz = texto(vozCod == 0 ? "Voz: verificando…" : vozMsg(), 14, MUDO, false);
-        tVoz.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (vozOk) voz.speak("Em 300 metros, vire à direita.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null);
-                else tVoz.setText(vozMsg());
-            }
-        });
-        c.addView(tVoz, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 16));
+            c.addView(texto(textoContatos(), 14, MUDO, false), lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 12));
 
-        Switch sim = new Switch(this);
-        sim.setText("OBD simulado (teste em casa, sem o carro)");
-        sim.setTextColor(MUDO);
-        sim.setTextSize(14);
-        sim.setChecked(prefs().getBoolean("simulado", false));
-        sim.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(android.widget.CompoundButton x, boolean on) { prefs().edit().putBoolean("simulado", on).apply(); }
-        });
-        LinearLayout.LayoutParams ps = lp(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 10);
-        ps.gravity = Gravity.CENTER_HORIZONTAL;
-        c.addView(sim, ps);
+            TextView rv = texto("Permissões e apps padrão", 15, Color.rgb(62, 139, 255), false);
+            rv.setPadding(0, dp(12), 0, dp(4));
+            rv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { revisaPassos(); } });
+            c.addView(rv, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 4));
+        }
         mostra(c);
+        h.removeCallbacks(atualiza);
+        h.post(atualiza);
+    }
+
+    /* ---------- 0.26: primeiro uso. Um passo por tela, com para que serve e "Agora não". ---------- */
+    static final int P_LOC = 0, P_MIC = 1, P_NOT = 2, P_SOB = 3, P_BAT = 4, P_ASS = 5, P_CON = 6, P_INI = 7, N_PASSOS = 8;
+    static final String[] P_TIT = {
+            "Localização", "Microfone", "Música e ligações na tela", "Botão flutuante",
+            "Sempre ligado", "Bino como assistente", "Contatos (opcional)", "Bino como tela inicial (opcional)"};
+    static final String[] P_PARA = {
+            "Para mostrar onde você está no mapa, traçar rotas, guardar as viagens e avisar das curvas.",
+            "Para você falar com o Bino. Ele só ouve quando você toca no microfone ou chama o assistente.",
+            "Para mostrar no painel a música que está tocando e quem está ligando. O Bino não guarda nem envia o conteúdo das notificações.",
+            "Um botão redondo do Bino por cima de qualquer app. Um toque volta ao painel; dá para arrastar para onde preferir.",
+            "Para o Android não fechar o Bino para economizar bateria enquanto a central está ligada. Assim a leitura do carro não para.",
+            "Segurar o botão Home (ou o botão de voz, se a central repassar) abre o Bino já ouvindo. Escolha \"Bino\" em \"App assistente\".",
+            "Para mostrar o nome de quem liga e ligar pelo painel. Os contatos ficam só na central: nunca vão para o servidor nem para a IA.",
+            "O Bino vira a primeira tela da central, com o painel, todos os apps e as configurações da central. Dá para voltar quando quiser."};
+    static final String[] P_BOT = {
+            "Permitir localização", "Permitir microfone", "Abrir o acesso a notificações", "Permitir o botão flutuante",
+            "Deixar sempre ligado", "Escolher o assistente", "Permitir contatos", "Escolher a tela inicial"};
+
+    boolean passoFeito(int p) {
+        if (Build.VERSION.SDK_INT < 23 && (p == P_LOC || p == P_MIC || p == P_CON || p == P_SOB || p == P_BAT)) return true;
+        try {
+            switch (p) {
+                case P_LOC: return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                case P_MIC: return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                case P_CON: return checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+                case P_NOT: {
+                    String l = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+                    return l != null && l.contains(getPackageName());
+                }
+                case P_SOB: return android.provider.Settings.canDrawOverlays(this);
+                case P_BAT: return ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
+                case P_ASS: {
+                    String a = android.provider.Settings.Secure.getString(getContentResolver(), "assistant");
+                    return a != null && a.contains(getPackageName());
+                }
+                case P_INI: {
+                    Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                    android.content.pm.ResolveInfo r = getPackageManager().resolveActivity(q, PackageManager.MATCH_DEFAULT_ONLY);
+                    return r != null && r.activityInfo != null && getPackageName().equals(r.activityInfo.packageName);
+                }
+            }
+        } catch (Exception ignorado) { }
+        return false;
+    }
+
+    int bits(String k) { return prefs().getInt(k, 0); }
+    void marca(String k, int p) { prefs().edit().putInt(k, bits(k) | (1 << p)).apply(); }
+
+    /** O próximo passo a mostrar, ou -1 quando o primeiro uso acabou. */
+    int passoAtual() {
+        if (prefs().getBoolean("boasvindas_ok", false)) return -1;
+        if (prefs().getString("url", "").length() == 0) return -1;
+        for (int p = 0; p < N_PASSOS; p++) if (!passoFeito(p) && (bits("passos_pulados") & (1 << p)) == 0) return p;
+        prefs().edit().putBoolean("boasvindas_ok", true).apply();
+        return -1;
+    }
+
+    void telaPasso(final int p) {
+        LinearLayout c = cartao();
+        int n = 0, i = 0;
+        for (int k = 0; k < N_PASSOS; k++) if (!passoFeito(k) || k == p) { n++; if (k < p) i++; }
+        TextView cont = texto("Primeiro uso · passo " + (i + 1) + " de " + n, 13, MUDO, false);
+        c.addView(cont, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 0));
+        cabecalho(c, P_TIT[p], P_PARA[p]);
+        c.addView(botao(P_BOT[p], true, new View.OnClickListener() { public void onClick(View v) { acaoPasso(p); } }),
+                lp(LinearLayout.LayoutParams.MATCH_PARENT, dp(60), 22));
+        boolean abriu = (bits("passos_abertos") & (1 << p)) != 0;
+        TextView agora = texto(abriu ? "Continuar" : "Agora não", 16, Color.rgb(62, 139, 255), false);
+        agora.setPadding(0, dp(14), 0, dp(4));
+        agora.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { marca("passos_pulados", p); desenha(); } });
+        c.addView(agora, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 6));
+        TextView tudo = texto("Pular o resto · dá para rever em Detalhes", 13, MUDO, false);
+        tudo.setPadding(0, dp(10), 0, 0);
+        tudo.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { prefs().edit().putBoolean("boasvindas_ok", true).apply(); desenha(); } });
+        c.addView(tudo, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 4));
+        mostra(c);
+    }
+
+    void acaoPasso(int p) {
+        marca("passos_abertos", p);
+        String pkg = "package:" + getPackageName();
+        switch (p) {
+            case P_LOC: if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION}, 1); break;
+            case P_MIC: if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 2); break;
+            case P_CON: if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, 3); break;
+            case P_NOT: abreAjuste("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", null); break;
+            case P_SOB: prefs().edit().putBoolean("bolha", true).apply(); abreAjuste(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg); break;
+            case P_BAT:
+                if (!abreAjuste(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+                    abreAjuste(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null);
+                break;
+            case P_ASS:
+                if (!abreAjuste("android.settings.VOICE_INPUT_SETTINGS", null) && !abreAjuste("android.settings.MANAGE_DEFAULT_APPS_SETTINGS", null))
+                    abreAjuste(android.provider.Settings.ACTION_SETTINGS, null);
+                break;
+            case P_INI: InicioActivity.escolheTelaInicial(this); break;
+        }
+    }
+
+    boolean abreAjuste(String acao, String dado) {
+        try {
+            Intent i = new Intent(acao);
+            if (dado != null) i.setData(android.net.Uri.parse(dado));
+            startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    void revisaPassos() {
+        prefs().edit().putBoolean("boasvindas_ok", false).putInt("passos_pulados", 0).putInt("passos_abertos", 0).apply();
+        detalhes = false;
+        if (passoAtual() < 0) android.widget.Toast.makeText(this, "Tudo já está permitido.", android.widget.Toast.LENGTH_SHORT).show();
+        desenha();
+    }
+
+    /** Só conta os contatos do Android da central: não lê nomes nem números, nada sai do aparelho. */
+    String textoContatos() {
+        if (!passoFeito(P_CON)) return "Contatos: não permitido (opcional)";
+        android.database.Cursor cur = null;
+        try {
+            cur = getContentResolver().query(android.provider.ContactsContract.Contacts.CONTENT_URI, new String[]{android.provider.ContactsContract.Contacts._ID}, null, null, null);
+            int n = cur == null ? 0 : cur.getCount();
+            if (n == 0) return "Contatos no Android da central: 0. Os contatos do celular devem estar só no app de Bluetooth da central.";
+            return "Contatos no Android da central: " + n;
+        } catch (Exception e) {
+            return "Contatos: não consegui contar";
+        } finally { if (cur != null) cur.close(); }
+    }
+
+    /** Uma frase só: tudo certo, ou o único problema que importa agora, com o botão que resolve. */
+    void resumo() {
+        if (tResumo == null) return;
+        long agora = System.currentTimeMillis();
+        long seg = ObdService.ultimaLeitura == 0 ? -1 : (agora - ObdService.ultimaLeitura) / 1000;
+        boolean semGps = Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED;
+        String st = ObdService.status == null ? "" : ObdService.status;
+        if (ObdService.obdOk) semObdDesde = 0; else if (semObdDesde == 0) semObdDesde = agora;
+        boolean demorando = semObdDesde > 0 && agora - semObdDesde > 20000;
+        if (prefs().getBoolean("simulado", false)) { tResumo.setTextColor(LARANJA); tResumo.setText("● OBD simulado ligado"); mostraAcao(0, ""); }
+        else if (semGps) { tResumo.setTextColor(LARANJA); tResumo.setText("● Falta permitir a localização da central"); mostraAcao(1, "Permitir localização"); }
+        else if (st.startsWith("nenhum adaptador")) { tResumo.setTextColor(LARANJA); tResumo.setText("● Nenhum adaptador OBD pareado no Bluetooth"); mostraAcao(2, "Parear o adaptador no Bluetooth"); }
+        else if (ObdService.obdOk && seg >= 0 && seg < 30) { tResumo.setTextColor(VERDE); tResumo.setText("● Tudo certo, lendo o carro"); mostraAcao(0, ""); }
+        else if (ObdService.obdOk) { tResumo.setTextColor(LARANJA); tResumo.setText("● Adaptador conectado, esperando leituras"); mostraAcao(0, ""); }
+        else if (demorando) { tResumo.setTextColor(LARANJA); tResumo.setText("● Não consegui falar com o adaptador OBD. O carro está ligado?"); mostraAcao(3, "Escolher o adaptador"); }
+        else { tResumo.setTextColor(MUDO); tResumo.setText("● Procurando o adaptador OBD…"); mostraAcao(0, ""); }
     }
 
     @Override
@@ -457,6 +656,7 @@ public class MainActivity extends Activity {
         // Reinicia o serviço para ligar o GPS com a permissão nova.
         stopService(new Intent(this, ObdService.class));
         startService(new Intent(this, ObdService.class));
+        desenha();
     }
 
     void abreSeConfigurado() {
@@ -486,10 +686,16 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); h.post(atualiza); if (codigo != null) h.post(consulta); }
+    protected void onResume() {
+        super.onResume();
+        Bolha.esconde(this);
+        if (prefs().getString("url", "").length() > 0 && !editando) desenha();
+        h.post(atualiza);
+        if (codigo != null) h.post(consulta);
+    }
 
     @Override
-    protected void onPause() { super.onPause(); h.removeCallbacks(atualiza); h.removeCallbacks(consulta); }
+    protected void onPause() { super.onPause(); h.removeCallbacks(atualiza); h.removeCallbacks(consulta); Bolha.mostra(this); }
 
     private android.speech.tts.TextToSpeech voz;
     private boolean vozOk = false;

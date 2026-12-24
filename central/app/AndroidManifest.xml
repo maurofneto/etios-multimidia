@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.etios.central"
-    android:versionCode="23"
-    android:versionName="0.23">
+    android:versionCode="26"
+    android:versionName="0.26">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="25" />
 
@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 0.26: botão flutuante, sempre ligado e contagem de contatos (opcional; nada sai da central) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:label="Bino"
@@ -40,6 +44,63 @@
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <service android:name=".ObdService" android:exported="false" />
+        <service android:name=".Bolha" android:exported="false" />
+
+        <!-- 0.26: Bino como assistente (segurar Home / botão de voz) -->
+        <activity android:name=".AssistenteActivity" android:label="Bino"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 0.26: "Abrir com Bino" para endereços e links de mapa -->
+        <activity android:name=".AbrirLinkActivity" android:label="Bino: traçar rota"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="google.navigation" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="maps.google.com" />
+                <data android:scheme="https" android:host="www.google.com" android:pathPrefix="/maps" />
+                <data android:scheme="https" android:host="maps.app.goo.gl" />
+                <data android:scheme="https" android:host="goo.gl" android:pathPrefix="/maps" />
+                <data android:scheme="https" android:host="waze.com" android:pathPrefix="/ul" />
+                <data android:scheme="https" android:host="www.waze.com" android:pathPrefix="/ul" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 0.26: tela inicial opcional do Bino; só vale se a pessoa escolher no sistema -->
+        <activity android:name=".InicioActivity" android:label="Bino (tela inicial)"
+            android:launchMode="singleTask" android:screenOrientation="landscape"
+            android:stateNotNeeded="true" android:excludeFromRecents="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Só para ler a mídia tocando (o usuário libera em "Acesso a notificações"). -->
         <service android:name=".Notificacoes" android:label="Bino: mídia no painel"

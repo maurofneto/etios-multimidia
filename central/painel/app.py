@@ -1780,6 +1780,43 @@ def dono_em(t):
             return h_.get("perfil") or "p1"
     return d["perfil"]
 
+PERFIS_F = os.path.join(os.path.dirname(DB), "perfis.json")   # perfis da central: id, nome, Bluetooth de atalho, PIN só como hash
+
+def ler_perfis():
+    try:
+        with open(PERFIS_F, encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) and isinstance(d.get("perfis"), list) else {"perfis": [], "t": 0}
+    except (OSError, ValueError):
+        return {"perfis": [], "t": 0}
+
+def limpa_perfis(L):
+    """Valida a lista que a central manda; devolve None se algo não serve."""
+    if not isinstance(L, list) or not 1 <= len(L) <= 6:
+        return None
+    out, ids = [], set()
+    for p in L:
+        if not isinstance(p, dict):
+            return None
+        pid, nome = p.get("id"), re.sub(r"[\x00-\x1f<>]", "", str(p.get("nome") or "")).strip()[:20]
+        mac, pin = str(p.get("mac") or ""), str(p.get("pin") or "")
+        if not perfil_valido(pid) or pid in LIMITADOS or pid in ids or not nome:
+            return None
+        if mac and not re.fullmatch(r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}", mac):
+            mac = ""
+        if pin and not re.fullmatch(r"[0-9]{1,12}", pin):   # é o hash numérico do painel, nunca o PIN
+            return None
+        ids.add(pid)
+        out.append({"id": pid, "nome": nome, "mac": mac, "pin": pin})
+    return out
+
+def grava_perfis(L):
+    tmp = PERFIS_F + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump({"perfis": L, "t": int(time.time())}, fh, ensure_ascii=False)
+    os.replace(tmp, PERFIS_F)
+
 def perfil_valido(p):
     return isinstance(p, str) and re.fullmatch(r"[A-Za-z0-9_]{1,20}", p) is not None
 
@@ -3259,6 +3296,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, json.dumps({"erro": "json inválido"}, ensure_ascii=False), "application/json")
             c, corpo = registra_abastecimento(novo, "painel", perfil_pedido(novo))
             return self.send(c, corpo, "application/json")
+        if partes[2:] == ["perfis"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
+            try:
+                n = min(int(self.headers.get("Content-Length", 0) or 0), 4096)
+                novo = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                novo = {}
+            L = limpa_perfis(novo.get("perfis") if isinstance(novo, dict) else None)
+            if L is None:
+                return self.send(400, json.dumps({"erro": "lista de perfis inválida"}, ensure_ascii=False), "application/json")
+            with PAR_LOCK:
+                grava_perfis(L)
+            print("perfis: lista salva (%d)" % len(L), flush=True)
+            return self.send(200, json.dumps({"ok": True}), "application/json")
         if partes[2:] == ["dono"] and len(partes) == 3 and partes[1] == "v3" and ok_token(partes[0]):
             try:
                 n = min(int(self.headers.get("Content-Length", 0)), 512)
@@ -3443,6 +3493,8 @@ class H(BaseHTTPRequestHandler):
         if resto == ["eu"]:
             pf = perfil_pedido(q)
             return self.send(200, json.dumps({"perfil_id": pf, "nome": ler_dono().get("nome") if pf == dono_id() else None, "dono": pf == dono_id()}, ensure_ascii=False), "application/json")
+        if resto == ["perfis"] and self.command == "GET":
+            return self.send(200, json.dumps(ler_perfis(), ensure_ascii=False), "application/json")
         if resto == ["dono"] and self.command == "GET":
             d = ler_dono()
             return self.send(200, json.dumps({"perfil": d["perfil"], "nome": d.get("nome")}, ensure_ascii=False), "application/json")

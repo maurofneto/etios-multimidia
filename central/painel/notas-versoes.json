@@ -1,6 +1,26 @@
 {
- "publicada": "0.23",
+ "publicada": "0.26",
  "versoes": [
+  {
+   "v": "0.26",
+   "data": "24/12/2026",
+   "notas": [
+    "Tela inicial do app enxuta: uma linha diz se está tudo certo, com o botão Abrir painel. O resto fica em Detalhes.",
+    "Primeiro uso guiado: cada permissão em uma tela, com para que serve e Agora não.",
+    "Bino como assistente: segurar o Home abre o Bino já ouvindo.",
+    "Abrir com Bino: endereços e links de mapa já traçam a rota.",
+    "Botão flutuante do Bino por cima dos outros apps (opcional).",
+    "Tela inicial do Bino (opcional), com todos os apps e as configurações da central."
+   ]
+  },
+  {
+   "v": "0.24",
+   "data": "24/12/2026",
+   "notas": [
+    "Ajustes → Sobre mostra o número de versão certo (antes ficava preso em 0.18).",
+    "Atualiza por cima, sem perder nada."
+   ]
+  },
   {
    "v": "0.23",
    "data": "24/12/2026",

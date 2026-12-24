@@ -589,7 +589,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.67 · 24/12';
+var VERSAO_PAINEL='etapa 8.69 · 24/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -935,7 +935,7 @@ function tick(){try{buscaSugPosto();mostraSugMapa();if(tab==='inicio')atualizaEt
  });
 }
 get(BASE+'/v3/ajustes',function(a){if(a)AJ=a;render();dirApp();});
-carregaDono();
+carregaDono();carregaPerfis();
 
 /* ---------- toques ---------- */
 function alvo(e,attr){var el=e.target;while(el&&el!==document){if(el.getAttribute&&el.getAttribute(attr)!==null)return el;el=el.parentNode;}return null;}
@@ -1590,7 +1590,15 @@ var INP='width:100%;box-sizing:border-box;height:56px;border-radius:12px;border:
 /* ----- Perfis: celular por Bluetooth dispensa o PIN; manobrista não tem PIN ----- */
 function perfis(){var P=lerLSg('perfis',null);if(!P||!P.length){P=[{id:'p1',nome:'Dono',mac:'',pin:''}];salvaLSg('perfis',P);}return P;}
 function lerLSg(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v===null?d:v;}catch(e){return d;}}
-function salvaLSg(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function salvaLSg(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}if(k==='perfis')enviaPerfis();}
+/* perfis guardados no servidor: reinstalou a central e conectou, eles voltam. Só envia depois da 1ª leitura, para uma central nova não apagar os do servidor. */
+var PF_SYNC=0,PF_T=null;
+function enviaPerfis(){if(!PF_SYNC)return;clearTimeout(PF_T);PF_T=setTimeout(function(){var P=lerLSg('perfis',null);if(P&&P.length)post(BASE+'/v3/perfis',{perfis:P},function(){});},800);}
+function carregaPerfis(){get(BASE+'/v3/perfis',function(r){if(!r||!r.perfis)return;var loc=lerLSg('perfis',null);
+ if(r.perfis.length){if(JSON.stringify(loc)!==JSON.stringify(r.perfis)){try{localStorage.setItem('perfis',JSON.stringify(r.perfis));}catch(e){}
+   if(PERFIL!=='manob'&&PERFIL!=='conv'&&!r.perfis.some(function(x){return x.id===PERFIL;}))trocaPerfil(DONO);render();}
+   PF_SYNC=1;}
+ else{PF_SYNC=1;if(loc&&loc.length)enviaPerfis();}});}
 function perfilDe(id){var P=perfis();for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i];return null;}
 function btCon(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].conectado;return false;}
 function btNome(mac){for(var i=0;i<BT.length;i++)if(BT[i].mac===mac)return BT[i].nome;return 'celular';}
