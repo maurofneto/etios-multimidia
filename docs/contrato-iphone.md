@@ -92,8 +92,31 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 - Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
 - `acao` só pode ser `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` ou `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `combustivel`, `direcao`, `viagens` ou `manutencao`. A primeira só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
 - Pedido de rota devolve `{"f": "destino", "texto": "Rua Exemplo, 100"}` ou `{"f": "destino", "fav": "casa"}` (`casa` ou `trab`). O app abre "Enviar destino" já preenchido, e só o toque da pessoa em "Enviar para a central" envia. O Bino nunca envia nem muda a rota.
-- Outro pedido que mexe na central (música, tema, voz, encerrar rota) recebe uma resposta dizendo que isso só funciona no carro. Nada é executado à distância.
-- Nesta versão, agenda e outros dados pessoais ficam fora das respostas no celular.
+- O Bino do celular faz tudo o que faz na central. A tabela abaixo diz como cada pedido vira ação no app.
+
+| Pedido | No app |
+| --- | --- |
+| Carro, tanque, autonomia, manutenção, gastos, viagens, direção, horas | Responde |
+| Internet | Responde com a fonte, dentro do mesmo limite diário da central |
+| Agenda | Responde só se o celular está ligado a um perfil com agenda, e só a dele. Permissão própria, desligada |
+| Ir para um lugar, Casa, Trabalho ou o próximo compromisso | `destino`: abre "Enviar destino" preenchido |
+| Postos | `{"f": "postos", "itens": [{"nome", "lat", "lon", "km"}]}`: lista, e cada item abre "Enviar destino" |
+| Abastecimento | `abastecimento`: abre o formulário preenchido |
+| Abrir tela | `abrir_tela`: abre a tela do app |
+| Música, voz do mapa, tema da central, encerrar rota | `{"f": "comando", "cmd": "...", "texto": "Pausar a música"}`: mostra um botão "Enviar para a central" |
+
+- Nada que mexe na central acontece sem o toque da pessoa.
+
+### Comandos para a central
+
+`POST /TOKEN/v3/comandos` com `{"pedido": "UUID", "cmd": "midia_alternar"}`. Permissão própria por celular, desligada.
+
+- `cmd` só pode ser `midia_alternar`, `midia_proxima`, `midia_anterior`, `voz_normal`, `voz_menos`, `voz_alertas`, `voz_mudo`, `tema_claro`, `tema_escuro`, `tema_auto` ou `cancelar_rota`.
+- Vale 30 segundos. Se a central não estiver ligada e com internet, responde `409` com `{"erro": "central desligada"}`, e o comando é descartado, nunca guardado para depois.
+- Resposta `200` com `{"id": "c1", "estado": "aguardando"}`. `GET /TOKEN/v3/comandos/c1` devolve `aguardando`, `feito`, `recusado` ou `vencido`.
+- `cancelar_rota` não encerra direto: a central pergunta "Encerrar a rota?" a quem está no carro.
+- A central mostra por alguns segundos o que mudou e de qual celular veio.
+- `400` comando desconhecido, `403` sem permissão, `404` acesso inválido, `429` depois de 30 por hora.
 
 ### Apple Watch
 
