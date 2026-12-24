@@ -10,7 +10,11 @@ final class ModeloDaConversa {
         enum Resultado: Equatable { case esperando, veio(RespostaDoBino), problema(String) }
 
         let id = UUID()
-        let pergunta: String
+        var pergunta: String
+        /// Pergunta falada tem resposta falada.
+        var falada = false
+        /// Só na memória e só até o servidor responder.
+        var audio: Data?
         var resultado = Resultado.esperando
         var comando = EnvioDeComando.parado
     }
@@ -58,10 +62,19 @@ final class ModeloDaConversa {
 
     /// Devolve a ação para a tela abrir. Uma pergunta por vez.
     @discardableResult
-    func perguntar(_ texto: String) async -> AcaoDoBino? {
+    func perguntar(_ texto: String, falada: Bool = false) async -> AcaoDoBino? {
         let limpo = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(PerguntaAoBino.limite))
         guard !limpo.isEmpty, !pensando, !encerrado else { return nil }
-        let fala = Fala(pergunta: limpo)
+        return await perguntar(Fala(pergunta: limpo, falada: falada))
+    }
+
+    @discardableResult
+    func perguntar(audio: Data) async -> AcaoDoBino? {
+        guard !pensando, !encerrado else { return nil }
+        return await perguntar(Fala(pergunta: "Pergunta falada", falada: true, audio: audio))
+    }
+
+    private func perguntar(_ fala: Fala) async -> AcaoDoBino? {
         falas.append(fala)
         // A IA dorme quando fica parada: confere se vai precisar acordar.
         Task { await self.atualizar() }
@@ -72,13 +85,17 @@ final class ModeloDaConversa {
     func perguntarDeNovo(_ fala: Fala) async -> AcaoDoBino? {
         guard !pensando else { return nil }
         falas.removeAll { $0.id == fala.id }
-        return await perguntar(fala.pergunta)
+        return await perguntar(Fala(pergunta: fala.pergunta, falada: fala.falada, audio: fala.audio))
     }
 
     private func responder(_ fala: Fala) async -> AcaoDoBino? {
         var resultado: Fala.Resultado
         do {
-            let r = try await envio.enviar(PerguntaAoBino(texto: fala.pergunta), para: .pergunta, como: RespostaDoBino.self)
+            let r = if let audio = fala.audio {
+                try await envio.enviar(audio: audio, para: .pergunta, como: RespostaDoBino.self)
+            } else {
+                try await envio.enviar(PerguntaAoBino(texto: fala.pergunta), para: .pergunta, como: RespostaDoBino.self)
+            }
             resultado = r.erro.map { .problema($0) } ?? .veio(r)
             if r.fonte == "ia" { situacao?.ia_pronta = true }
         } catch {
@@ -88,6 +105,10 @@ final class ModeloDaConversa {
         }
         guard !encerrado, let i = falas.firstIndex(where: { $0.id == fala.id }) else { return nil }
         falas[i].resultado = resultado
+        if case .veio(let r) = resultado {
+            falas[i].audio = nil
+            if fala.audio != nil, let ouvido = r.texto { falas[i].pergunta = ouvido }
+        }
         if case .veio(let r) = resultado { return r.acao }
         return nil
     }

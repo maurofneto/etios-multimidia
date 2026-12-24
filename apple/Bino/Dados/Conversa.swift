@@ -3,6 +3,8 @@ import Foundation
 /// As respostas das rotas do Bino (docs/contrato-iphone.md) são lidas só aqui.
 struct SituacaoDoBino: Decodable, Equatable, Sendable {
     var pode_perguntar: Bool?
+    /// O servidor consegue ouvir uma pergunta gravada.
+    var voz: Bool?
     var ia: Bool?
     /// Falso: a primeira resposta da IA demora uns 12 s.
     var ia_pronta: Bool?
@@ -18,6 +20,8 @@ struct PerguntaAoBino: Encodable, Equatable, Sendable {
 
 struct RespostaDoBino: Decodable, Equatable, Sendable {
     var resposta: String
+    /// O que o servidor entendeu da pergunta gravada.
+    var texto: String?
     /// "regra", "ferramenta", "ia" ou "internet".
     var fonte: String?
     var site: String?
@@ -25,24 +29,34 @@ struct RespostaDoBino: Decodable, Equatable, Sendable {
     /// O servidor respondeu que não deu, com um texto pronto.
     var erro: String?
 
+    /// Nome da ferramenta para a pessoa. A IA sozinha não é ferramenta.
+    var ferramenta: String? {
+        switch fonte {
+        case "internet": "Internet"
+        case "regra", "ferramenta": "Central"
+        default: nil
+        }
+    }
+
     var podeErrar: Bool { fonte == "ia" || fonte == "internet" }
 
-    private enum Chave: String, CodingKey { case ok, erro, resposta, fonte, site, acao }
+    private enum Chave: String, CodingKey { case ok, erro, texto, resposta, fonte, site, acao }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Chave.self)
-        func texto(_ chave: Chave, ate limite: Int) -> String? {
+        func ler(_ chave: Chave, ate limite: Int) -> String? {
             let t = (try? c.decode(String.self, forKey: chave))?.trimmingCharacters(in: .whitespacesAndNewlines)
             return t.flatMap { $0.isEmpty ? nil : String($0.prefix(limite)) }
         }
-        fonte = texto(.fonte, ate: 20)
+        fonte = ler(.fonte, ate: 20)
+        texto = ler(.texto, ate: PerguntaAoBino.limite)
         guard try c.decode(Bool.self, forKey: .ok) else {
             resposta = ""
-            erro = texto(.erro, ate: 300) ?? "O Bino não conseguiu responder agora."
+            erro = ler(.erro, ate: 300) ?? "O Bino não conseguiu responder agora."
             return
         }
-        resposta = texto(.resposta, ate: 4000) ?? ""
-        site = texto(.site, ate: 200)
+        resposta = ler(.resposta, ate: 4000) ?? ""
+        site = ler(.site, ate: 200)
         // Ação desconhecida ou incompleta é ignorada, sem perder a resposta.
         acao = try? c.decode(AcaoDoBino.self, forKey: .acao)
     }

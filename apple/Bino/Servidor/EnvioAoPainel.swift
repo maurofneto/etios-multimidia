@@ -39,12 +39,21 @@ struct EnvioAoPainel: Sendable {
 
     /// Só conta como recebido se a resposta tiver o formato combinado.
     func enviar<T: Decodable>(_ corpo: some Encodable, para rota: RotaDeEnvio, como tipo: T.Type) async throws -> T {
+        try await enviar(JSONEncoder().encode(corpo), formato: "application/json", para: rota, como: tipo)
+    }
+
+    /// Pergunta gravada. O servidor transcreve e não guarda.
+    func enviar<T: Decodable>(audio: Data, para rota: RotaDeEnvio, como tipo: T.Type) async throws -> T {
+        try await enviar(audio, formato: "audio/mp4", para: rota, como: tipo)
+    }
+
+    private func enviar<T: Decodable>(_ corpo: Data, formato: String, para rota: RotaDeEnvio, como tipo: T.Type) async throws -> T {
         guard let url = endereco.url(de: rota) else { throw ErroDoEnvio.semResposta(.respostaInvalida) }
         var pedido = URLRequest(url: url)
         pedido.httpMethod = "POST"
-        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        pedido.setValue(formato, forHTTPHeaderField: "Content-Type")
         pedido.setValue("application/json", forHTTPHeaderField: "Accept")
-        pedido.httpBody = try JSONEncoder().encode(corpo)
+        pedido.httpBody = corpo
 
         let dados: Data, resposta: URLResponse
         do {
@@ -63,6 +72,7 @@ struct EnvioAoPainel: Sendable {
         case 403: throw ErroDoEnvio.semPermissao
         case 401, 404: throw ErroDoEnvio.semAcesso
         case 409: throw ErroDoEnvio.centralDesligada
+        case 413: throw ErroDoEnvio.dados("áudio grande demais")
         case 429: throw ErroDoEnvio.muitos
         default: throw ErroDoEnvio.semResposta(.foraDoAr)
         }

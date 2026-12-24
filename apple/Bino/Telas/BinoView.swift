@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Conversa por texto. As ações do Bino só abrem telas preenchidas: salvar e enviar são sempre da pessoa.
+/// Conversa por texto ou voz. As ações do Bino só abrem telas preenchidas: salvar e enviar são sempre da pessoa.
 struct BinoView: View {
     let modelo: ModeloDoInicio
     let conversa: ModeloDaConversa
@@ -8,6 +8,8 @@ struct BinoView: View {
     @Environment(\.scenePhase) private var fase
     @State private var texto = ""
     @State private var aberta: Aberta?
+    @State private var voz = OuvinteDeVoz()
+    @State private var locutor = Locutor()
     @FocusState private var digitando: Bool
 
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
@@ -61,6 +63,8 @@ struct BinoView: View {
         }
         .tint(Tema.acao)
         .task(id: fase) { if fase == .active { await conversa.atualizar() } }
+        .onChange(of: fase) { _, nova in if nova == .background { calar() } }
+        .onDisappear { calar() }
     }
 
     @ViewBuilder private var conteudo: some View {
@@ -107,6 +111,46 @@ struct BinoView: View {
     }
 
     private var campo: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let problema = voz.problema { Text(problema).font(.footnote).foregroundStyle(Tema.perigo) }
+            if locutor.falando {
+                Button { locutor.parar() } label: { EstadoDoBino(texto: "Respondendo. Toque para parar", simbolo: "speaker.wave.2.fill") }
+                    .buttonStyle(.plain)
+            }
+            if voz.ouvindo { escuta } else { escrita }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Tema.fundo)
+    }
+
+    private var escuta: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            Button("Cancelar") { voz.cancelar() }.frame(minHeight: 44).foregroundStyle(Tema.acao)
+            VStack(alignment: .leading, spacing: 4) {
+                EstadoDoBino(texto: "Ouvindo", simbolo: "waveform")
+                if voz.modo == .gravando {
+                    Text("A gravação vai só ao servidor do carro.").font(.footnote).foregroundStyle(Tema.secundario)
+                } else {
+                    Text(verbatim: voz.texto.isEmpty ? "Pode falar." : voz.texto)
+                        .foregroundStyle(voz.texto.isEmpty ? Tema.secundario : Tema.texto)
+                }
+            }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Tema.cartao, in: .rect(cornerRadius: 22))
+            Button { voz.terminar() } label: {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(Tema.acao)
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Parar de ouvir e perguntar")
+        }
+    }
+
+    private var escrita: some View {
         HStack(alignment: .bottom, spacing: 10) {
             TextField("Pergunte ao Bino", text: $texto, axis: .vertical)
                 .lineLimit(1...4)
@@ -124,20 +168,31 @@ struct BinoView: View {
                         texto = String(novo.prefix(PerguntaAoBino.limite))
                     }
                 }
-            Button(action: enviar) {
-                Image(systemName: "arrow.up.circle.fill")
+            Button { if texto.isEmpty { ouvir() } else { enviar() } } label: {
+                Image(systemName: texto.isEmpty ? "mic.circle.fill" : "arrow.up.circle.fill")
                     .font(.largeTitle)
-                    .foregroundStyle(podeEnviar ? Tema.acao : Tema.secundario)
+                    .foregroundStyle(podeTocar ? Tema.acao : Tema.secundario)
                     .frame(minWidth: 44, minHeight: 44)
             }
-            .disabled(!podeEnviar)
-            .accessibilityLabel("Perguntar")
+            .disabled(!podeTocar)
+            .accessibilityLabel(texto.isEmpty ? "Perguntar por voz" : "Perguntar")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Tema.fundo)
     }
 
+    private func ouvir() {
+        digitando = false
+        locutor.parar()
+        Task {
+            await voz.ouvir(servidorOuve: conversa.situacao?.voz == true) { ouvido in
+                switch ouvido {
+                case .texto(let t): perguntar(t, falada: true)
+                case .audio(let a): Task { await seguir(await conversa.perguntar(audio: a)) }
+                }
+            }
+        }
+    }
+
+    private var podeTocar: Bool { texto.isEmpty ? !conversa.pensando : podeEnviar }
     private var podeEnviar: Bool { !conversa.pensando && !texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func enviar() {
@@ -147,16 +202,29 @@ struct BinoView: View {
         perguntar(pergunta)
     }
 
-    private func perguntar(_ pergunta: String) {
+    private func calar() {
+        voz.cancelar()
+        locutor.parar()
+    }
+
+    private func perguntar(_ pergunta: String, falada: Bool = false) {
         digitando = false
-        Task { await seguir(await conversa.perguntar(pergunta)) }
+        voz.problema = nil
+        locutor.parar()
+        Task { await seguir(await conversa.perguntar(pergunta, falada: falada)) }
     }
 
     private func seguir(_ acao: AcaoDoBino?) async {
-        switch conversa.falas.last?.resultado {
-        case .veio(let r): AccessibilityNotification.Announcement(r.resposta).post()
-        case .problema(let p): AccessibilityNotification.Announcement(p).post()
-        case .esperando, nil: break
+        let texto: String? = switch conversa.falas.last?.resultado {
+        case .veio(let r): r.resposta
+        case .problema(let p): p
+        case .esperando, nil: nil
+        }
+        // Com o VoiceOver ligado, só ele fala.
+        if let texto, conversa.falas.last?.falada == true, !UIAccessibility.isVoiceOverRunning, fase == .active {
+            locutor.falar(texto)
+        } else if let texto {
+            AccessibilityNotification.Announcement(texto).post()
         }
         if let acao { await abrir(acao, pelaPessoa: false) }
     }
@@ -210,14 +278,13 @@ private struct FalaView: View {
     @ViewBuilder private var resultado: some View {
         switch fala.resultado {
         case .esperando:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text(acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando").foregroundStyle(Tema.secundario)
-            }
-            .accessibilityElement(children: .combine)
+            EstadoDoBino(texto: acordando ? "Acordando o Bino. Leva uns 12 segundos." : "Pensando", simbolo: "sparkles")
         case .veio(let r):
             // Texto puro: o que vem do servidor não vira link nem formatação.
             Text(verbatim: r.resposta.isEmpty ? "Pronto." : r.resposta).textSelection(.enabled)
+            if let ferramenta = r.ferramenta {
+                Text("Usou: \(ferramenta)").font(.footnote).foregroundStyle(Tema.secundario)
+            }
             if let site = r.site { Text(verbatim: "Fonte: \(site)").font(.footnote).foregroundStyle(Tema.secundario) }
             if r.podeErrar {
                 Text("O Bino pode errar. Confira o que for importante.").font(.footnote).foregroundStyle(Tema.secundario)
@@ -231,6 +298,22 @@ private struct FalaView: View {
             Label(mensagem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo)
             if let repetir { Button("Perguntar de novo", action: repetir).buttonStyle(.bordered).foregroundStyle(Tema.acao) }
         }
+    }
+}
+
+/// Ouvindo, pensando ou respondendo.
+private struct EstadoDoBino: View {
+    let texto: String
+    let simbolo: String
+    @Environment(\.accessibilityReduceMotion) private var semMovimento
+
+    var body: some View {
+        Label(texto, systemImage: simbolo)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Tema.acao)
+            .symbolEffect(.variableColor.iterative, isActive: !semMovimento)
+            .frame(minHeight: 28)
+            .contentShape(.rect)
     }
 }
 

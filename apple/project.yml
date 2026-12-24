@@ -27,6 +27,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Bino
         INFOPLIST_KEY_NSCameraUsageDescription: A câmera lê o QR Code do painel para conectar o app ao carro. Nenhuma imagem é guardada.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: O microfone ouve a pergunta que você faz ao Bino.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Transforma sua pergunta falada em texto, no próprio iPhone, para o Bino responder.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1"

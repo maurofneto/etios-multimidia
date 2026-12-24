@@ -13,6 +13,7 @@
 		0C169C90426503DBDD5D58E0 /* ReceptorDoIPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B125055EA6A3804DAEE76C /* ReceptorDoIPhone.swift */; };
 		0E7F47D1DF70ABEEF21DCDE3 /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8BD7AA5638E93F2B8452EA /* Tema.swift */; };
 		16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */; };
+		1D5707DE3A2212D5031ABF3D /* OuvinteDeVoz.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A52D9880797B6A57A94708 /* OuvinteDeVoz.swift */; };
 		1E099A76C0C6C79F224ABF91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A4F78CEB04B5510B304A2D73 /* Assets.xcassets */; };
 		1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */; };
 		25DD308744EAF481132B2430 /* ClienteDeComandos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154B595BD275F6548872A4AA /* ClienteDeComandos.swift */; };
@@ -33,6 +34,7 @@
 		8BCFCDD00183A40449AF2A7D /* BinoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9913A0FBEE09519DE2EC2426 /* BinoTests.swift */; };
 		94FDA2A0757BD0AFDEE628EC /* ModeloDaConversa.swift in Sources */ = {isa = PBXBuildFile; fileRef = 072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */; };
 		A904D20B9935E86E5B08459E /* AbastecimentoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8224042952DDDA3A6B32F2 /* AbastecimentoView.swift */; };
+		AAE6D175393CC3959BF4E2C2 /* Locutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039485245EDAA91579852C20 /* Locutor.swift */; };
 		ADC7E5FD062A5D0AD00DA58B /* ModeloDeAbastecimentos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */; };
 		B0FE1546330A65962B168422 /* Respostas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231B20B69078823B71A54985 /* Respostas.swift */; };
 		B4D9DF6C7F67EFDFB9B30337 /* ModeloDeDestinos.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69090587CFD7E6758C8A6A8 /* ModeloDeDestinos.swift */; };
@@ -86,6 +88,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		039485245EDAA91579852C20 /* Locutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Locutor.swift; sourceTree = "<group>"; };
 		072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDaConversa.swift; sourceTree = "<group>"; };
 		154B595BD275F6548872A4AA /* ClienteDeComandos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDeComandos.swift; sourceTree = "<group>"; };
 		157020A918DCD647E714DC82 /* BinoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoApp.swift; sourceTree = "<group>"; };
@@ -103,6 +106,7 @@
 		6B8224042952DDDA3A6B32F2 /* AbastecimentoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AbastecimentoView.swift; sourceTree = "<group>"; };
 		6B8BD7AA5638E93F2B8452EA /* Tema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tema.swift; sourceTree = "<group>"; };
 		769DC98FA1EEE3C24338B4D5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		77A52D9880797B6A57A94708 /* OuvinteDeVoz.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OuvinteDeVoz.swift; sourceTree = "<group>"; };
 		784357A67D84AE10F0229584 /* ModeloDoInicio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDoInicio.swift; sourceTree = "<group>"; };
 		79D0CA21BE6F7EF790BAF25B /* EnvioAoWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvioAoWatch.swift; sourceTree = "<group>"; };
 		7E1CF3F1FC2D088EA1E92E47 /* BinoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BinoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -186,10 +190,12 @@
 			children = (
 				A4F78CEB04B5510B304A2D73 /* Assets.xcassets */,
 				157020A918DCD647E714DC82 /* BinoApp.swift */,
+				039485245EDAA91579852C20 /* Locutor.swift */,
 				072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */,
 				685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */,
 				B69090587CFD7E6758C8A6A8 /* ModeloDeDestinos.swift */,
 				784357A67D84AE10F0229584 /* ModeloDoInicio.swift */,
+				77A52D9880797B6A57A94708 /* OuvinteDeVoz.swift */,
 				323AA0C445365064C0463AF1 /* Dados */,
 				CABF80412D8E5EB4FB9B2856 /* Relogio */,
 				6354A5031DAAF6D5E799F96B /* Servidor */,
@@ -434,10 +440,12 @@
 				16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */,
 				46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */,
 				1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */,
+				AAE6D175393CC3959BF4E2C2 /* Locutor.swift in Sources */,
 				94FDA2A0757BD0AFDEE628EC /* ModeloDaConversa.swift in Sources */,
 				ADC7E5FD062A5D0AD00DA58B /* ModeloDeAbastecimentos.swift in Sources */,
 				B4D9DF6C7F67EFDFB9B30337 /* ModeloDeDestinos.swift in Sources */,
 				E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */,
+				1D5707DE3A2212D5031ABF3D /* OuvinteDeVoz.swift in Sources */,
 				0BD6D2D8FBDBB00AE34BD43B /* RaizView.swift in Sources */,
 				B0FE1546330A65962B168422 /* Respostas.swift in Sources */,
 				5D97B33F318515CA8E8E4540 /* ResumoParaWatch.swift in Sources */,
@@ -473,6 +481,8 @@
 				INFOPLIST_FILE = "Suporte/Release-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Bino;
 				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR Code do painel para conectar o app ao carro. Nenhuma imagem é guardada.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "O microfone ouve a pergunta que você faz ao Bino.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transforma sua pergunta falada em texto, no próprio iPhone, para o Bino responder.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -681,6 +691,8 @@
 				INFOPLIST_FILE = "Suporte/Debug-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Bino;
 				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR Code do painel para conectar o app ao carro. Nenhuma imagem é guardada.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "O microfone ouve a pergunta que você faz ao Bino.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transforma sua pergunta falada em texto, no próprio iPhone, para o Bino responder.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (

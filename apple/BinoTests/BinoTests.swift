@@ -938,6 +938,46 @@ final class ConversaTests: XCTestCase {
 }
 
 @MainActor
+final class PerguntaFaladaTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    nonisolated(unsafe) private var formatos: [String] = []
+
+    private func modelo(_ posts: [Result<(Int, String), URLError>]) -> ModeloDaConversa {
+        nonisolated(unsafe) var fila = posts
+        formatos = []
+        ServidorFalso.responder = { r in
+            if r.httpMethod == "POST" { self.formatos.append(r.value(forHTTPHeaderField: "Content-Type") ?? "") }
+            return r.httpMethod == "POST" ? fila.removeFirst() : .success((200, #"{"pode_perguntar":true,"voz":true}"#))
+        }
+        return ModeloDaConversa(endereco: endereco, configuracao: ServidorFalso.configuracao)
+    }
+
+    func testAudioVaiNoFormatoDoContratoEMostraOQueFoiEntendido() async throws {
+        let m = modelo([.failure(URLError(.timedOut)), .success((200, #"{"ok":true,"texto":"Preciso abastecer?","resposta":"Não.","fonte":"regra"}"#))])
+        await m.perguntar(audio: Data([1, 2, 3]))
+        XCTAssertNotNil(m.falas[0].audio)
+        _ = await m.perguntarDeNovo(m.falas[0])
+        XCTAssertEqual(m.falas.count, 1)
+        XCTAssertEqual(m.falas[0].pergunta, "Preciso abastecer?")
+        XCTAssertTrue(m.falas[0].falada)
+        XCTAssertNil(m.falas[0].audio)
+        XCTAssertEqual(formatos, ["audio/mp4", "audio/mp4"])
+        guard case .veio(let r) = m.falas[0].resultado else { return XCTFail() }
+        XCTAssertEqual(r.ferramenta, "Central")
+    }
+
+    func testAudioGrandeDemaisEEscritaNaoFala() async {
+        let m = modelo([.success((413, "{}")), .success((200, #"{"ok":true,"resposta":"Oi","fonte":"ia"}"#))])
+        await m.perguntar(audio: Data([1]))
+        XCTAssertEqual(m.falas[0].resultado, .problema(ErroDoEnvio.dados("áudio grande demais").mensagemDaConversa))
+        await m.perguntar("oi")
+        XCTAssertFalse(m.falas[1].falada)
+        guard case .veio(let r) = m.falas[1].resultado else { return XCTFail() }
+        XCTAssertNil(r.ferramenta)
+    }
+}
+
+@MainActor
 final class ComandoTests: XCTestCase {
     private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
     nonisolated(unsafe) private var corpos: [[String: Any]] = []
