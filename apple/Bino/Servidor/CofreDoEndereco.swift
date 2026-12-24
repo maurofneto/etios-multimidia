@@ -10,7 +10,7 @@ protocol CofreDoEndereco: Sendable {
 
 /// Keychain só deste aparelho, sem iCloud.
 struct CofreNoKeychain: CofreDoEndereco {
-    var servico = "app.etios.painel"
+    var servico = "com.furigonetotecnologia.bino.painel"
 
     private var busca: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: servico, kSecAttrAccount: "endereco",

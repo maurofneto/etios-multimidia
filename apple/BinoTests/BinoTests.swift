@@ -1,5 +1,5 @@
 import XCTest
-@testable import EtiosApp
+@testable import Bino
 
 final class EnderecoTests: XCTestCase {
     func testAceitaVariacoes() throws {
@@ -275,7 +275,7 @@ final class ConexaoTests: XCTestCase {
     }
 
     func testKeychainDeVerdade() throws {
-        let k = CofreNoKeychain(servico: "app.etios.testes")
+        let k = CofreNoKeychain(servico: "com.furigonetotecnologia.bino.testes")
         try k.apagar()
         XCTAssertNil(try k.ler())
         let a = try EnderecoDoPainel(texto: texto), b = try EnderecoDoPainel(texto: texto + "4")

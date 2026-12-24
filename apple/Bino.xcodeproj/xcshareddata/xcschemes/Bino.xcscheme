@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "725812EE23B751400508FFC5"
-               BuildableName = "EtiosApp.app"
-               BlueprintName = "EtiosApp"
-               ReferencedContainer = "container:EtiosApp.xcodeproj">
+               BlueprintIdentifier = "FD15DB14258DBFA2A494C84C"
+               BuildableName = "Bino.app"
+               BlueprintName = "Bino"
+               ReferencedContainer = "container:Bino.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "725812EE23B751400508FFC5"
-            BuildableName = "EtiosApp.app"
-            BlueprintName = "EtiosApp"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "FD15DB14258DBFA2A494C84C"
+            BuildableName = "Bino.app"
+            BlueprintName = "Bino"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -44,10 +44,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "9FBE649CB90ED866F9F47E85"
-               BuildableName = "EtiosTests.xctest"
-               BlueprintName = "EtiosTests"
-               ReferencedContainer = "container:EtiosApp.xcodeproj">
+               BlueprintIdentifier = "026F0ACE67E35A4CB9E2F7A6"
+               BuildableName = "BinoTests.xctest"
+               BlueprintName = "BinoTests"
+               ReferencedContainer = "container:Bino.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,10 +68,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "725812EE23B751400508FFC5"
-            BuildableName = "EtiosApp.app"
-            BlueprintName = "EtiosApp"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "FD15DB14258DBFA2A494C84C"
+            BuildableName = "Bino.app"
+            BlueprintName = "Bino"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -85,10 +85,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "725812EE23B751400508FFC5"
-            BuildableName = "EtiosApp.app"
-            BlueprintName = "EtiosApp"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "FD15DB14258DBFA2A494C84C"
+            BuildableName = "Bino.app"
+            BlueprintName = "Bino"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

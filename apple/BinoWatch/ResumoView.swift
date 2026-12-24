@@ -17,7 +17,7 @@ struct ResumoView: View {
                             .font(.title2)
                             .foregroundStyle(Tema.acao)
                             .accessibilityHidden(true)
-                        Text("Abra o Etios no iPhone").font(.headline)
+                        Text("Abra o Bino no iPhone").font(.headline)
                         Text("Ligue o app ao carro para ver a autonomia aqui.")
                             .font(.footnote)
                             .foregroundStyle(Tema.secundario)

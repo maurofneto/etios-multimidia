@@ -120,7 +120,7 @@ private struct Cabecalho: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Etios")
+                Text("Bino")
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
                 Text(estado.textoDaSituacao(em: agora))
@@ -289,7 +289,7 @@ private extension EstadoDoCarro.Posicao {
     /// Esquema do próprio app Mapas: a coordenada não passa por site nenhum.
     var urlDoMapas: URL {
         let ponto = String(format: "%.6f,%.6f", locale: Locale(identifier: "en_US_POSIX"), latitude, longitude)
-        return URL(string: "maps://?ll=\(ponto)&q=Etios")!
+        return URL(string: "maps://?ll=\(ponto)&q=Carro")!
     }
 }
 

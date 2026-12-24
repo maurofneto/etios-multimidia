@@ -1,4 +1,4 @@
-# Apps de iPhone e Apple Watch
+# Bino para iPhone e Apple Watch
 
 App de iPhone (iOS 17+) e Apple Watch (watchOS 10+), em SwiftUI, para consultar o carro. O iPhone lê o painel da `central/` e só consulta: não envia nem altera nada no servidor.
 
@@ -18,7 +18,7 @@ O endereço contém o token e funciona como uma senha. Ele fica só no Keychain 
 
 ## Como lê o servidor
 
-- Só faz `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens` e `/v3/manutencao`. A lista fica em `RotaDoPainel`, em `EtiosApp/Servidor/EnderecoDoPainel.swift`.
+- Só faz `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens` e `/v3/manutencao`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
 - Com o app aberto, lê a última posição e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
@@ -26,13 +26,13 @@ O endereço contém o token e funciona como uma senha. Ele fica só no Keychain 
 
 ## Pastas
 
-- `EtiosApp/Servidor/`: endereço, Keychain, cliente e leitura das respostas.
-- `EtiosApp/Dados/`: modelos e dados de exemplo.
-- `EtiosApp/Telas/`: telas do iPhone.
-- `EtiosApp/Relogio/`: envio ao Watch.
-- `EtiosWatch/`: app do Watch, instalado junto com o do iPhone.
+- `Bino/Servidor/`: endereço, Keychain, cliente e leitura das respostas.
+- `Bino/Dados/`: modelos e dados de exemplo.
+- `Bino/Telas/`: telas do iPhone.
+- `Bino/Relogio/`: envio ao Watch.
+- `BinoWatch/`: app do Watch, instalado junto com o do iPhone.
 - `Compartilhado/`: cores, textos e o resumo usado pelos dois apps.
-- `EtiosTests/`: testes das respostas, do endereço e do cliente.
+- `BinoTests/`: testes das respostas, do endereço e do cliente.
 - `project.yml`: origem do projeto do Xcode. Depois de mudar esse arquivo ou criar arquivos novos, rode `xcodegen generate`.
 
 ## Testar com um servidor local
@@ -40,3 +40,5 @@ O endereço contém o token e funciona como uma senha. Ele fica só no Keychain 
 Rode `central/painel/app.py` com um `CARRO_TOKEN` inventado e um `CARRO_DB` numa pasta temporária. Na versão Debug, o app aceita `http` só para `localhost` e `127.0.0.1`. A versão Release aceita apenas `https`.
 
 Endereço do servidor, token e senha não devem entrar no código, nos testes nem nas capturas.
+
+Bino é um projeto da Furigo Neto Tecnologia.

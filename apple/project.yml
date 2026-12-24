@@ -1,4 +1,6 @@
-name: EtiosApp
+name: Bino
+attributes:
+  ORGANIZATIONNAME: Furigo Neto Tecnologia
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -10,17 +12,17 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  EtiosApp:
+  Bino:
     type: application
     platform: iOS
-    sources: [EtiosApp, Compartilhado]
+    sources: [Bino, Compartilhado]
     dependencies:
-      - target: EtiosWatch
+      - target: BinoWatch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.etios.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.furigonetotecnologia.bino
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Etios
+        INFOPLIST_KEY_CFBundleDisplayName: Bino
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1"
@@ -28,35 +30,35 @@ targets:
         # Libera http local só no Debug, para testar com um servidor neste Mac.
         Debug:
           INFOPLIST_FILE: Suporte/Debug-Info.plist
-  EtiosWatch:
+  BinoWatch:
     type: application
     platform: watchOS
-    sources: [EtiosWatch, Compartilhado]
+    sources: [BinoWatch, Compartilhado]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.etios.ios.watch
+        PRODUCT_BUNDLE_IDENTIFIER: com.furigonetotecnologia.bino.watch
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Etios
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.etios.ios
+        INFOPLIST_KEY_CFBundleDisplayName: Bino
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.furigonetotecnologia.bino
         TARGETED_DEVICE_FAMILY: "4"
-  EtiosTests:
+  BinoTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [EtiosTests]
+    sources: [BinoTests]
     dependencies:
-      - target: EtiosApp
+      - target: Bino
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.etios.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.furigonetotecnologia.bino.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  EtiosApp:
+  Bino:
     build:
       targets:
-        EtiosApp: all
+        Bino: all
     test:
-      targets: [EtiosTests]
-  EtiosWatch:
+      targets: [BinoTests]
+  BinoWatch:
     build:
       targets:
-        EtiosWatch: all
+        BinoWatch: all

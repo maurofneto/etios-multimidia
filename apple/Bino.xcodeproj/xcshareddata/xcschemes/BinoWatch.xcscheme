@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5E34917F5AD4F8CA4FAE2E98"
-               BuildableName = "EtiosWatch.app"
-               BlueprintName = "EtiosWatch"
-               ReferencedContainer = "container:EtiosApp.xcodeproj">
+               BlueprintIdentifier = "3F14E6F7A350E2CA51808FA5"
+               BuildableName = "BinoWatch.app"
+               BlueprintName = "BinoWatch"
+               ReferencedContainer = "container:Bino.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "5E34917F5AD4F8CA4FAE2E98"
-            BuildableName = "EtiosWatch.app"
-            BlueprintName = "EtiosWatch"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "3F14E6F7A350E2CA51808FA5"
+            BuildableName = "BinoWatch.app"
+            BlueprintName = "BinoWatch"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -55,10 +55,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "5E34917F5AD4F8CA4FAE2E98"
-            BuildableName = "EtiosWatch.app"
-            BlueprintName = "EtiosWatch"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "3F14E6F7A350E2CA51808FA5"
+            BuildableName = "BinoWatch.app"
+            BlueprintName = "BinoWatch"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,10 +72,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "5E34917F5AD4F8CA4FAE2E98"
-            BuildableName = "EtiosWatch.app"
-            BlueprintName = "EtiosWatch"
-            ReferencedContainer = "container:EtiosApp.xcodeproj">
+            BlueprintIdentifier = "3F14E6F7A350E2CA51808FA5"
+            BuildableName = "BinoWatch.app"
+            BlueprintName = "BinoWatch"
+            ReferencedContainer = "container:Bino.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

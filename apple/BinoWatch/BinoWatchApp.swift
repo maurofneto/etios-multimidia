@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct EtiosWatchApp: App {
+struct BinoWatchApp: App {
     @State private var receptor = ReceptorDoIPhone()
 
     var body: some Scene {
