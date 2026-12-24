@@ -210,7 +210,7 @@ Cada perfil vê só os próprios dados, na central, no iPhone, no Watch e no Bin
 | Onde o carro está parado | Dono, e o perfil que estacionou por último, com a permissão de localização |
 | Celulares, chaves, IA e ajustes do servidor | Só o Dono administra |
 
-- **Dono:** um só, guardado no servidor pelo id do perfil, não fixo em `p1`. Começa como o primeiro perfil criado. Passar para outro perfil pede o PIN do Dono atual e confirmação, com o carro parado.
+- **Dono:** um só, guardado no servidor pelo id do perfil, não fixo em `p1`. Começa como o primeiro perfil criado. Passar para outro perfil é feito no painel, com o PIN do Dono atual (conferido só no painel, o servidor não conhece PINs) e confirmação. O servidor exige o carro parado e guarda o histórico. Na troca, celulares sem perfil ficam com o Dono antigo.
 - **Viagens:** cada uma pertence ao perfil em uso na central durante o trajeto (`perfil_id` do resumo da central, ligado a `/v3/viagens` pelo horário). Se o perfil mudar no meio, vale o que dirigiu mais tempo.
 - **Dados antigos ou sem perfil:** ficam com o Dono, marcados como "sem motorista". Viagens de Manobrista e Convidado aparecem para o Dono só com data e km, sem trajeto.
 - **Abastecimentos:** o litro e o preço continuam valendo para o tanque do carro. O gasto pertence a quem registrou; o detectado, a quem dirigia. Cada resumo por mês soma só o próprio gasto e os próprios km.
