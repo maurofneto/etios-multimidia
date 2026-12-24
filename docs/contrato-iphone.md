@@ -188,7 +188,7 @@ Ganha `"ia": {"disponivel": true, "motivo": null, "restantes_hoje": 97}`. `motiv
 
 Ferramentas que são do servidor, chamadas pelo iPhone quando a IA pede.
 
-- `{"nome": "carro_consultar", "entrada": {"assunto": "combustivel"}}`, com `assunto` em `combustivel`, `manutencao`, `viagens`, `gastos`, `direcao`, `local` ou `geral`. Só leitura, com as mesmas permissões de cada dado e com a idade da leitura.
+- `{"nome": "carro_consultar", "entrada": {"assunto": "combustivel"}}`, com `assunto` em `combustivel`, `manutencao`, `viagens`, `gastos`, `direcao` ou `geral`. Só leitura, com as mesmas permissões de cada dado e com a idade da leitura. Nunca devolve localização, endereço, nome de pessoa ou token: "onde estacionei" é resolvido no app, sem a IA.
 - `{"nome": "internet_pesquisar", "entrada": {"busca": "..."}}`. Usa o limite diário que já existe e devolve trechos com `titulo` e `site`.
 - Resposta: `{"ok": true, "resultado": {...}}` ou `{"ok": false, "erro": "..."}`.
 
