@@ -27,6 +27,13 @@ struct DirecaoView: View {
             if dados.viagens.isEmpty {
                 ContentUnavailableView("Nenhuma viagem ainda", systemImage: "steeringwheel", description: Text("As próximas viagens aparecem aqui."))
             } else {
+                if let ultima = dados.viagens.first {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ultima.resumo).font(.title2.weight(.semibold))
+                        Text("Na última viagem, \(ultima.quando)").foregroundStyle(Tema.secundario)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
                 if !dados.semana.isEmpty {
                     Bloco(titulo: soMeus ? "Sua semana" : "Esta semana") {
                         ForEach(Array(dados.semana.enumerated()), id: \.offset) { SemanaView(semana: $0.element, eu: eu) }
@@ -38,6 +45,7 @@ struct DirecaoView: View {
                         if v.id != dados.viagens.last?.id { Divider() }
                     }
                 }
+                if soMeus { Text("O painel mostra a este iPhone só as suas viagens.").font(.footnote).foregroundStyle(Tema.secundario) }
             }
         } else if modelo.erro == nil {
             ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
@@ -53,9 +61,6 @@ private struct SemanaView: View {
         var l: [String] = []
         let viagens = Int(semana.viagens ?? 0)
         l.append("\(viagens) \(viagens == 1 ? "viagem" : "viagens")\(semana.km.map { ", \(Textos.numero($0, casas: 1)) km" } ?? "")")
-        if let f = semana.freadas_100km, let a = semana.arrancadas_100km {
-            l.append("A cada 100 km: \(Textos.numero(f, casas: 1)) freadas e \(Textos.numero(a, casas: 1)) arrancadas fortes")
-        }
         if let k = semana.kml { l.append("Média de \(Textos.numero(k, casas: 1)) km/l") }
         if let p = semana.parado_ligado_s, p >= 60 { l.append("Parado com o motor ligado por \(Direcao.Viagem.tempo(p))") }
         return l
@@ -65,9 +70,25 @@ private struct SemanaView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let quem = Direcao.Viagem.quem(semana.motorista, menos: eu) { Text(verbatim: quem).fontWeight(.semibold) }
             ForEach(linhas, id: \.self) { Text($0).font(.subheadline).foregroundStyle(Tema.secundario) }
+            if let f = semana.freadas_100km, let a = semana.arrancadas_100km {
+                Text("A cada 100 km").font(.subheadline.weight(.semibold)).padding(.top, 8)
+                barra("Freadas fortes", f, de: max(f, a, 10))
+                barra("Arrancadas fortes", a, de: max(f, a, 10))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension SemanaView {
+    func barra(_ nome: String, _ valor: Double, de maior: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent(nome, value: Textos.numero(valor, casas: 1)).font(.subheadline)
+            Capsule().fill(Tema.trilho).frame(height: 6).overlay {
+                GeometryReader { g in Capsule().fill(Tema.texto).frame(width: g.size.width * min(1, max(0, valor / maior))) }
+            }
+        }
     }
 }
 
@@ -153,6 +174,6 @@ private extension Direcao.Viagem {
     var quando: String { "\(Textos.dia(Date(timeIntervalSince1970: inicio))), \(Self.hora(inicio))" }
 
     static func hora(_ t: Double) -> String {
-        Date(timeIntervalSince1970: t).formatted(Date.FormatStyle(locale: Locale(identifier: "pt_BR")).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        Textos.hora(Date(timeIntervalSince1970: t))
     }
 }

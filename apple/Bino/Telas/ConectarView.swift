@@ -44,6 +44,7 @@ struct ConectarView: View {
             }
         }
         .tint(Tema.acao)
+        .preferredColorScheme(.dark)
         .interactiveDismissDisabled(modelo.ligando)
         .task { await abrirCamera() }
         // O campo perde o foco enquanto conecta; depois de um erro, o teclado volta.
@@ -53,7 +54,9 @@ struct ConectarView: View {
     // MARK: Passos
 
     @ViewBuilder private var leitor: some View {
-        Text("No painel do carro, abra Ajustes > Conexões > Ligar celular e aponte a câmera para o QR Code.")
+        Text("Aponte para a tela do carro").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        Text("No painel, abra Ajustes > Conexões > Ligar celular e aponte a câmera para o QR Code.")
+            .foregroundStyle(Tema.secundario)
             .multilineTextAlignment(.center)
         aviso
         Group {
@@ -62,7 +65,7 @@ struct ConectarView: View {
             } else if lendo {
                 camera
             } else {
-                Button("Ler de novo") { problema = nil; lendo = true }.buttonStyle(.bordered)
+                Button("Ler de novo") { problema = nil; lendo = true }.buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 320)
@@ -70,9 +73,9 @@ struct ConectarView: View {
         .clipShape(.rect(cornerRadius: 20))
         if podeDigitar {
             Button { mudar(para: .codigo) } label: {
-                Text("Digitar código").frame(maxWidth: .infinity, minHeight: 34)
+                Text("Digitar os 6 números").frame(maxWidth: .infinity, minHeight: 34)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bordered).buttonBorderShape(.capsule)
             .controlSize(.large)
             .disabled(modelo.ligando)
         }
@@ -114,8 +117,9 @@ struct ConectarView: View {
     }
 
     @ViewBuilder private var nomear: some View {
-        Text("Dê um nome para o carro")
-            .font(.title2.bold())
+        CarroView(estado: EstadoDoCarro())
+        Text("Que nome ele tem?")
+            .font(.title2.weight(.semibold))
             .multilineTextAlignment(.center)
             .accessibilityAddTraits(.isHeader)
         TextField("Nome do carro", text: $nome)
@@ -124,7 +128,7 @@ struct ConectarView: View {
             .background(Tema.cartao, in: .rect(cornerRadius: 14))
             .submitLabel(.done)
             .onSubmit(salvarNome)
-        BotaoPrincipal(titulo: "Salvar", acao: salvarNome)
+        BotaoPrincipal(titulo: "Começar", acao: salvarNome)
         Button("Pular") { fechar() }.foregroundStyle(Tema.acao).frame(minHeight: 44)
         Text("O nome fica neste iPhone e no Apple Watch. Dá para mudar depois em Ajustes.")
             .font(.footnote)
@@ -140,13 +144,13 @@ struct ConectarView: View {
         }
         if modelo.temPendente {
             Button("Testar de novo") { ligar { try await modelo.testarPendente() } }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bordered).buttonBorderShape(.capsule)
                 .disabled(modelo.ligando)
         }
     }
 
     private var botaoDosAjustes: some View {
-        Button("Abrir Ajustes") { URL(string: UIApplication.openSettingsURLString).map { abrir($0) } }.buttonStyle(.bordered)
+        Button("Abrir Ajustes") { URL(string: UIApplication.openSettingsURLString).map { abrir($0) } }.buttonStyle(.bordered).buttonBorderShape(.capsule)
     }
 
     // MARK: Ações

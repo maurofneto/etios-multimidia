@@ -70,6 +70,7 @@ struct EnviarDestinoView: View {
                 }
             } else {
                 campoDeBusca
+                if !dados.favoritos.isEmpty { favoritos(dados.favoritos) }
                 if let resultados = modelo.resultados {
                     Bloco(titulo: "Resultados") {
                         if resultados.isEmpty {
@@ -78,15 +79,33 @@ struct EnviarDestinoView: View {
                         lista(resultados.map(AlvoDoDestino.lugar))
                     }
                 }
-                if !dados.favoritos.isEmpty {
-                    Bloco(titulo: "Salvos na central") { lista(dados.favoritos.map(AlvoDoDestino.favorito)) }
-                }
                 if let recentes = dados.recentes?.lugares, !recentes.isEmpty {
                     Bloco(titulo: "Recentes") { lista(recentes.map(AlvoDoDestino.lugar)) }
                 }
             }
         } else if modelo.erro == nil {
             ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
+        }
+    }
+
+    /// Salvos na central, a um toque.
+    private func favoritos(_ salvos: [Favorito]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(salvos, id: \.self) { favorito in
+                let alvo = AlvoDoDestino.favorito(favorito), marcado = escolhido == alvo
+                Button {
+                    digitando = false
+                    escolhido = alvo
+                } label: {
+                    Label(alvo.nome, systemImage: favorito == .casa ? "house.fill" : "briefcase.fill")
+                        .foregroundStyle(marcado ? .white : Tema.texto)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(marcado ? Tema.botao : Tema.cartao, in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(marcado ? .isSelected : [])
+            }
         }
     }
 
@@ -215,6 +234,16 @@ private struct LinhaDoAlvo: View {
 private struct EstadoDoEnvio: View {
     let envio: EnvioDeDestino
 
+    /// Nulo quando o envio acabou sem chegar.
+    private var passo: Int? {
+        switch envio.situacao {
+        case .aguardando: 1
+        case .mostrado, .aceito: 2
+        case nil: 0
+        case .recusado, .vencido: nil
+        }
+    }
+
     private var aparencia: (icone: String, cor: Color) {
         switch envio.situacao {
         case .aceito: ("checkmark.circle.fill", Tema.ok)
@@ -226,6 +255,17 @@ private struct EstadoDoEnvio: View {
 
     var body: some View {
         Bloco(titulo: "Último envio") {
+            if let passo {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Array(["Enviado", "Na fila", "No carro"].enumerated()), id: \.offset) { i, nome in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Capsule().fill(i <= passo ? Tema.acao : Tema.trilho).frame(height: 4)
+                            Text(nome).font(.footnote).foregroundStyle(i <= passo ? Tema.texto : Tema.secundario)
+                        }
+                    }
+                }
+                .accessibilityHidden(true)
+            }
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Image(systemName: aparencia.icone).foregroundStyle(aparencia.cor)
                 VStack(alignment: .leading, spacing: 2) {

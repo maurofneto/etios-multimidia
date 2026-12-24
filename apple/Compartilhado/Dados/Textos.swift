@@ -35,6 +35,15 @@ enum Textos {
         return data.formatted(mesmoAno ? base : base.year())
     }
 
+    /// "seg", "ter".
+    static func diaDaSemana(_ data: Date) -> String {
+        data.formatted(Date.FormatStyle(locale: brasil).weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
+    }
+
+    static func hora(_ data: Date) -> String {
+        data.formatted(Date.FormatStyle(locale: brasil).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
     /// "2026-12" vira "Dezembro de 2026". O que não for um mês volta como veio.
     static func mes(_ chave: String) -> String {
         let p = chave.split(separator: "-").compactMap { Int($0) }

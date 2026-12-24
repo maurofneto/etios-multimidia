@@ -161,17 +161,47 @@ private struct GastoDoMes: View {
     }
 }
 
-/// Barras deitadas, com o valor escrito: servem com texto grande e sem depender de cor.
+/// Barras de pé. Com texto muito grande, deitadas, para o valor caber.
 private struct GastoPorMes: View {
     let meses: [Abastecimentos.Mes]
     let soMeu: Bool
-    @ScaledMetric(relativeTo: .body) private var altura = 10.0
+    @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
 
     private var recentes: [Abastecimentos.Mes] { Array(meses.sorted { $0.mes > $1.mes }.prefix(6)) }
 
     var body: some View {
         let maior = recentes.compactMap(\.gasto).max() ?? 0
         Bloco(titulo: soMeu ? "Seu gasto por mês" : "Gasto por mês") {
+            if tamanhoDoTexto.isAccessibilitySize { deitadas(maior) } else { dePe(maior) }
+        }
+    }
+
+    private func dePe(_ maior: Double) -> some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            ForEach(recentes.reversed()) { mes in
+                let atual = mes.id == recentes.first?.id
+                VStack(spacing: 6) {
+                    Text(mes.gasto.map { Textos.numero($0) + (mes.incompleto == true ? "*" : "") } ?? "–").font(.caption2).foregroundStyle(atual ? Tema.texto : Tema.secundario)
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(atual ? Tema.acao : Tema.trilho)
+                        .frame(height: maior > 0 ? max(4, 110 * max(0, mes.gasto ?? 0) / maior) : 4)
+                    Text(Textos.mes(mes.mes).prefix(3).lowercased()).font(.caption).foregroundStyle(atual ? Tema.texto : Tema.secundario)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(Textos.mes(mes.mes)), \(mes.gasto.map(Textos.reais) ?? Textos.semDado)\(mes.incompleto == true ? ", parcial" : "")")
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if recentes.contains(where: { $0.incompleto == true }) {
+                Text("* Valor parcial").font(.caption).foregroundStyle(Tema.secundario).offset(y: 22).accessibilityHidden(true)
+            }
+        }
+        .padding(.bottom, recentes.contains { $0.incompleto == true } ? 22 : 0)
+    }
+
+    private func deitadas(_ maior: Double) -> some View {
+        Group {
             ForEach(recentes) { mes in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
@@ -182,7 +212,7 @@ private struct GastoPorMes: View {
                             .multilineTextAlignment(.trailing)
                     }
                     .font(.subheadline)
-                    Capsule().fill(Tema.trilho).frame(height: altura).overlay(alignment: .leading) {
+                    Capsule().fill(Tema.trilho).frame(height: 10).overlay(alignment: .leading) {
                         GeometryReader { espaco in
                             Capsule().fill(Tema.acao).frame(width: maior > 0 ? espaco.size.width * max(0, mes.gasto ?? 0) / maior : 0)
                         }
@@ -330,6 +360,8 @@ struct RegistrarAbastecimentoView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden)
+            .background(Tema.fundo.ignoresSafeArea())
             .navigationTitle(rascunho.completa == nil ? "Registrar" : "Informar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
