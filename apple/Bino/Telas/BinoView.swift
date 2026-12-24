@@ -15,7 +15,7 @@ struct BinoView: View {
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
-        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas
+        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao, ferramentas, direcao
 
         var id: String {
             switch self {
@@ -24,6 +24,7 @@ struct BinoView: View {
             case .destino: "destino"
             case .conexao: "conexao"
             case .ferramentas: "ferramentas"
+            case .direcao: "direcao"
             }
         }
     }
@@ -64,6 +65,8 @@ struct BinoView: View {
                         EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
                     }
                 case .conexao: ConexaoView(modelo: modelo)
+                case .direcao:
+                    if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado) }
                 case .ferramentas:
                     NavigationStack {
                         FerramentasView(cadastro: modelo.ferramentas)
@@ -259,6 +262,7 @@ struct BinoView: View {
         case .abrirTela(.combustivel): aberta = .abastecimentos
         case .abrirTela(.destino): aberta = .destino(nil)
         case .abrirTela(.ajustes): aberta = .conexao
+        case .abrirTela(.direcao): aberta = .direcao
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): if pelaPessoa { fechar() }
         case .comando: break
         }
@@ -421,6 +425,7 @@ private extension AcaoDoBino {
         case .destino, .favorito, .abrirTela(.destino): "Abrir Enviar destino"
         case .abrirTela(.combustivel): "Abrir Abastecimento"
         case .abrirTela(.ajustes): "Abrir Conexão"
+        case .abrirTela(.direcao): "Abrir Direção"
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao): "Ver no Início"
         case .comando: "Enviar para a central"
         }

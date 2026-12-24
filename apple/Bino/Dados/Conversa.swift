@@ -65,7 +65,7 @@ struct RespostaDoBino: Decodable, Equatable, Sendable {
 
 /// O que o Bino pode abrir no app. Nenhuma ação salva nem envia nada sozinha.
 enum AcaoDoBino: Decodable, Equatable, Sendable {
-    enum Tela: String, Sendable { case inicio, combustivel, viagens, manutencao, destino, ajustes }
+    enum Tela: String, Sendable { case inicio, combustivel, viagens, manutencao, destino, ajustes, direcao }
 
     case abastecimento(litros: Double?, preco: Double?, combustivel: String?)
     case destino(texto: String)

@@ -8,6 +8,7 @@ struct InicioView: View {
     @State private var mostrarAbastecimento = false
     @State private var mostrarBino = false
     @State private var mostrarDestino = false
+    @State private var mostrarDirecao = false
 
     var body: some View {
         ScrollView {
@@ -36,6 +37,9 @@ struct InicioView: View {
         }
         .sheet(isPresented: $mostrarDestino) {
             if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado) }
+        }
+        .sheet(isPresented: $mostrarDirecao) {
+            if let direcao = modelo.direcao { DirecaoView(modelo: direcao, acessoRecusado: modelo.erro == .recusado) }
         }
         .task(id: fase) {
             guard fase == .active else { return }
@@ -69,7 +73,7 @@ struct InicioView: View {
                     enviarDestino: { if modelo.destinos == nil { conectar() } else { mostrarDestino = true } },
                     abastecer: { mostrarAbastecimento = true }
                 )
-                Informacoes(estado: estado, agora: agora) { mostrarAbastecimento = true }
+                Informacoes(estado: estado, agora: agora, abrirDirecao: modelo.direcao == nil ? nil : { mostrarDirecao = true }) { mostrarAbastecimento = true }
             } else if modelo.erro != nil {
                 Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }
                     .buttonStyle(.bordered)
@@ -276,6 +280,8 @@ private struct Atalhos: View {
 private struct Informacoes: View {
     let estado: EstadoDoCarro
     let agora: Date
+    /// Nulo no modo de exemplo, que não tem painel para consultar.
+    let abrirDirecao: (() -> Void)?
     let abrirAbastecimento: () -> Void
     @Environment(\.openURL) private var abrir
 
@@ -302,6 +308,14 @@ private struct Informacoes: View {
             Divider().padding(.leading, 16)
             Linha(titulo: "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")
             Divider().padding(.leading, 16)
+            if let abrirDirecao {
+                Button(action: abrirDirecao) {
+                    Linha(titulo: "Direção", detalhe: "Ver como foi", icone: "steeringwheel", corDoDetalhe: Tema.acao)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Abre o resumo de cada viagem")
+                Divider().padding(.leading, 16)
+            }
             Button(action: abrirAbastecimento) {
                 Linha(titulo: "Combustível", detalhe: estado.textoDeCombustivel, icone: "fuelpump", corDoDetalhe: Tema.acao)
             }

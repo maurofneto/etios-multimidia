@@ -34,7 +34,7 @@ final class EnderecoTests: XCTestCase {
     func testRotasFixas() {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
                        ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos",
-                        "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado"])
+                        "v3/bino", "v3/destinos", "v3/busca", "v3/estacionado", "v3/direcao"])
         XCTAssertEqual(Set(RotaDeEnvio.allCases.map(\.rawValue)), ["v3/abastecimentos", "v3/bino/pergunta", "v3/destinos", "v3/comandos"])
     }
 }
@@ -934,6 +934,43 @@ final class ConversaTests: XCTestCase {
         await antigo.atualizar()
         XCTAssertTrue(antigo.semRota)
         XCTAssertFalse(antigo.semPermissao)
+    }
+}
+
+@MainActor
+final class DirecaoTests: XCTestCase {
+    private func ler(_ json: String) throws -> Direcao { try JSONDecoder().decode(Direcao.self, from: Data(json.utf8)) }
+
+    func testResumoEmPalavras() throws {
+        let d = try ler("""
+        {"viagens":[
+         {"id":"a","inicio":100,"fim":1900,"km":12.4,"motorista":null,"medida":true,"freadas":2,"arrancadas":0,"curvas":null,"giro_alto_s":14,"frio_exigido_s":0,"parado_ligado_s":210},
+         {"id":"b","inicio":200,"fim":300,"medida":true,"freadas":0,"arrancadas":0},
+         {"id":"c","inicio":300,"fim":400,"medida":false,"freadas":null,"arrancadas":null,"motorista":"Ana"},
+         {"id":"d","inicio":400,"fim":500,"medida":true,"freadas":5,"arrancadas":1},
+         {"id":5,"inicio":"x"}],"semana":[{"motorista":null,"viagens":4,"km":20}]}
+        """)
+        XCTAssertEqual(d.viagens.map(\.id), ["d", "c", "b", "a"])
+        XCTAssertEqual(d.viagens.map(\.resumo), [
+            "Brusca, 5 freadas fortes e 1 arrancada forte", "Freadas e arrancadas não medidas", "Suave, sem trancos fortes", "Suave, 2 freadas fortes",
+        ])
+        XCTAssertEqual(d.viagens[3].quem, "Motorista não identificado")
+        XCTAssertEqual(d.viagens[1].quem, "Ana")
+        XCTAssertEqual(d.viagens[3].detalhes, ["Giro alto por 14 s", "Parado com o motor ligado por 3 min"])
+        XCTAssertEqual(d.semana.count, 1)
+    }
+
+    func testEventoSemPosicaoNaoVaiAoMapa() throws {
+        let d = try ler(#"{"viagens":[{"id":"a","inicio":1,"fim":2,"eventos":[{"t":1,"tipo":"freada"},{"t":1,"tipo":"curva","lat":-1.5,"lon":-2.5},{"t":1,"tipo":"outro","lat":200,"lon":0}]}]}"#)
+        XCTAssertEqual(d.viagens[0].eventos?.map { $0.ponto != nil }, [false, true, false])
+        XCTAssertEqual(d.semana, [])
+    }
+
+    func testSemARotaMostraEmBreve() async throws {
+        ServidorFalso.responder = { _ in .success((404, "")) }
+        let m = ModeloDaDirecao(endereco: try EnderecoDoPainel(texto: "https://carro.exemplo/abc123"), configuracao: ServidorFalso.configuracao)
+        await m.atualizar()
+        XCTAssertTrue(m.semRota)
     }
 }
 

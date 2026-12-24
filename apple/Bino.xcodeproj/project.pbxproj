@@ -17,6 +17,7 @@
 		1D5707DE3A2212D5031ABF3D /* OuvinteDeVoz.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A52D9880797B6A57A94708 /* OuvinteDeVoz.swift */; };
 		1E099A76C0C6C79F224ABF91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A4F78CEB04B5510B304A2D73 /* Assets.xcassets */; };
 		1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */; };
+		21AD4431AE9B6D985D15C1E3 /* DirecaoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17CD15014BB976FBCF728761 /* DirecaoView.swift */; };
 		22DFB8F04FE1F06ECBF726B4 /* FerramentaAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5BBD2C744384760D08D129 /* FerramentaAgenda.swift */; };
 		25DD308744EAF481132B2430 /* ClienteDeComandos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154B595BD275F6548872A4AA /* ClienteDeComandos.swift */; };
 		28D9BF66FD85321D7EA070C2 /* EnvioAoWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D0CA21BE6F7EF790BAF25B /* EnvioAoWatch.swift */; };
@@ -44,6 +45,7 @@
 		AEFFCF0AF6FB33BB626DE503 /* FerramentasDoServidor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC26A71A43CFBEC54BBF69AC /* FerramentasDoServidor.swift */; };
 		B0FE1546330A65962B168422 /* Respostas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231B20B69078823B71A54985 /* Respostas.swift */; };
 		B4D9DF6C7F67EFDFB9B30337 /* ModeloDeDestinos.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69090587CFD7E6758C8A6A8 /* ModeloDeDestinos.swift */; };
+		B99F3CA03020B7075AB53028 /* ModeloDaDirecao.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C3D5693CEF1F2D9987D6701 /* ModeloDaDirecao.swift */; };
 		BD683D3E1BF543F179DBA707 /* EscolhaPorRegras.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFFFD2BFE7E1C6ADB738E73E /* EscolhaPorRegras.swift */; };
 		BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DE3551068A84C6FFE0C191 /* CarroView.swift */; };
 		BE6DAA7C4EE582E6E2FED707 /* FerramentaClima.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F478E3A2F271A02B948D1D /* FerramentaClima.swift */; };
@@ -56,6 +58,7 @@
 		D590FE53846A17E9358EF66F /* Conversa.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6D6BD2B1A29E2B58193175 /* Conversa.swift */; };
 		D6A04153F756984EB2482E82 /* ConexaoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D00D96DDE1637B011068CA /* ConexaoView.swift */; };
 		DA6F0B98D7578AA8696B1096 /* TrocaDoCodigo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */; };
+		DA8E452702722CCB707204AD /* Direcao.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA449C02198C2C018753510 /* Direcao.swift */; };
 		DB71D33AB02626138316085D /* BinoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF24AA7AD85F8FDAE42B895 /* BinoWatchApp.swift */; };
 		DFADB911FAF15F620FA4FD79 /* PonteDoWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 260326F5F112715A410FEEC9 /* PonteDoWatch.swift */; };
 		E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 784357A67D84AE10F0229584 /* ModeloDoInicio.swift */; };
@@ -107,6 +110,7 @@
 		10AE6B89E7653CE8893F375D /* CadastroDeFerramentas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadastroDeFerramentas.swift; sourceTree = "<group>"; };
 		154B595BD275F6548872A4AA /* ClienteDeComandos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDeComandos.swift; sourceTree = "<group>"; };
 		157020A918DCD647E714DC82 /* BinoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoApp.swift; sourceTree = "<group>"; };
+		17CD15014BB976FBCF728761 /* DirecaoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirecaoView.swift; sourceTree = "<group>"; };
 		1C6D6BD2B1A29E2B58193175 /* Conversa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversa.swift; sourceTree = "<group>"; };
 		1DE940E117AEA228D9A023BD /* BinoNoWatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoNoWatchView.swift; sourceTree = "<group>"; };
 		1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClienteDoPainel.swift; sourceTree = "<group>"; };
@@ -120,6 +124,7 @@
 		45CA3D46DE2342BCB98395B5 /* EnvioAoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvioAoPainel.swift; sourceTree = "<group>"; };
 		495F098B25716532AE31DDC4 /* Destino.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Destino.swift; sourceTree = "<group>"; };
 		5691292D8338E2D3580A0E96 /* InicioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InicioView.swift; sourceTree = "<group>"; };
+		5C3D5693CEF1F2D9987D6701 /* ModeloDaDirecao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDaDirecao.swift; sourceTree = "<group>"; };
 		685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDeAbastecimentos.swift; sourceTree = "<group>"; };
 		69F478E3A2F271A02B948D1D /* FerramentaClima.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FerramentaClima.swift; sourceTree = "<group>"; };
 		6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDoServidor.swift; sourceTree = "<group>"; };
@@ -159,6 +164,7 @@
 		D74A990EC2C961A187084F94 /* CalendarioDoIPhone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarioDoIPhone.swift; sourceTree = "<group>"; };
 		DC5BBD2C744384760D08D129 /* FerramentaAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FerramentaAgenda.swift; sourceTree = "<group>"; };
 		EAC6C1935EBBD937D43964EB /* Abastecimento.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Abastecimento.swift; sourceTree = "<group>"; };
+		EEA449C02198C2C018753510 /* Direcao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Direcao.swift; sourceTree = "<group>"; };
 		EECA03C79B49E6539F74EDDB /* Bino.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bino.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FCF24AA7AD85F8FDAE42B895 /* BinoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoWatchApp.swift; sourceTree = "<group>"; };
 		FF5CBDF2CAD13B316AD424C9 /* RaizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaizView.swift; sourceTree = "<group>"; };
@@ -171,6 +177,7 @@
 				EAC6C1935EBBD937D43964EB /* Abastecimento.swift */,
 				1C6D6BD2B1A29E2B58193175 /* Conversa.swift */,
 				495F098B25716532AE31DDC4 /* Destino.swift */,
+				EEA449C02198C2C018753510 /* Direcao.swift */,
 				C9F9083B1A9914DC2F2C5016 /* EstadoDoCarro.swift */,
 				AEDF1680DB33E108551E74F3 /* LeitorDeExemplo.swift */,
 				87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */,
@@ -219,6 +226,7 @@
 				157020A918DCD647E714DC82 /* BinoApp.swift */,
 				039485245EDAA91579852C20 /* Locutor.swift */,
 				072CDBA56BF1679739C64332 /* ModeloDaConversa.swift */,
+				5C3D5693CEF1F2D9987D6701 /* ModeloDaDirecao.swift */,
 				685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */,
 				B69090587CFD7E6758C8A6A8 /* ModeloDeDestinos.swift */,
 				784357A67D84AE10F0229584 /* ModeloDoInicio.swift */,
@@ -240,6 +248,7 @@
 				94DE3551068A84C6FFE0C191 /* CarroView.swift */,
 				B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */,
 				90D00D96DDE1637B011068CA /* ConexaoView.swift */,
+				17CD15014BB976FBCF728761 /* DirecaoView.swift */,
 				2B09B47D287B2FF6B4A1AC39 /* EnviarDestinoView.swift */,
 				BFD035B9BBA6EF7DD7C9F06A /* FerramentasView.swift */,
 				5691292D8338E2D3580A0E96 /* InicioView.swift */,
@@ -483,6 +492,8 @@
 				FDA83B490CC6924C6A881E78 /* ConversaDoWatch.swift in Sources */,
 				D43C40EDB9CA7D48879A52ED /* ConviteDeLigacao.swift in Sources */,
 				61D8947543862B0371403877 /* Destino.swift in Sources */,
+				DA8E452702722CCB707204AD /* Direcao.swift in Sources */,
+				21AD4431AE9B6D985D15C1E3 /* DirecaoView.swift in Sources */,
 				4CC0C0C1D48E2662027BD2B5 /* EnderecoDoPainel.swift in Sources */,
 				46E0B119C92B70953ACDB7E3 /* EnviarDestinoView.swift in Sources */,
 				3A712A7540251C83C41A42BE /* EnvioAoPainel.swift in Sources */,
@@ -502,6 +513,7 @@
 				1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */,
 				AAE6D175393CC3959BF4E2C2 /* Locutor.swift in Sources */,
 				94FDA2A0757BD0AFDEE628EC /* ModeloDaConversa.swift in Sources */,
+				B99F3CA03020B7075AB53028 /* ModeloDaDirecao.swift in Sources */,
 				ADC7E5FD062A5D0AD00DA58B /* ModeloDeAbastecimentos.swift in Sources */,
 				B4D9DF6C7F67EFDFB9B30337 /* ModeloDeDestinos.swift in Sources */,
 				E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */,

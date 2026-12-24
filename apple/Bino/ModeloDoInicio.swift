@@ -17,6 +17,7 @@ final class ModeloDoInicio {
     /// Nulos no exemplo: dependem do painel.
     private(set) var conversa: ModeloDaConversa?
     private(set) var destinos: ModeloDeDestinos?
+    private(set) var direcao: ModeloDaDirecao?
     let ferramentas: CadastroDeFerramentas
     /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
     let servidorDeFabrica: String?
@@ -85,6 +86,7 @@ final class ModeloDoInicio {
         )
         conversa = ModeloDaConversa(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         destinos = ModeloDeDestinos(endereco: endereco, configuracao: configuracao)
+        direcao = ModeloDaDirecao(endereco: endereco, configuracao: configuracao)
         ponte = PonteDoWatch(endereco: endereco, configuracao: configuracao, ferramentas: ferramentas)
         modo = .ligado
     }
@@ -214,8 +216,9 @@ final class ModeloDoInicio {
     private func encerrarConversa() {
         conversa?.encerrar()
         destinos?.encerrar()
+        direcao?.encerrar()
         ponte?.encerrar()
-        (conversa, destinos, ponte) = (nil, nil, nil)
+        (conversa, destinos, direcao, ponte) = (nil, nil, nil, nil)
     }
 
     private func apagarPendente() {

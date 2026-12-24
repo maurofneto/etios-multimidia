@@ -42,7 +42,7 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 
 ## Como lê o servidor
 
-- Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao`, `/v3/abastecimentos`, `/v3/estacionado`, `/v3/bino`, `/v3/destinos` e `/v3/busca`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
+- Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao`, `/v3/abastecimentos`, `/v3/estacionado`, `/v3/direcao`, `/v3/bino`, `/v3/destinos` e `/v3/busca`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
 - Com o app aberto, lê a última leitura, o lugar onde parou e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
 - `POST` só em duas partes: a troca do código (`TrocaDoCodigo.swift`) e as rotas de `RotaDeEnvio` (`EnvioAoPainel.swift`), que seguem `docs/contrato-iphone.md`: abastecimento, pergunta ao Bino, destino e comando. Sem rede, o abastecimento fica no iPhone e é reenviado com o mesmo `pedido`, que o servidor guarda uma vez só.
