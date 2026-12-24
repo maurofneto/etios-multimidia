@@ -220,3 +220,29 @@ Cada perfil vê só os próprios dados, na central, no iPhone, no Watch e no Bin
 ### GET /TOKEN/v3/eu
 
 `{"perfil_id": "p1", "nome": "Dono", "dono": true}`. `nome` pode ser nulo. Sem a rota (404), o app segue como antes.
+
+## Agenda do iPhone na central
+
+A agenda se conecta só no app. O app manda os próximos compromissos ao servidor, e a central mostra os do próprio perfil. A central deixa de ter a conexão de agenda em Ajustes.
+
+### POST /TOKEN/v3/bino/agenda
+
+Token do celular. O perfil é o do token, nunca vem no corpo. A lista substitui a anterior.
+
+`{"ligado": true, "eventos": [{"ini": 1798131600, "fim": 1798135200, "dia_todo": false, "titulo": "Reunião", "local": ""}]}`
+
+- Até 40 eventos, dos próximos 7 dias, ordenados por `ini`. `titulo` até 80 caracteres e `local` até 120. Nada de convidados, notas ou links.
+- `"ligado": false` apaga o que aquele perfil tinha enviado.
+- Resposta: `{"ok": true, "recebidos": 1}`. Servidor sem a rota (404): o app não mostra erro.
+- O servidor descarta eventos passados, e a lista toda depois de 7 dias sem envio. O conteúdo não vai para log.
+
+### No servidor e na central
+
+- `GET /v3/agenda?perfil=ID` responde no formato de hoje, com `"origem": "iphone"` e `lido` igual à hora do último envio.
+- Enquanto o perfil não enviar nada, vale a agenda que já estava cadastrada. Depois do primeiro envio, vale a do iPhone.
+- Manobrista e Convidado nunca têm agenda. Um perfil nunca vê a de outro.
+
+### No app
+
+- Chave "Mostrar no carro" na ferramenta Agenda, com o texto do que é enviado. Liga junto com a agenda e pode ser desligada.
+- Envia ao abrir o app, ao voltar para ele e quando a agenda muda com o app aberto. Com o app fechado não há garantia de envio.
