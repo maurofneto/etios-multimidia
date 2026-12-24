@@ -167,9 +167,9 @@ final class LeituraDoJSONTests: XCTestCase {
                        ["menos de 1 min", "1 min", "59 min", "1 h", "23 h", "1 dia", "2 dias"])
     }
 
-    func testWatchSoRecebeQuatroCampos() throws {
+    func testWatchSoRecebeOCombinado() throws {
         let r = ResumoParaWatch(autonomiaKm: 283, nivelDoTanque: 0.8, leituraEm: agora, nome: "Azul", perfil: "p1")
-        XCTAssertEqual(Set(r.contexto.keys), ["conectado", "autonomia", "tanque", "leitura", "nome"])
+        XCTAssertEqual(Set(r.contexto.keys), ["conectado", "autonomia", "tanque", "leitura", "nome", "perfil"])
         XCTAssertEqual(ResumoParaWatch(contexto: r.contexto), r)
         XCTAssertNil(ResumoParaWatch(contexto: ResumoParaWatch.contextoDeDesconexao))
         XCTAssertNil(ResumoParaWatch(contexto: [:]))
