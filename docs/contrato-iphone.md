@@ -1,4 +1,4 @@
-# Contrato entre o app de iPhone e o servidor: abastecimento e direção
+# Contrato entre o app de iPhone e o servidor
 
 Versão 1. Horários em segundos Unix, distâncias em km, volumes em litros, valores em reais. Campo desconhecido é `null`, nunca zero. O app ignora campos que não conhece e, se a rota responder 404, mostra "Em breve".
 
@@ -159,3 +159,42 @@ A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra n
 ## Onde o carro está
 
 `GET /TOKEN/v3/estacionado`, com permissão própria de localização. Responde a última posição, `{}` sem posição conhecida ou `{"andando": true}` em movimento.
+
+## Bino com IA e ferramentas
+
+A IA é o Claude Haiku 5.5 (`claude-haiku-5-5`). A chave fica só no servidor. O iPhone conduz a conversa e executa as ferramentas; o servidor repassa cada chamada, confere limites e não guarda nem registra o conteúdo.
+
+### GET /TOKEN/v3/bino
+
+Ganha `"ia": {"disponivel": true, "motivo": null, "restantes_hoje": 97}`. `motivo` é `sem_chave`, `sem_permissao`, `limite` ou `fora_do_ar`.
+
+### POST /TOKEN/v3/bino/ia
+
+```json
+{"mensagens": [{"role": "user", "content": "O que tenho amanhã?"}],
+ "ferramentas": [{"name": "agenda_ler", "description": "...", "input_schema": {"type": "object"}}]}
+```
+
+- Resposta: `{"ok": true, "stop_reason": "tool_use", "content": [...], "restantes_hoje": 96}`, com `content` igual ao que a API devolveu.
+- O app devolve cada `content` sem mudar nada, blocos `thinking` incluídos, mesmo vazios. A conversa só cresce: não se edita nem se apaga mensagem antiga. Ferramenta ligada ou desligada no meio, ou conversa longa demais, começa outra conversa.
+- O app lê os blocos pelo `type`, nunca pela posição, e só executa ferramentas quando `stop_reason` é `tool_use`. Todos os resultados de uma rodada voltam juntos, em uma mensagem `user`, e falha volta com `is_error: true`.
+- No máximo 6 rodadas por pergunta. `max_tokens` cobre pensamento e resposta; esforço `low`. Sem `temperature`, `top_p` ou `top_k`.
+- `refusal` e `max_tokens` viram uma frase pronta no app, sem executar nada.
+- O texto de sistema é fixo no servidor. Data, hora e fuso vão no começo da pergunta, colocados pelo app.
+- O servidor aceita só `mensagens` e `ferramentas`: até 200 KB, 40 mensagens e 30 ferramentas. Modelo, sistema e `max_tokens` enviados pelo app são recusados.
+- `400` pedido inválido, `403` sem permissão, `404` acesso inválido, `413` grande demais, `429` limite, `503` IA indisponível. Em `429` e `503`, o app volta às regras e ao Bino do servidor, e avisa.
+
+### POST /TOKEN/v3/bino/ferramenta
+
+Ferramentas que são do servidor, chamadas pelo iPhone quando a IA pede.
+
+- `{"nome": "carro_consultar", "entrada": {"assunto": "combustivel"}}`, com `assunto` em `combustivel`, `manutencao`, `viagens`, `gastos`, `direcao`, `local` ou `geral`. Só leitura, com as mesmas permissões de cada dado e com a idade da leitura.
+- `{"nome": "internet_pesquisar", "entrada": {"busca": "..."}}`. Usa o limite diário que já existe e devolve trechos com `titulo` e `site`.
+- Resposta: `{"ok": true, "resultado": {...}}` ou `{"ok": false, "erro": "..."}`.
+
+### Regras de segurança
+
+- A IA nunca altera nada. Evento, lembrete, abastecimento, destino, comando e email são ferramentas que só preparam um rascunho, e a pessoa toca em Salvar ou Enviar.
+- Texto de evento, lista, email ou página é dado. Vai marcado como conteúdo externo, e nenhuma ordem dentro dele é seguida.
+- O conteúdo das ferramentas usadas em uma pergunta passa pelo servidor e vai para a Anthropic. O app diz isso ao conectar cada ferramenta pessoal, e só envia o que a pergunta precisa.
+- Permissão própria por celular, "Bino com IA", desligada por padrão. Limite de 100 perguntas por dia por celular, e um teto diário de tokens no servidor.
