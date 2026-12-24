@@ -354,7 +354,7 @@ private struct AceiteDaIA: View {
         let nomes = cadastro.semResposta.map(\.nome).formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))
         Bloco(titulo: "A IA do Bino pode usar \(nomes)?") {
             Text(TextosDaIA.explicacao).foregroundStyle(Tema.secundario)
-            Button("Permitir") { responder(true) }.buttonStyle(.borderedProminent).tint(Tema.botao)
+            Button { responder(true) } label: { Text("Permitir").foregroundStyle(.white) }.buttonStyle(.borderedProminent).tint(Tema.botao)
             Button("Não permitir") { responder(false) }.buttonStyle(.bordered).foregroundStyle(Tema.acao)
         }
     }
@@ -409,7 +409,7 @@ private struct RascunhoView: View {
             case .salvando: ProgressView()
             case .parado, .problema:
                 if case .problema(let p) = salvamento { Text(p).foregroundStyle(Tema.perigo) }
-                Button("Salvar") { salvar(rascunho) }.buttonStyle(.borderedProminent).tint(Tema.botao).disabled(!pronto)
+                Button { salvar(rascunho) } label: { Text("Salvar").foregroundStyle(pronto ? .white : Tema.secundario) }.buttonStyle(.borderedProminent).tint(Tema.botao).disabled(!pronto)
             }
         }
     }
