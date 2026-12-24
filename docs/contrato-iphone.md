@@ -250,3 +250,26 @@ Token do celular. O perfil é o do token, nunca vem no corpo. A lista substitui 
 ## Chaves da IA e da pesquisa
 
 O app não envia chaves. A IA do Bino (Anthropic) e a pesquisa na internet (Firecrawl) se conectam só na página de configuração do servidor (porta 8091, com senha, pela Tailscale). A central deixa de ter essas conexões em Ajustes. A permissão "Bino com IA" de cada celular continua no painel, em Ajustes > Conexões > Celulares.
+
+## O que está acontecendo agora (rota e música)
+
+O painel envia o andamento ao servidor de tempos em tempos (a cada 15 s com rota ativa ou música tocando, e quando muda). O app lê pela rota abaixo.
+
+### GET /TOKEN/v3/agora
+
+```json
+{"agora": 1798146000, "lido": 1798145995,
+ "rota": {"destino": "Dentista", "km_total": 14.0, "km_faltam": 6.0, "chegada": 1798146540},
+ "musica": {"titulo": "Rádio da estrada", "artista": "Banda Exemplo", "tocando": true, "duracao_s": 220, "posicao_s": 88}}
+```
+
+- `rota` e `musica` são `null` quando não há. `artista`, `duracao_s` e `posicao_s` podem ser `null`. Sem coordenadas.
+- A posição da música vale no instante `lido`; o app avança a barra sozinho enquanto `tocando`.
+- Leitura com mais de 60 s: o servidor devolve `rota` e `musica` como `null`.
+- Só o celular do perfil que está em uso na central recebe os dados, o Dono incluído. Os outros recebem `null`. Manobrista e Convidado não enviam destino.
+- Servidor sem a rota (404): o app não mostra os cartões nem erro.
+- O conteúdo não vai para log nem para a IA.
+
+## Compromisso no Início
+
+Km e minutos são calculados no próprio iPhone pelo Mapas da Apple. A partida é a posição do carro, se o celular puder vê-la; senão, a do iPhone, com a permissão do sistema. Sem local ou sem resultado, o cartão mostra só título e hora. "Ir" abre Enviar destino preenchido, e nada muda no carro sem o toque de confirmação.
