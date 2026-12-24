@@ -71,7 +71,7 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 
 ### GET /TOKEN/v3/bino
 
-`{"pode_perguntar": true, "voz": true, "ia": true}`. `voz` e `ia` dizem se cada serviço responde agora. Sem a rota (404), o app mostra "Em breve".
+`{"pode_perguntar": true, "voz": true, "ia": true, "ia_pronta": false}`. `voz` e `ia` dizem se cada serviço responde agora. Com `ia_pronta: false`, a primeira resposta da IA pode levar uns 12 s, e o app mostra "Acordando o Bino". Sem a rota (404), o app mostra "Em breve".
 
 ### POST /TOKEN/v3/bino/pergunta
 
@@ -92,4 +92,4 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 - Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
 - `acao` só pode ser `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` ou `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `combustivel`, `direcao`, `viagens` ou `manutencao`. A primeira só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
 - Pedido que mexe na central (rota, música, tema, voz) recebe uma resposta dizendo que isso só funciona no carro. Nada é executado à distância.
-- A agenda só entra na resposta quando o celular está ligado a um perfil, e só a desse perfil.
+- Nesta versão, agenda e outros dados pessoais ficam fora das respostas no celular.
