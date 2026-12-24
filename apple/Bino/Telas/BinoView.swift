@@ -10,7 +10,7 @@ struct BinoView: View {
     @State private var aberta: Aberta?
     @FocusState private var digitando: Bool
 
-    private static let sugestoes = ["Preciso abastecer?", "Quanto gastei este mês?", "Tem manutenção vencida?", "Me leva para casa"]
+    private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
         case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), conexao
