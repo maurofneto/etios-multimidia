@@ -42,7 +42,7 @@ struct ConexaoView: View {
                 Button("Desconectar", role: .destructive, action: desligar)
                 Button("Cancelar", role: .cancel) {}
             } message: {
-                Text("O acesso, o nome e a última leitura serão apagados deste iPhone.")
+                Text("O acesso, o nome e a última leitura serão apagados deste iPhone.\(modelo.abastecimentos.fila.isEmpty ? "" : " Os abastecimentos que falta enviar também.")")
             }
             .sheet(isPresented: $conectando) { ConectarView(modelo: modelo) }
         }

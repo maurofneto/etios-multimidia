@@ -23,6 +23,27 @@ enum Textos {
         km < 50 ? max(0, km) : Int((Double(km) / 10).rounded()) * 10
     }
 
+    private static let brasil = Locale(identifier: "pt_BR")
+
+    static func reais(_ valor: Decimal) -> String { valor.formatted(.currency(code: "BRL").locale(brasil)) }
+    static func reais(_ valor: Double) -> String { valor.formatted(.currency(code: "BRL").locale(brasil)) }
+
+    /// "24 de dezembro", com o ano só quando não é o atual.
+    static func dia(_ data: Date, agora: Date = .now) -> String {
+        let mesmoAno = Calendar.current.isDate(data, equalTo: agora, toGranularity: .year)
+        let base = Date.FormatStyle(locale: brasil).day().month(.wide)
+        return data.formatted(mesmoAno ? base : base.year())
+    }
+
+    /// "2026-12" vira "Dezembro de 2026". O que não for um mês volta como veio.
+    static func mes(_ chave: String) -> String {
+        let p = chave.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 2, (1...12).contains(p[1]),
+              let data = Calendar(identifier: .gregorian).date(from: DateComponents(year: p[0], month: p[1], day: 15)) else { return chave }
+        let nome = data.formatted(Date.FormatStyle(locale: brasil).month(.wide))
+        return "\(nome.prefix(1).uppercased())\(nome.dropFirst()) de \(p[0])"
+    }
+
     static func numero(_ valor: Double, casas: Int = 0) -> String {
         valor.formatted(.number.precision(.fractionLength(0...casas)).locale(Locale(identifier: "pt_BR")))
     }

@@ -1,0 +1,378 @@
+import SwiftUI
+
+/// Gasto do mês, o que falta resolver e a lista de abastecimentos.
+struct AbastecimentoView: View {
+    let modelo: ModeloDeAbastecimentos
+    let combustivel: EstadoDoCarro.Combustivel?
+    var acessoRecusado = false
+    @Environment(\.dismiss) private var fechar
+    @Environment(\.scenePhase) private var fase
+    @State private var formulario: Formulario?
+
+    private struct Formulario: Identifiable {
+        let id = UUID()
+        var rascunho: RascunhoDeAbastecimento
+        /// Guardado que este formulário corrige. Sai da fila quando o novo entra.
+        var substitui: String?
+    }
+
+    private var combustivelPadrao: EstadoDoCarro.Combustivel? {
+        modelo.dados?.itens.lazy.compactMap { $0.combustivel.flatMap(EstadoDoCarro.Combustivel.init(chave:)) }.first ?? combustivel
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) { conteudo }
+                    .padding(20)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
+            }
+            .refreshable { await Task { await modelo.atualizar() }.value }
+            .background(Tema.fundo.ignoresSafeArea())
+            .foregroundStyle(Tema.texto)
+            .navigationTitle("Abastecimento")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } }
+            .safeAreaInset(edge: .bottom) {
+                if modelo.podeRegistrar {
+                    BotaoPrincipal(titulo: "Registrar abastecimento") {
+                        formulario = .init(rascunho: .init(combustivel: combustivelPadrao))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(Tema.fundo)
+                }
+            }
+            .sheet(item: $formulario) { f in
+                RegistrarAbastecimentoView(modelo: modelo, rascunho: f.rascunho, substitui: f.substitui)
+            }
+        }
+        .tint(Tema.acao)
+        .task(id: fase) { if fase == .active { await modelo.atualizar() } }
+    }
+
+    @ViewBuilder private var conteudo: some View {
+        if modelo.exemplo {
+            Aviso(texto: "Dados de exemplo, não são do seu carro", cor: Tema.atencao)
+        } else if modelo.semRota, !acessoRecusado {
+            ContentUnavailableView("Em breve", systemImage: "fuelpump", description: Text("O painel do carro ainda não tem esta parte."))
+        } else if let erro = modelo.erro {
+            Aviso(texto: erro.mensagem + (modelo.dados == nil ? "" : " Mostrando a última lista."), cor: Tema.perigo)
+        }
+
+        if !modelo.fila.isEmpty {
+            Bloco(titulo: "Falta enviar") {
+                ForEach(modelo.fila) { guardado in
+                    LinhaGuardada(
+                        guardado: guardado,
+                        esperando: modelo.esperando(),
+                        corrigir: { formulario = .init(rascunho: .init(corrigindo: guardado.pedido), substitui: guardado.id) },
+                        tentar: { Task { await modelo.tentarDeNovo(guardado.id) } },
+                        apagar: { modelo.apagarGuardado(guardado.id) }
+                    )
+                    if guardado.id != modelo.fila.last?.id { Divider() }
+                }
+            }
+        }
+
+        if let dados = modelo.dados {
+            if modelo.semPermissao {
+                Bloco(titulo: "Para registrar por aqui") {
+                    Text("No painel do carro, abra Ajustes > Conexões > Celulares e libere este iPhone. Depois, puxe esta tela para baixo.")
+                        .foregroundStyle(Tema.secundario)
+                }
+            }
+            if !modelo.faltaInformar.isEmpty {
+                Bloco(titulo: "Falta informar") {
+                    ForEach(modelo.faltaInformar) { item in
+                        LinhaDetectada(item: item, informar: modelo.podeRegistrar ? {
+                            formulario = .init(rascunho: .init(completando: item, combustivel: combustivelPadrao))
+                        } : nil)
+                        if item.id != modelo.faltaInformar.last?.id { Divider() }
+                    }
+                }
+            }
+            GastoDoMes(mes: dados.mes(de: .now))
+            if !dados.meses.isEmpty { GastoPorMes(meses: dados.meses) }
+            Bloco(titulo: "Abastecimentos") {
+                if modelo.informados.isEmpty {
+                    Text("Nenhum abastecimento registrado.").foregroundStyle(Tema.secundario)
+                }
+                ForEach(modelo.informados) { item in
+                    LinhaDoAbastecimento(item: item, ultimo: item.id == modelo.informados.first?.id)
+                    if item.id != modelo.informados.last?.id { Divider() }
+                }
+            }
+        } else if modelo.erro == nil {
+            ProgressView("Consultando o painel").frame(maxWidth: .infinity).padding(.top, 60)
+        }
+    }
+}
+
+private struct Bloco<Conteudo: View>: View {
+    let titulo: String
+    @ViewBuilder let conteudo: Conteudo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(titulo).font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) { conteudo }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Tema.cartao, in: .rect(cornerRadius: 16))
+        }
+    }
+}
+
+private struct GastoDoMes: View {
+    let mes: Abastecimentos.Mes?
+
+    var body: some View {
+        Bloco(titulo: "Neste mês") {
+            if let mes {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(mes.gasto.map(Textos.reais) ?? Textos.semDado)
+                        .font(.largeTitle.bold())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    Text(mes.custo_km.map { "\(Textos.reais($0)) por km" } ?? "Custo por km: sem dado")
+                        .foregroundStyle(Tema.secundario)
+                }
+                .accessibilityElement(children: .combine)
+                if mes.incompleto == true {
+                    Label("Valor parcial: há abastecimento sem litros ou preço.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Tema.atencao)
+                }
+            } else {
+                Text("Nenhum abastecimento neste mês.").foregroundStyle(Tema.secundario)
+            }
+        }
+    }
+}
+
+/// Barras deitadas, com o valor escrito: servem com texto grande e sem depender de cor.
+private struct GastoPorMes: View {
+    let meses: [Abastecimentos.Mes]
+    @ScaledMetric(relativeTo: .body) private var altura = 10.0
+
+    private var recentes: [Abastecimentos.Mes] { Array(meses.sorted { $0.mes > $1.mes }.prefix(6)) }
+
+    var body: some View {
+        let maior = recentes.compactMap(\.gasto).max() ?? 0
+        Bloco(titulo: "Gasto por mês") {
+            ForEach(recentes) { mes in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(Textos.mes(mes.mes))
+                        Spacer(minLength: 12)
+                        Text((mes.gasto.map(Textos.reais) ?? Textos.semDado) + (mes.incompleto == true ? ", parcial" : ""))
+                            .foregroundStyle(Tema.secundario)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.subheadline)
+                    Capsule().fill(Tema.trilho).frame(height: altura).overlay(alignment: .leading) {
+                        GeometryReader { espaco in
+                            Capsule().fill(Tema.acao).frame(width: maior > 0 ? espaco.size.width * max(0, mes.gasto ?? 0) / maior : 0)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}
+
+private struct LinhaDoAbastecimento: View {
+    let item: Abastecimentos.Item
+    let ultimo: Bool
+
+    private var detalhe: String {
+        [item.litros.map { "\(Textos.numero($0, casas: 2)) litros" }, item.combustivel.flatMap(EstadoDoCarro.Combustivel.init(chave:))?.rawValue,
+         item.preco_litro.map { "\(Textos.reais($0)) por litro" }, item.cheio == true ? "tanque cheio" : nil, item.posto]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if ultimo { Text("Último").font(.footnote.weight(.semibold)).foregroundStyle(Tema.acao) }
+            HStack(alignment: .firstTextBaseline) {
+                Text(Textos.dia(item.quando))
+                Spacer(minLength: 12)
+                Text(item.total.map(Textos.reais) ?? Textos.semDado).fontWeight(.semibold)
+            }
+            Text(detalhe).font(.subheadline).foregroundStyle(Tema.secundario)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct LinhaDetectada: View {
+    let item: Abastecimentos.Item
+    let informar: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Textos.dia(item.quando))
+                Text(item.litros.map { "Cerca de \(Textos.numero($0)) litros, pelo nível do tanque" } ?? "O nível do tanque subiu")
+                    .font(.subheadline)
+                    .foregroundStyle(Tema.secundario)
+            }
+            .accessibilityElement(children: .combine)
+            if let informar {
+                Button("Informar litros e preço", action: informar).buttonStyle(.bordered).foregroundStyle(Tema.acao)
+            }
+        }
+    }
+}
+
+private struct LinhaGuardada: View {
+    let guardado: AbastecimentoGuardado
+    let esperando: Bool
+    let corrigir: () -> Void
+    let tentar: () -> Void
+    let apagar: () -> Void
+    @State private var confirmar = false
+
+    var body: some View {
+        let p = guardado.pedido
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(Textos.dia(Date(timeIntervalSince1970: TimeInterval(p.t))))
+                    Spacer(minLength: 12)
+                    Text(Textos.reais(p.total)).fontWeight(.semibold)
+                }
+                Text(guardado.recusa?.mensagem ?? (esperando
+                    ? "Muitos registros seguidos, tente mais tarde. Está guardado neste iPhone."
+                    : "Guardado neste iPhone. Vai sozinho quando o painel responder."))
+                    .font(.subheadline)
+                    .foregroundStyle(guardado.recusa == nil ? Tema.secundario : Tema.perigo)
+            }
+            .accessibilityElement(children: .combine)
+            if let recusa = guardado.recusa {
+                ViewThatFits(in: .horizontal) {
+                    HStack { botoes(recusa) }
+                    VStack(alignment: .leading) { botoes(recusa) }
+                }
+                .buttonStyle(.bordered)
+                .confirmationDialog("Apagar este abastecimento?", isPresented: $confirmar, titleVisibility: .visible) {
+                    Button("Apagar", role: .destructive, action: apagar)
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    Text("Ele ainda não chegou ao painel.")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func botoes(_ recusa: RecusaDoRegistro) -> some View {
+        if case .semPermissao = recusa {
+            Button("Tentar de novo", action: tentar).foregroundStyle(Tema.acao)
+        } else {
+            Button("Corrigir", action: corrigir).foregroundStyle(Tema.acao)
+        }
+        Button("Apagar") { confirmar = true }.foregroundStyle(Tema.perigo)
+    }
+}
+
+/// Litros, preço e combustível. O total aparece antes de salvar.
+struct RegistrarAbastecimentoView: View {
+    let modelo: ModeloDeAbastecimentos
+    @State var rascunho: RascunhoDeAbastecimento
+    var substitui: String?
+    @Environment(\.dismiss) private var fechar
+    @State private var problema: String?
+    @State private var salvando = false
+    @FocusState private var campo: Campo?
+
+    private enum Campo { case litros, preco, posto }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let problema {
+                    Section { Label(problema, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tema.perigo) }
+                }
+                Section {
+                    numero("Litros", exemplo: "30,5", texto: $rascunho.litros, campo: .litros)
+                    numero("Preço por litro", exemplo: "4,19", texto: $rascunho.preco, campo: .preco)
+                } footer: {
+                    if rascunho.completa != nil { Text("Os litros são uma estimativa pelo nível do tanque. Confira no cupom.") }
+                }
+                Section {
+                    Picker("Combustível", selection: $rascunho.combustivel) {
+                        Text("Etanol").tag(EstadoDoCarro.Combustivel?.some(.etanol))
+                        Text("Gasolina").tag(EstadoDoCarro.Combustivel?.some(.gasolina))
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Tanque cheio", isOn: $rascunho.cheio)
+                    TextField("Posto (opcional)", text: $rascunho.posto).focused($campo, equals: .posto).submitLabel(.done)
+                }
+                Section {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Total")
+                        Spacer()
+                        Text(rascunho.total.map(Textos.reais) ?? "–").font(.title2.bold())
+                    }
+                    .accessibilityElement(children: .combine)
+                    BotaoPrincipal(titulo: "Salvar", ocupado: salvando, acao: salvar)
+                        .disabled(salvando || rascunho.total == nil)
+                        .listRowInsets(.init())
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(rascunho.completa == nil ? "Registrar" : "Informar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { fechar() }.disabled(salvando) }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("OK") { campo = nil }
+                }
+            }
+        }
+        .tint(Tema.acao)
+        .interactiveDismissDisabled(salvando)
+        .onAppear { campo = rascunho.litros.isEmpty ? .litros : .preco }
+    }
+
+    private func numero(_ nome: String, exemplo: String, texto: Binding<String>, campo qual: Campo) -> some View {
+        LabeledContent(nome) {
+            TextField(exemplo, text: texto)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($campo, equals: qual)
+                .accessibilityLabel(nome)
+        }
+    }
+
+    private func salvar() {
+        guard !salvando else { return }
+        problema = nil
+        let pedido: PedidoDeAbastecimento
+        do { pedido = try rascunho.pedido() } catch { return mostrar(error.mensagem) }
+        campo = nil
+        salvando = true
+        Task {
+            defer { salvando = false }
+            do throws(ModeloDeAbastecimentos.Falha) {
+                _ = try await modelo.registrar(pedido)
+                if let substitui { modelo.apagarGuardado(substitui) }
+                fechar()
+            } catch {
+                mostrar(error.mensagem)
+            }
+        }
+    }
+
+    private func mostrar(_ mensagem: String) {
+        problema = mensagem
+        AccessibilityNotification.Announcement(mensagem).post()
+    }
+}

@@ -33,7 +33,7 @@ final class EnderecoTests: XCTestCase {
 
     func testRotasFixas() {
         XCTAssertEqual(Set(RotaDoPainel.allCases.map(\.rawValue)),
-                       ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao"])
+                       ["ultima", "v3/tanque", "v3/consumo", "v3/ajustes", "v3/viagens", "v3/manutencao", "v3/abastecimentos"])
     }
 }
 
@@ -552,5 +552,226 @@ final class CarroTests: XCTestCase {
         XCTAssertEqual(e.descricaoDoCarro, "Desenho do carro")
         e.nivelDoTanque = 0.62
         XCTAssertEqual(e.descricaoDoCarro, "Desenho do carro, tanque em 62 por cento")
+    }
+}
+
+@MainActor
+final class AbastecimentoTests: XCTestCase {
+    private let endereco = try! EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+    private var leitura = ArquivoDaUltimaLeitura(url: .temporaryDirectory.appending(path: UUID().uuidString + ".json"))
+    private var arquivo: ArquivoDosGuardados { .init(ao: leitura, de: endereco) }
+    private let pedido = PedidoDeAbastecimento(completa: "a1", t: 1_790_000_000, litros: 30.5, preco_litro: 4.19, combustivel: "etanol", cheio: false, posto: "Posto Exemplo")
+    private let lista = #"{"pode_registrar":true,"itens":[{"id":"a1","t":1790000000,"fonte":"detectado","litros":28.7,"preco_litro":null,"total":null,"combustivel":null,"cheio":null,"posto":null,"antes":18.0,"pct":85.0},{"id":"a0","t":1789000000,"fonte":"manual","litros":30.5,"preco_litro":4.19,"total":127.8,"combustivel":"etanol","cheio":false,"posto":"Posto Exemplo","novo":1}],"meses":[{"mes":"2026-12","gasto":412.0,"litros":98.0,"km":760.0,"custo_km":null,"kml":7.8,"incompleto":true}]}"#
+
+    private func modelo() -> ModeloDeAbastecimentos { .init(endereco: endereco, configuracao: ServidorFalso.configuracao, arquivo: arquivo) }
+
+    private func responder(_ post: Result<(Int, String), URLError>, lista outra: (Int, String)? = nil) {
+        let get = outra ?? (200, lista)
+        ServidorFalso.responder = { $0.httpMethod == "POST" ? post : .success(get) }
+    }
+    private var posts: Int { ServidorFalso.pedidos.filter { $0 == "POST /abc123/v3/abastecimentos" }.count }
+
+    override func setUp() async throws { ServidorFalso.pedidos = [] }
+    override func tearDown() async throws { arquivo.apagar() }
+
+    func testNumeroBrasileiro() {
+        let casos: [(String, String?)] = [("30,5", "30.5"), ("30.5", "30.5"), (" 4,199 ", "4.199"), ("30,", "30"), ("40", "40"), ("0,5", "0.5"),
+                                          ("", nil), (",5", nil), ("1.234,5", nil), ("1,2,3", nil), ("-3", nil), ("3a", nil), ("1e3", nil), ("٣", nil)]
+        for (texto, esperado) in casos {
+            XCTAssertEqual(RascunhoDeAbastecimento.numero(texto), esperado.flatMap { Decimal(string: $0) }, texto)
+        }
+    }
+
+    func testTotais() throws {
+        // 30,5 x 4,19 = 127,795: o centavo não se perde.
+        XCTAssertEqual(RascunhoDeAbastecimento(litros: "30,5", preco: "4,19").total, Decimal(string: "127.8"))
+        XCTAssertEqual(pedido.total, Decimal(string: "127.8"))
+        XCTAssertEqual(RascunhoDeAbastecimento(litros: "33,333", preco: "3,999").total, Decimal(string: "133.3"))
+        XCTAssertNil(RascunhoDeAbastecimento(litros: "0", preco: "4").total)
+        XCTAssertNil(RascunhoDeAbastecimento(litros: "30", preco: "").total)
+        XCTAssertEqual(Textos.reais(Decimal(string: "1127.8")!).replacingOccurrences(of: "\u{00A0}", with: " "), "R$ 1.127,80")
+        XCTAssertEqual(Textos.mes("2026-03"), "Março de 2026")
+        XCTAssertEqual(Textos.mes("x"), "x")
+    }
+
+    func testLimitesDoFormulario() throws {
+        typealias P = RascunhoDeAbastecimento.Problema
+        let casos: [(String, String, EstadoDoCarro.Combustivel?, P)] = [
+            ("0", "4", .etanol, .litros), ("150,1", "4", .etanol, .litros), ("x", "4", .etanol, .litros),
+            ("30", "0,49", .etanol, .preco), ("30", "20,01", .etanol, .preco), ("30", "", .etanol, .preco), ("30", "4", nil, .combustivel),
+        ]
+        for (l, p, c, esperado) in casos {
+            XCTAssertThrowsError(try RascunhoDeAbastecimento(litros: l, preco: p, combustivel: c).pedido(), "\(l) \(p)") { XCTAssertEqual($0 as? P, esperado) }
+        }
+        let certo = try RascunhoDeAbastecimento(litros: "150", preco: "0,5", combustivel: .gasolina, posto: "  " + String(repeating: "a", count: 80)).pedido()
+        XCTAssertEqual(certo.posto?.count, 60)
+        XCTAssertEqual(certo.combustivel, "gasolina")
+        XCTAssertNil(try RascunhoDeAbastecimento(litros: "1", preco: "1", combustivel: .etanol, posto: "  ").pedido().posto)
+    }
+
+    func testListaDoContrato() async throws {
+        responder(.success((500, "")))
+        let m = modelo()
+        await m.atualizar()
+        XCTAssertNil(m.erro)
+        XCTAssertEqual(m.faltaInformar.map(\.id), ["a1"])
+        XCTAssertEqual(m.informados.map(\.id), ["a0"])
+        XCTAssertNil(m.dados?.meses.first?.custo_km)
+        XCTAssertEqual(ServidorFalso.pedidos, ["GET /abc123/v3/abastecimentos"])
+        let r = RascunhoDeAbastecimento(completando: m.faltaInformar[0], combustivel: .etanol)
+        XCTAssertEqual([r.litros, r.preco, r.completa], ["28,7", "", "a1"])
+        XCTAssertEqual(r.quando, Date(timeIntervalSince1970: 1_790_000_000))
+        let dezembro = Date(timeIntervalSince1970: 1_796_500_000)
+        XCTAssertEqual(m.dados?.mes(de: dezembro)?.gasto, 412)
+        XCTAssertNil(m.dados?.mes(de: dezembro.addingTimeInterval(-60 * 86400)))
+    }
+
+    func testEnviaSoOCombinado() async throws {
+        var corpo: [String: Any] = [:]
+        ServidorFalso.responder = { [lista] r in
+            guard r.httpMethod == "POST", let s = r.httpBodyStream else { return .success((200, lista)) }
+            s.open()
+            var b = [UInt8](repeating: 0, count: 2000)
+            let n = s.read(&b, maxLength: 2000)
+            corpo = (try? JSONSerialization.jsonObject(with: Data(b.prefix(n)))) as? [String: Any] ?? [:]
+            return .success((200, #"{"id":"a1"}"#))
+        }
+        let m = modelo()
+        let r = try await m.registrar(pedido)
+        XCTAssertEqual(r, .enviado)
+        XCTAssertEqual(m.fila, [])
+        XCTAssertEqual(Set(corpo.keys), ["pedido", "completa", "t", "litros", "preco_litro", "combustivel", "cheio", "posto"])
+        XCTAssertEqual(corpo["pedido"] as? String, pedido.pedido)
+        XCTAssertEqual(corpo["preco_litro"] as? Double, 4.19)
+        XCTAssertEqual(ServidorFalso.pedidos.first, "POST /abc123/v3/abastecimentos")
+        await m.atualizar()
+        XCTAssertEqual(posts, 1)
+    }
+
+    func testSemRedeGuardaEReenviaComOMesmoPedido() async throws {
+        responder(.failure(URLError(.notConnectedToInternet)))
+        let r = try await modelo().registrar(pedido)
+        XCTAssertEqual(r, .guardado)
+
+        // App reaberto: a fila volta do arquivo, e o detectado respondido não aparece mais como pendência.
+        let m = modelo()
+        XCTAssertEqual(m.fila.map(\.pedido), [pedido])
+        await m.atualizar()
+        XCTAssertEqual(m.fila.map(\.pedido), [pedido])
+        XCTAssertEqual(m.faltaInformar, [])
+
+        var repetidos: [String] = []
+        let resposta = lista
+        ServidorFalso.responder = { r in
+            guard r.httpMethod == "POST", let s = r.httpBodyStream else { return .success((200, resposta)) }
+            s.open()
+            var b = [UInt8](repeating: 0, count: 2000)
+            let n = s.read(&b, maxLength: 2000)
+            repetidos.append((try? JSONDecoder().decode(PedidoDeAbastecimento.self, from: Data(b.prefix(n))))?.pedido ?? "")
+            return .success((200, #"{"id":"a1"}"#))
+        }
+        await m.enviarOQueFalta()
+        XCTAssertEqual(repetidos, [pedido.pedido])
+        XCTAssertEqual(m.fila, [])
+        await m.enviarOQueFalta()
+        XCTAssertEqual(repetidos.count, 1)
+        XCTAssertEqual(modelo().fila, [])
+    }
+
+    func testRespostaEstranhaNaoContaComoEnviado() async throws {
+        for resposta in [(200, "<html>"), (200, "{}"), (302, ""), (500, "")] {
+            responder(.success(resposta))
+            let m = modelo()
+            let r = try await m.registrar(pedido)
+            XCTAssertEqual(r, .guardado, "\(resposta)")
+            m.apagarGuardado(pedido.id)
+        }
+    }
+
+    func testRecusaNaTelaDevolveOFormulario() async throws {
+        let casos: [(Int, String, ErroDoRegistro)] = [
+            (400, #"{"erro":"litros fora do limite"}"#, .dados("litros fora do limite")), (400, "x", .dados(nil)), (400, #"{"erro":" "}"#, .dados(nil)), (403, "{}", .semPermissao),
+        ]
+        for (codigo, corpo, esperado) in casos {
+            responder(.success((codigo, corpo)))
+            let m = modelo()
+            do { _ = try await m.registrar(pedido); XCTFail("aceitou \(codigo)") } catch { XCTAssertEqual(error, .registro(esperado)) }
+            XCTAssertEqual(m.fila, [])
+            XCTAssertEqual(modelo().fila, [])
+        }
+    }
+
+    func testRecusaNoReenvioFicaGuardadaESemInsistir() async throws {
+        responder(.failure(URLError(.timedOut)))
+        let m = modelo()
+        _ = try await m.registrar(pedido)
+        responder(.success((403, "{}")))
+        await m.enviarOQueFalta()
+        XCTAssertEqual(m.fila.first?.recusa, .semPermissao)
+        let antes = posts
+        await m.enviarOQueFalta()
+        XCTAssertEqual(posts, antes)
+        responder(.success((400, #"{"erro":"antigo demais"}"#)))
+        await m.tentarDeNovo(pedido.id)
+        XCTAssertEqual(modelo().fila.first?.recusa, .dados("antigo demais"))
+        XCTAssertEqual(RascunhoDeAbastecimento(corrigindo: pedido).litros, "30,5")
+    }
+
+    func testAcessoInvalidoNaoPerdeOAbastecimento() async throws {
+        responder(.success((404, "")), lista: (404, ""))
+        let m = modelo()
+        let r = try await m.registrar(pedido)
+        XCTAssertEqual(r, .guardado)
+        await m.atualizar()
+        XCTAssertTrue(m.semRota)
+        XCTAssertFalse(m.podeRegistrar)
+        XCTAssertEqual(m.fila.map(\.recusa), [nil])
+        XCTAssertEqual(posts, 1, "sem a rota, não insiste")
+    }
+
+    func testMuitosRegistrosEsperaSemInsistir() async throws {
+        responder(.success((429, "")))
+        let m = modelo()
+        var outro = pedido
+        outro.pedido = "outro"
+        for p in [pedido, outro] {
+            let r = try await m.registrar(p)
+            XCTAssertEqual(r, .guardado)
+        }
+        await m.enviarOQueFalta()
+        await m.atualizar()
+        XCTAssertEqual(posts, 1)
+        XCTAssertEqual(m.fila.map(\.recusa), [nil, nil])
+        XCTAssertTrue(m.esperando())
+        XCTAssertFalse(m.esperando(em: .now.addingTimeInterval(16 * 60)))
+    }
+
+    func testPermissaoVemDesligada() async throws {
+        for pode in ["false", "null"] {
+            responder(.success((403, "")), lista: (200, #"{"pode_registrar":\#(pode),"itens":[],"meses":[]}"#))
+            let m = modelo()
+            XCTAssertTrue(m.podeRegistrar, "sem lista, guarda")
+            await m.atualizar()
+            XCTAssertTrue(m.semPermissao)
+            XCTAssertFalse(m.podeRegistrar)
+        }
+    }
+
+    func testFilaSeparadaPorServidor() async throws {
+        responder(.failure(URLError(.timedOut)))
+        _ = try await modelo().registrar(pedido)
+        let outro = ArquivoDosGuardados(ao: leitura, de: try EnderecoDoPainel(texto: "https://outro.exemplo/abc123"))
+        XCTAssertEqual(outro.ler(), [])
+        let novoAcesso = ArquivoDosGuardados(ao: leitura, de: try EnderecoDoPainel(texto: "https://carro.exemplo/outro-token"))
+        XCTAssertEqual(novoAcesso.ler()?.count, 1)
+        XCTAssertFalse(arquivo.url.absoluteString.contains("carro.exemplo") || arquivo.url.absoluteString.contains("abc123"))
+        try Data("estragado".utf8).write(to: arquivo.url)
+        do { _ = try await modelo().registrar(pedido); XCTFail("gravou por cima") } catch { XCTAssertEqual(error, .naoGuardou) }
+    }
+
+    func testExemploNaoRegistra() {
+        let m = ModeloDeAbastecimentos(exemplo: .exemplo())
+        XCTAssertFalse(m.podeRegistrar)
+        XCTAssertNotNil(m.dados?.mes(de: .now))
     }
 }

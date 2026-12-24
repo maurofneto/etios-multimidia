@@ -1,6 +1,6 @@
 import Foundation
 
-/// Fonte de leitura do estado do carro. O app só consulta, nunca envia comandos.
+/// Fonte de leitura do estado do carro. Aqui o app só consulta, nunca envia comandos.
 protocol LeitorDoCarro: Sendable {
     /// Última leitura real guardada neste aparelho, se houver.
     func ultimoConhecido() async -> EstadoDoCarro?

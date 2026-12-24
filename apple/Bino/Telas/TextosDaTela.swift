@@ -44,6 +44,38 @@ extension ErroDaLigacao {
     }
 }
 
+extension RascunhoDeAbastecimento.Problema {
+    var mensagem: String {
+        switch self {
+        case .litros: "Confira os litros: use um número até 150, como 30,5."
+        case .preco: "Confira o preço por litro: use um valor entre 0,50 e 20,00, como 4,19."
+        case .combustivel: "Escolha etanol ou gasolina."
+        }
+    }
+}
+
+extension RecusaDoRegistro {
+    var mensagem: String {
+        switch self {
+        case .dados(let motivo): motivo.map { "O painel não aceitou: \($0)" } ?? "O painel não aceitou estes dados. Confira os valores."
+        case .semPermissao: "Este iPhone não pode registrar. Libere no painel do carro, em Ajustes > Conexões > Celulares."
+        }
+    }
+}
+
+extension ModeloDeAbastecimentos.Falha {
+    var mensagem: String {
+        switch self {
+        case .registro(.dados(let motivo)): RecusaDoRegistro.dados(motivo).mensagem
+        case .registro(.semPermissao): RecusaDoRegistro.semPermissao.mensagem
+        case .registro(.muitos): "Muitos registros seguidos, tente mais tarde."
+        case .registro(.semAcesso): ErroDoPainel.recusado.mensagem
+        case .registro(.semResposta(let erro)): erro.mensagem
+        case .naoGuardou: "Não consegui guardar neste iPhone. Tente de novo."
+        }
+    }
+}
+
 /// Nulo para o cancelamento, que não é um problema para mostrar.
 func mensagemDeLigacao(_ erro: any Error) -> String? {
     switch erro {

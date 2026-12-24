@@ -13,6 +13,7 @@ final class ModeloDoInicio {
     /// Há um endereço recebido por código que ainda não passou no teste.
     private(set) var temPendente = false
     private(set) var nomeDoCarro: String?
+    private(set) var abastecimentos = ModeloDeAbastecimentos(exemplo: .exemplo())
     /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
     let servidorDeFabrica: String?
 
@@ -63,6 +64,9 @@ final class ModeloDoInicio {
 
     private func usar(_ endereco: EnderecoDoPainel) {
         trocarLeitor(LeitorDoServidor(cliente: ClienteDoPainel(endereco: endereco, configuracao: configuracao), arquivo: arquivo))
+        abastecimentos = ModeloDeAbastecimentos(
+            endereco: endereco, configuracao: configuracao, arquivo: ArquivoDosGuardados(ao: arquivo, de: endereco)
+        )
         modo = .ligado
     }
 
@@ -97,6 +101,7 @@ final class ModeloDoInicio {
         emAndamento = tarefa
         await tarefa.value
         if minha == geracao { emAndamento = nil }
+        if minha == geracao, erro == nil { Task { [abastecimentos] in await abastecimentos.enviarOQueFalta() } }
     }
 
     /// Endereço completo, sem código: nenhuma tela pede isso, só os testes usam. Só salva depois que o painel responde.
@@ -178,6 +183,7 @@ final class ModeloDoInicio {
     private func ativar(_ endereco: EnderecoDoPainel) async throws {
         try cofre.salvar(endereco)
         apagarPendente()
+        abastecimentos.encerrar()
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         usar(endereco)
@@ -197,9 +203,11 @@ final class ModeloDoInicio {
         temPendente = false
         nomeDoCarro = nil
         preferencias.removeObject(forKey: Self.chaveDoNome)
+        abastecimentos.encerrar(apagando: true)
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         trocarLeitor(LeitorDeExemplo())
+        abastecimentos = ModeloDeAbastecimentos(exemplo: .exemplo())
         modo = .exemplo
         watch?.desconectar()
         await atualizar()

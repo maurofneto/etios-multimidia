@@ -5,6 +5,7 @@ struct InicioView: View {
     let conectar: () -> Void
     @Environment(\.scenePhase) private var fase
     @State private var mostrarConexao = false
+    @State private var mostrarAbastecimento = false
 
     var body: some View {
         ScrollView {
@@ -25,6 +26,9 @@ struct InicioView: View {
         .foregroundStyle(Tema.texto)
         .tint(Tema.acao)
         .sheet(isPresented: $mostrarConexao) { ConexaoView(modelo: modelo) }
+        .sheet(isPresented: $mostrarAbastecimento) {
+            AbastecimentoView(modelo: modelo.abastecimentos, combustivel: modelo.estado?.combustivel, acessoRecusado: modelo.erro == .recusado)
+        }
         .task(id: fase) {
             guard fase == .active else { return }
             var completo = true
@@ -50,8 +54,8 @@ struct InicioView: View {
                 Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
                 CarroView(estado: estado)
                 Autonomia(estado: estado)
-                Atalhos()
-                Informacoes(estado: estado, agora: agora)
+                Atalhos(faltaEnviar: modelo.abastecimentos.fila.count) { mostrarAbastecimento = true }
+                Informacoes(estado: estado, agora: agora) { mostrarAbastecimento = true }
             } else if modelo.erro != nil {
                 Button("Tentar de novo") { Task { await modelo.atualizar(completo: true) } }
                     .buttonStyle(.bordered)
@@ -68,7 +72,7 @@ struct InicioView: View {
     }
 }
 
-private struct Aviso: View {
+struct Aviso: View {
     let texto: String
     let cor: Color
 
@@ -204,16 +208,12 @@ private struct Autonomia: View {
     }
 }
 
-/// Ainda sem ação: por isso não são botões, nem para o toque nem para o VoiceOver.
+/// "Casa" e "Achar" ainda não têm ação: por isso não são botões, nem para o toque nem para o VoiceOver.
 private struct Atalhos: View {
+    let faltaEnviar: Int
+    let abastecer: () -> Void
     @Environment(\.dynamicTypeSize) private var tamanhoDoTexto
     @ScaledMetric(relativeTo: .title3) private var alturaDoIcone = 26.0
-
-    private let itens = [
-        (nome: "Casa", icone: "house.fill"),
-        (nome: "Achar", icone: "location.magnifyingglass"),
-        (nome: "Abasteci", icone: "fuelpump.fill"),
-    ]
 
     var body: some View {
         let emColuna = tamanhoDoTexto >= .xxxLarge
@@ -222,31 +222,40 @@ private struct Atalhos: View {
             : AnyLayout(HStackLayout(spacing: 10))
 
         disposicao {
-            ForEach(itens, id: \.nome) { item in
-                VStack(alignment: emColuna ? .leading : .center, spacing: 6) {
-                    Image(systemName: item.icone)
-                        .font(.title3)
-                        .foregroundStyle(Tema.acao)
-                        .frame(height: alturaDoIcone)
-                    Text(item.nome).font(.subheadline.weight(.semibold))
-                    Text("Em breve")
-                        .font(.caption)
-                        .foregroundStyle(Tema.secundario)
-                }
-                .padding(.horizontal, emColuna ? 16 : 6)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, alignment: emColuna ? .leading : .center)
-                .background(Tema.cartao, in: .rect(cornerRadius: 16))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(item.nome), em breve")
+            cartao("Casa", "house.fill", "Em breve", emColuna: emColuna)
+            cartao("Achar", "location.magnifyingglass", "Em breve", emColuna: emColuna)
+            Button(action: abastecer) {
+                cartao("Abasteci", "fuelpump.fill", faltaEnviar == 0 ? "Registrar" : "Falta enviar", emColuna: emColuna)
             }
+            .buttonStyle(.plain)
         }
+    }
+
+    private func cartao(_ nome: String, _ icone: String, _ detalhe: String, emColuna: Bool) -> some View {
+        VStack(alignment: emColuna ? .leading : .center, spacing: 6) {
+            Image(systemName: icone)
+                .font(.title3)
+                .foregroundStyle(Tema.acao)
+                .frame(height: alturaDoIcone)
+            Text(nome).font(.subheadline.weight(.semibold))
+            Text(detalhe)
+                .font(.caption)
+                .foregroundStyle(Tema.secundario)
+        }
+        .padding(.horizontal, emColuna ? 16 : 6)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: emColuna ? .leading : .center)
+        .background(Tema.cartao, in: .rect(cornerRadius: 16))
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(nome), \(detalhe.lowercased())")
     }
 }
 
 private struct Informacoes: View {
     let estado: EstadoDoCarro
     let agora: Date
+    let abrirAbastecimento: () -> Void
     @Environment(\.openURL) private var abrir
 
     private var corDaManutencao: Color {
@@ -272,7 +281,11 @@ private struct Informacoes: View {
             Divider().padding(.leading, 16)
             Linha(titulo: "Viagens", detalhe: estado.textoDeViagens(em: agora), icone: "road.lanes")
             Divider().padding(.leading, 16)
-            Linha(titulo: "Combustível", detalhe: estado.textoDeCombustivel, icone: "fuelpump")
+            Button(action: abrirAbastecimento) {
+                Linha(titulo: "Combustível", detalhe: estado.textoDeCombustivel, icone: "fuelpump", corDoDetalhe: Tema.acao)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abre os abastecimentos")
             Divider().padding(.leading, 16)
             Linha(titulo: "Manutenção", detalhe: estado.manutencao?.texto ?? Textos.semDado, icone: "wrench.and.screwdriver", corDoIcone: corDaManutencao)
         }

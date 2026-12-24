@@ -1,6 +1,6 @@
 # Bino para iPhone e Apple Watch
 
-App de iPhone (iOS 17+) e Apple Watch (watchOS 10+), em SwiftUI, para consultar o carro. O iPhone lê o painel da `central/` e só consulta: não envia nem altera nada no servidor.
+App de iPhone (iOS 17+) e Apple Watch (watchOS 10+), em SwiftUI, para consultar o carro. O iPhone lê o painel da `central/`. A única coisa que envia é o abastecimento que a pessoa registra.
 
 | Boas-vindas | Código | Início, claro | Início, escuro | Watch |
 | --- | --- | --- | --- | --- |
@@ -42,9 +42,10 @@ O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swif
 
 ## Como lê o servidor
 
-- Fora a troca do código, em `Bino/Servidor/TrocaDoCodigo.swift`, só faz `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens` e `/v3/manutencao`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
+- Lê com `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens`, `/v3/manutencao` e `/v3/abastecimentos`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
 - Com o app aberto, lê a última posição e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
+- Só há dois `POST`, cada um no seu arquivo: a troca do código (`TrocaDoCodigo.swift`) e o registro de abastecimento (`RegistroDeAbastecimento.swift`), que segue `docs/contrato-iphone.md`. Sem rede, o abastecimento fica no iPhone e é reenviado com o mesmo `pedido`, que o servidor guarda uma vez só.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
 - O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro.
 

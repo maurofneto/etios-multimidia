@@ -19,12 +19,15 @@
 		46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */; };
 		4CC0C0C1D48E2662027BD2B5 /* EnderecoDoPainel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */; };
 		5D97B33F318515CA8E8E4540 /* ResumoParaWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 985B0F1412427C643D67F2A9 /* ResumoParaWatch.swift */; };
+		5E5B45DE8865F68844758695 /* Abastecimento.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC6C1935EBBD937D43964EB /* Abastecimento.swift */; };
 		65B0D972CE356B8B5E496178 /* Tema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8BD7AA5638E93F2B8452EA /* Tema.swift */; };
 		69988E5BE2C9268674FECD69 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 769DC98FA1EEE3C24338B4D5 /* Assets.xcassets */; };
 		70D36C7C972F4A6E5982C05A /* EstadoDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F9083B1A9914DC2F2C5016 /* EstadoDoCarro.swift */; };
 		779D8655A5A2064DD9627A38 /* BinoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157020A918DCD647E714DC82 /* BinoApp.swift */; };
 		7E07F3981135CE58D7B469A0 /* BinoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8473A349D07A12B5DB456522 /* BinoWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8BCFCDD00183A40449AF2A7D /* BinoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9913A0FBEE09519DE2EC2426 /* BinoTests.swift */; };
+		A904D20B9935E86E5B08459E /* AbastecimentoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8224042952DDDA3A6B32F2 /* AbastecimentoView.swift */; };
+		ADC7E5FD062A5D0AD00DA58B /* ModeloDeAbastecimentos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */; };
 		B0FE1546330A65962B168422 /* Respostas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231B20B69078823B71A54985 /* Respostas.swift */; };
 		BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DE3551068A84C6FFE0C191 /* CarroView.swift */; };
 		C07CC2A07C2A4198FF1E5E31 /* Textos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895F1F61B04BC104EC6D13D6 /* Textos.swift */; };
@@ -35,6 +38,7 @@
 		DA6F0B98D7578AA8696B1096 /* TrocaDoCodigo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */; };
 		DB71D33AB02626138316085D /* BinoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF24AA7AD85F8FDAE42B895 /* BinoWatchApp.swift */; };
 		E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 784357A67D84AE10F0229584 /* ModeloDoInicio.swift */; };
+		E456C317D599462752E59624 /* RegistroDeAbastecimento.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1846E88EF07F95AD118754 /* RegistroDeAbastecimento.swift */; };
 		E498F4CD4892C52EDA420220 /* ResumoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA18A77D8FFA2C5A98CDBC1 /* ResumoView.swift */; };
 		E4F93E28CC163083D8CE94AC /* ConectarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */; };
 		EBA7890D2BB02526333F1700 /* ClienteDoPainel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E31B207F249B2B0743A5EF2 /* ClienteDoPainel.swift */; };
@@ -79,8 +83,11 @@
 		231B20B69078823B71A54985 /* Respostas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Respostas.swift; sourceTree = "<group>"; };
 		34206CC3DFA796B001DEB304 /* LeitorDeQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDeQR.swift; sourceTree = "<group>"; };
 		41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnderecoDoPainel.swift; sourceTree = "<group>"; };
+		4D1846E88EF07F95AD118754 /* RegistroDeAbastecimento.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegistroDeAbastecimento.swift; sourceTree = "<group>"; };
 		5691292D8338E2D3580A0E96 /* InicioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InicioView.swift; sourceTree = "<group>"; };
+		685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDeAbastecimentos.swift; sourceTree = "<group>"; };
 		6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeitorDoServidor.swift; sourceTree = "<group>"; };
+		6B8224042952DDDA3A6B32F2 /* AbastecimentoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AbastecimentoView.swift; sourceTree = "<group>"; };
 		6B8BD7AA5638E93F2B8452EA /* Tema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tema.swift; sourceTree = "<group>"; };
 		769DC98FA1EEE3C24338B4D5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		784357A67D84AE10F0229584 /* ModeloDoInicio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModeloDoInicio.swift; sourceTree = "<group>"; };
@@ -104,6 +111,7 @@
 		B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConectarView.swift; sourceTree = "<group>"; };
 		BD1FBBF6084600B654059F91 /* Bino.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Bino.xcconfig; sourceTree = "<group>"; };
 		C9F9083B1A9914DC2F2C5016 /* EstadoDoCarro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EstadoDoCarro.swift; sourceTree = "<group>"; };
+		EAC6C1935EBBD937D43964EB /* Abastecimento.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Abastecimento.swift; sourceTree = "<group>"; };
 		EECA03C79B49E6539F74EDDB /* Bino.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bino.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FCF24AA7AD85F8FDAE42B895 /* BinoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoWatchApp.swift; sourceTree = "<group>"; };
 		FF5CBDF2CAD13B316AD424C9 /* RaizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaizView.swift; sourceTree = "<group>"; };
@@ -113,6 +121,7 @@
 		323AA0C445365064C0463AF1 /* Dados */ = {
 			isa = PBXGroup;
 			children = (
+				EAC6C1935EBBD937D43964EB /* Abastecimento.swift */,
 				C9F9083B1A9914DC2F2C5016 /* EstadoDoCarro.swift */,
 				AEDF1680DB33E108551E74F3 /* LeitorDeExemplo.swift */,
 				87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */,
@@ -145,6 +154,7 @@
 				8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */,
 				41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */,
 				6B6F3956340F3F632F8D2354 /* LeitorDoServidor.swift */,
+				4D1846E88EF07F95AD118754 /* RegistroDeAbastecimento.swift */,
 				231B20B69078823B71A54985 /* Respostas.swift */,
 				93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */,
 			);
@@ -156,6 +166,7 @@
 			children = (
 				A4F78CEB04B5510B304A2D73 /* Assets.xcassets */,
 				157020A918DCD647E714DC82 /* BinoApp.swift */,
+				685E380D4F88C6EC3E0DE2A7 /* ModeloDeAbastecimentos.swift */,
 				784357A67D84AE10F0229584 /* ModeloDoInicio.swift */,
 				323AA0C445365064C0463AF1 /* Dados */,
 				CABF80412D8E5EB4FB9B2856 /* Relogio */,
@@ -168,6 +179,7 @@
 		7A19E4743F6CC4BFBC99D722 /* Telas */ = {
 			isa = PBXGroup;
 			children = (
+				6B8224042952DDDA3A6B32F2 /* AbastecimentoView.swift */,
 				94DE3551068A84C6FFE0C191 /* CarroView.swift */,
 				B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */,
 				90D00D96DDE1637B011068CA /* ConexaoView.swift */,
@@ -374,6 +386,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5E5B45DE8865F68844758695 /* Abastecimento.swift in Sources */,
+				A904D20B9935E86E5B08459E /* AbastecimentoView.swift in Sources */,
 				779D8655A5A2064DD9627A38 /* BinoApp.swift in Sources */,
 				BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */,
 				EBA7890D2BB02526333F1700 /* ClienteDoPainel.swift in Sources */,
@@ -389,8 +403,10 @@
 				16E2ADD4F54E4E6E595C1F8B /* LeitorDeQR.swift in Sources */,
 				46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */,
 				1FC2D76C3D524386AB065764 /* LeitorDoServidor.swift in Sources */,
+				ADC7E5FD062A5D0AD00DA58B /* ModeloDeAbastecimentos.swift in Sources */,
 				E383AF4C3722A6A3561322ED /* ModeloDoInicio.swift in Sources */,
 				0BD6D2D8FBDBB00AE34BD43B /* RaizView.swift in Sources */,
+				E456C317D599462752E59624 /* RegistroDeAbastecimento.swift in Sources */,
 				B0FE1546330A65962B168422 /* Respostas.swift in Sources */,
 				5D97B33F318515CA8E8E4540 /* ResumoParaWatch.swift in Sources */,
 				0E7F47D1DF70ABEEF21DCDE3 /* Tema.swift in Sources */,
