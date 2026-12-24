@@ -6,12 +6,15 @@ struct ResumoParaWatch: Equatable, Sendable {
     /// De 0 a 1.
     var nivelDoTanque: Double?
     var leituraEm: Date?
+    /// O nome que a pessoa deu ao carro.
+    var nome: String?
 
     private enum Chave {
         static let conectado = "conectado"
         static let autonomia = "autonomia"
         static let tanque = "tanque"
         static let leitura = "leitura"
+        static let nome = "nome"
     }
 
     /// Mensagem que manda o Watch esquecer o que tinha guardado.
@@ -22,13 +25,15 @@ struct ResumoParaWatch: Equatable, Sendable {
         if let autonomiaKm { c[Chave.autonomia] = autonomiaKm }
         if let nivelDoTanque { c[Chave.tanque] = nivelDoTanque }
         if let leituraEm { c[Chave.leitura] = leituraEm.timeIntervalSince1970 }
+        if let nome { c[Chave.nome] = nome }
         return c
     }
 
-    init(autonomiaKm: Int? = nil, nivelDoTanque: Double? = nil, leituraEm: Date? = nil) {
+    init(autonomiaKm: Int? = nil, nivelDoTanque: Double? = nil, leituraEm: Date? = nil, nome: String? = nil) {
         self.autonomiaKm = autonomiaKm
         self.nivelDoTanque = nivelDoTanque
         self.leituraEm = leituraEm
+        self.nome = nome
     }
 
     /// Nulo quando não há nada recebido ou quando o iPhone foi desligado do carro.
@@ -37,5 +42,6 @@ struct ResumoParaWatch: Equatable, Sendable {
         autonomiaKm = c[Chave.autonomia] as? Int
         nivelDoTanque = c[Chave.tanque] as? Double
         leituraEm = (c[Chave.leitura] as? Double).map(Date.init(timeIntervalSince1970:))
+        nome = c[Chave.nome] as? String
     }
 }

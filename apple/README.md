@@ -2,25 +2,36 @@
 
 App de iPhone (iOS 17+) e Apple Watch (watchOS 10+), em SwiftUI, para consultar o carro. O iPhone lê o painel da `central/` e só consulta: não envia nem altera nada no servidor.
 
-| Escuro | Claro | Watch |
-| --- | --- | --- |
-| ![Início no tema escuro](capturas/iphone-dark.png) | ![Início no tema claro](capturas/iphone-light.png) | ![Resumo no Watch](capturas/watch.png) |
+| Boas-vindas | Código | Início, claro | Início, escuro | Watch |
+| --- | --- | --- | --- | --- |
+| ![Boas-vindas](capturas/boas-vindas.png) | ![Código de 6 números](capturas/codigo.png) | ![Início no tema claro](capturas/iphone-light.png) | ![Início no tema escuro](capturas/iphone-dark.png) | ![Resumo no Watch](capturas/watch.png) |
 
 As capturas usam dados inventados.
 
-## Ligar ao carro
+## Conectar ao carro
 
-Sem endereço salvo, o app mostra dados de exemplo e avisa isso na tela. Em "Ligar ao carro" há três caminhos:
+Sem ligação salva, o app abre nas boas-vindas. "Ver exemplo" mostra dados inventados e avisa isso na tela.
 
-1. **Ler QR Code**: no painel do carro, abra Ajustes > Conexões > Ligar celular e aponte a câmera. O app mostra o servidor e pede confirmação antes de enviar algo.
-2. **Digitar código**: o endereço do painel, como `carro.exemplo.com`, e o código de 8 letras ou números que aparece junto do QR.
-3. **Opção avançada**: colar o endereço completo que abre o painel, em `https`.
+1. Toque em "Conectar ao carro" e aponte a câmera para o QR Code do painel (Ajustes > Conexões > Ligar celular).
+2. Se preferir, toque em "Digitar código" e digite os 6 números que aparecem no painel. Sem câmera, o app já abre nessa tela.
+3. Dê um nome ao carro ou toque em "Pular". O nome fica no iPhone e no Watch, e muda em Conexão, no botão de ajustes do Início.
 
-O endereço completo contém o token e funciona como uma senha. Ele fica só no Keychain do iPhone, sem iCloud, e não vai para o Watch. O Keychain pode continuar guardado depois de apagar o app: para remover o endereço, use "Desconectar do carro" antes.
+O código de 6 números não diz qual é o servidor, então o app o traz da configuração, descrita abaixo. Um QR desse servidor conecta direto. Um QR de outro servidor mostra o endereço e pede confirmação.
+
+O acesso recebido funciona como uma senha. Ele fica só no Keychain do iPhone, sem iCloud, e não vai para o Watch. O Keychain pode continuar guardado depois de apagar o app: para remover o acesso, use "Desconectar do carro" antes.
+
+## Configuração local
+
+Copie `Local.exemplo.xcconfig` para `Local.xcconfig`, na mesma pasta, e preencha:
+
+- `SERVIDOR_DO_PAINEL`: o servidor usado pelo código de 6 números, sem `https://`.
+- `DEVELOPMENT_TEAM`: a equipe de assinatura, para instalar no iPhone.
+
+O git ignora o `Local.xcconfig`. Sem ele, o projeto compila e o app conecta só pelo QR Code.
 
 ### Contrato do código
 
-- O QR contém `https://HOST/parear/CODIGO`. O app faz `POST` nesse endereço com `{"nome":"iPhone"}`.
+- O QR contém `https://HOST/parear/CODIGO`, com 8 letras ou números. O código digitado tem 6 números. Nos dois casos o app faz `POST` em `https://HOST/parear/CODIGO` com `{"nome":"iPhone"}`.
 - `200` traz `{"token":"..."}`, e o app passa a usar `https://HOST/token`. `404` é código vencido, usado ou inválido. `429` é excesso de tentativas.
 - O servidor gasta o código ao responder. Por isso o token é guardado antes do teste. Se o painel não responder, "Testar de novo" usa o token guardado, sem repetir o `POST`.
 - Um endereço que já estava em uso só é trocado depois que `/ultima` responde com o token novo.
@@ -31,7 +42,7 @@ O endereço completo contém o token e funciona como uma senha. Ele fica só no 
 - Com o app aberto, lê a última posição e o tanque a cada 30 s, e o resto a cada 2 min. Puxar a tela ou voltar ao app lê tudo.
 - Recusa redirecionamentos e não usa cache nem cookies.
 - Se o servidor falhar, mostra a última leitura real, com a idade dela e o erro. Essa leitura fica no iPhone sem a localização.
-- O Watch recebe do iPhone só autonomia, tanque e horário da leitura.
+- O Watch recebe do iPhone só autonomia, tanque, horário da leitura e o nome do carro.
 
 ## Pastas
 

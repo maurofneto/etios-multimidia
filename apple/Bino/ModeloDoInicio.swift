@@ -12,8 +12,9 @@ final class ModeloDoInicio {
     private(set) var ligando = false
     /// Há um endereço recebido por código que ainda não passou no teste.
     private(set) var temPendente = false
-    /// Último servidor ligado, sem token, para já preencher o campo.
-    private(set) var ultimoServidor: String
+    private(set) var nomeDoCarro: String?
+    /// Servidor que veio na configuração do app. Sem ele, só o QR Code conecta.
+    let servidorDeFabrica: String?
 
     @ObservationIgnored private let cofre: any CofreDoEndereco
     @ObservationIgnored private let cofrePendente: any CofreDoEndereco
@@ -32,12 +33,14 @@ final class ModeloDoInicio {
         preferencias: UserDefaults = .standard,
         arquivo: ArquivoDaUltimaLeitura = .padrao,
         configuracao: URLSessionConfiguration = ClienteDoPainel.configuracaoPadrao,
+        servidorDeFabrica: String? = Bundle.main.object(forInfoDictionaryKey: "ServidorDoPainel") as? String,
         watch: EnvioAoWatch? = nil
     ) {
         self.cofre = cofre
         self.cofrePendente = cofrePendente
         self.preferencias = preferencias
-        ultimoServidor = preferencias.string(forKey: Self.chaveDoServidor) ?? ""
+        nomeDoCarro = preferencias.string(forKey: Self.chaveDoNome)
+        self.servidorDeFabrica = servidorDeFabrica.flatMap { try? ConviteDeLigacao(servidor: $0, codigo: "000000").servidor }
         self.arquivo = arquivo
         self.configuracao = configuracao
         self.watch = watch
@@ -46,7 +49,7 @@ final class ModeloDoInicio {
         temPendente = (try? cofrePendente.ler()) != nil
     }
 
-    private static let chaveDoServidor = "ultimoServidor"
+    private static let chaveDoNome = "nomeDoCarro"
 
     private func abrirCofre() {
         do {
@@ -85,7 +88,7 @@ final class ModeloDoInicio {
                 guard minha == geracao else { return }
                 estado = novo
                 erro = nil
-                if modo == .ligado { watch?.enviar(novo.resumoParaWatch) }
+                enviarAoWatch()
             } catch {
                 guard minha == geracao, !(error is CancellationError) else { return }
                 self.erro = error as? ErroDoPainel ?? .foraDoAr
@@ -113,6 +116,28 @@ final class ModeloDoInicio {
             self.temPendente = true
             try await self.usarPendente(endereco)
         }
+    }
+
+    /// Código digitado: o servidor é o de fábrica.
+    func ligar(codigo: String) async throws {
+        try await ligar(convite: ConviteDeLigacao(servidor: servidorDeFabrica ?? "", codigo: codigo))
+    }
+
+    /// QR de um servidor que não é o de fábrica pede confirmação antes de enviar o código.
+    func precisaConfirmar(_ convite: ConviteDeLigacao) -> Bool { convite.servidor != servidorDeFabrica }
+
+    /// O nome fica neste iPhone e no Watch. Vazio volta a não ter nome.
+    func darNome(_ texto: String) {
+        let limpo = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        nomeDoCarro = limpo.isEmpty ? nil : limpo
+        preferencias.set(nomeDoCarro, forKey: Self.chaveDoNome)
+        enviarAoWatch()
+    }
+
+    private func enviarAoWatch() {
+        guard modo == .ligado, var resumo = estado?.resumoParaWatch else { return }
+        resumo.nome = nomeDoCarro
+        watch?.enviar(resumo)
     }
 
     func testarPendente() async throws {
@@ -156,8 +181,6 @@ final class ModeloDoInicio {
     private func ativar(_ endereco: EnderecoDoPainel) async throws {
         try cofre.salvar(endereco)
         apagarPendente()
-        ultimoServidor = endereco.servidor
-        preferencias.set(ultimoServidor, forKey: Self.chaveDoServidor)
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         usar(endereco)
@@ -175,6 +198,8 @@ final class ModeloDoInicio {
         try cofre.apagar()
         try cofrePendente.apagar()
         temPendente = false
+        nomeDoCarro = nil
+        preferencias.removeObject(forKey: Self.chaveDoNome)
         await (leitor as? LeitorDoServidor)?.encerrar()
         arquivo.apagar()
         trocarLeitor(LeitorDeExemplo())

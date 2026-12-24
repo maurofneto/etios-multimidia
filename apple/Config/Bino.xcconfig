@@ -1,0 +1,3 @@
+// Valores padrão do projeto. O que é só seu vai em Local.xcconfig, ignorado pelo git.
+SERVIDOR_DO_PAINEL =
+#include? "../Local.xcconfig"

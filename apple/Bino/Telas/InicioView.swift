@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InicioView: View {
     let modelo: ModeloDoInicio
+    let conectar: () -> Void
     @Environment(\.scenePhase) private var fase
     @State private var mostrarConexao = false
 
@@ -38,7 +39,7 @@ struct InicioView: View {
     private func conteudo(agora: Date) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             if modelo.modo == .exemplo {
-                AvisoDeExemplo { mostrarConexao = true }
+                AvisoDeExemplo(ligar: conectar)
             } else if let erro = modelo.erro {
                 AvisoDeErro(erro: erro, estado: modelo.estado, agora: agora)
             } else if modelo.estado?.incompleto == true {
@@ -46,7 +47,7 @@ struct InicioView: View {
             }
 
             if let estado = modelo.estado {
-                Cabecalho(estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
+                Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
                 Autonomia(estado: estado)
                 Atalhos()
                 Informacoes(estado: estado, agora: agora)
@@ -89,7 +90,7 @@ private struct AvisoDeExemplo: View {
         VStack(alignment: .leading, spacing: 12) {
             Aviso(texto: "Dados de exemplo, não são do seu carro", cor: Tema.atencao)
             Button(action: ligar) {
-                Text("Ligar ao carro").foregroundStyle(Tema.acao).frame(maxWidth: .infinity)
+                Text("Conectar ao carro").foregroundStyle(Tema.acao).frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
@@ -113,6 +114,7 @@ private struct AvisoDeErro: View {
 }
 
 private struct Cabecalho: View {
+    let nome: String
     let estado: EstadoDoCarro
     let agora: Date
     let abrirConexao: (() -> Void)?
@@ -120,7 +122,7 @@ private struct Cabecalho: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Bino")
+                Text(nome)
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
                 Text(estado.textoDaSituacao(em: agora))

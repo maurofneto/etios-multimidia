@@ -1,0 +1,8 @@
+// Copie para Local.xcconfig, nesta mesma pasta, e troque os valores. O git ignora o Local.xcconfig.
+
+// Servidor usado quando a pessoa digita o código. Só o nome, sem https:// e sem barra.
+// Sem ele o app compila e conecta só pelo QR Code.
+SERVIDOR_DO_PAINEL = carro.exemplo.com
+
+// Sua equipe de assinatura da Apple, para instalar no iPhone.
+// DEVELOPMENT_TEAM = ABCDE12345

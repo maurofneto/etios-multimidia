@@ -6,6 +6,9 @@ options:
     iOS: "17.0"
     watchOS: "10.0"
   developmentLanguage: pt-BR
+configFiles:
+  Debug: Config/Bino.xcconfig
+  Release: Config/Bino.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -23,7 +26,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.furigonetotecnologia.bino
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Bino
-        INFOPLIST_KEY_NSCameraUsageDescription: A câmera lê o QR Code do painel para ligar o app ao carro. Nenhuma imagem é guardada.
+        INFOPLIST_KEY_NSCameraUsageDescription: A câmera lê o QR Code do painel para conectar o app ao carro. Nenhuma imagem é guardada.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1"
@@ -31,6 +34,8 @@ targets:
         # Libera http local só no Debug, para testar com um servidor neste Mac.
         Debug:
           INFOPLIST_FILE: Suporte/Debug-Info.plist
+        Release:
+          INFOPLIST_FILE: Suporte/Release-Info.plist
   BinoWatch:
     type: application
     platform: watchOS

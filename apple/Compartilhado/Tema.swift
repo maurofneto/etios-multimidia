@@ -9,6 +9,8 @@ enum Tema {
     static let texto = cor(escuro: 0xFFFFFF, claro: 0x0B0B0D)
     static let secundario = cor(escuro: 0xA1A1AA, claro: 0x5C5C66)
     static let acao = cor(escuro: 0x3E8BFF, claro: 0x1763D6)
+    /// Fundo de botão com texto branco: o azul de `acao` no escuro é claro demais para isso.
+    static let botao = cor(escuro: 0x1763D6, claro: 0x1763D6)
     static let ok = cor(escuro: 0x30D158, claro: 0x1B7F37)
     static let atencao = cor(escuro: 0xFFB020, claro: 0x8F5600)
     static let perigo = cor(escuro: 0xFF453A, claro: 0xC9211A)

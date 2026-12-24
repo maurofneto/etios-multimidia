@@ -1,6 +1,6 @@
 import Foundation
 
-/// O que o QR Code ou o código digitado trazem: o servidor e um código de uso único.
+/// O servidor e um código de uso único: 8 letras ou números no QR Code, 6 números quando digitado.
 /// O código vale um acesso, então a descrição nunca o mostra.
 struct ConviteDeLigacao: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     enum Invalido: Error, Equatable {
@@ -20,7 +20,7 @@ struct ConviteDeLigacao: Equatable, Sendable, CustomStringConvertible, CustomDeb
               partes.user == nil, partes.password == nil, partes.query == nil, partes.fragment == nil
         else { throw .outroQR }
         let caminho = partes.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
-        guard caminho.count == 3, caminho[0].isEmpty, caminho[1] == "parear", Self.codigoValido(caminho[2].uppercased())
+        guard caminho.count == 3, caminho[0].isEmpty, caminho[1] == "parear", Self.codigoDoQRValido(caminho[2].uppercased())
         else { throw .outroQR }
         self.init(esquema: esquema, host: host, porta: partes.port, codigo: caminho[2].uppercased())
     }
@@ -33,8 +33,8 @@ struct ConviteDeLigacao: Equatable, Sendable, CustomStringConvertible, CustomDeb
         guard let partes = URLComponents(string: "https://" + limpo), let host = partes.host, Self.hostValido(host),
               partes.path.isEmpty, partes.user == nil, partes.password == nil, partes.query == nil, partes.fragment == nil
         else { throw .servidor }
-        let codigo = Self.normalizar(digitado)
-        guard Self.codigoValido(codigo) else { throw .codigo }
+        let codigo = Self.digitos(digitado)
+        guard codigo.count == Self.tamanhoDigitado else { throw .codigo }
         self.init(esquema: EnderecoDoPainel.aceitaSemCriptografia(host) ? "http" : "https", host: host, porta: partes.port, codigo: codigo)
     }
 
@@ -53,20 +53,14 @@ struct ConviteDeLigacao: Equatable, Sendable, CustomStringConvertible, CustomDeb
         return try? EnderecoDoPainel(texto: "\(base)/\(token)")
     }
 
-    /// Maiúsculas, sem espaços nem traços. O resto fica, para o código errado ser recusado em vez de adivinhado.
-    static func normalizar(_ codigo: String) -> String {
-        String(codigo.uppercased().unicodeScalars.filter {
-            !CharacterSet.whitespacesAndNewlines.contains($0) && $0.properties.generalCategory != .dashPunctuation
-        }.map(Character.init))
+    static let tamanhoDigitado = 6
+
+    /// Só os números, até 6: aceita colar "123 456" ou "123-456".
+    static func digitos(_ texto: String) -> String {
+        String(texto.filter { $0.isASCII && $0.isNumber }.prefix(tamanhoDigitado))
     }
 
-    /// ABCD-EFGH
-    static func formatar(_ codigo: String) -> String {
-        let limpo = normalizar(codigo)
-        return limpo.count > 4 ? limpo.prefix(4) + "-" + limpo.dropFirst(4) : limpo
-    }
-
-    private static func codigoValido(_ c: String) -> Bool {
+    private static func codigoDoQRValido(_ c: String) -> Bool {
         c.count == 8 && c.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
 

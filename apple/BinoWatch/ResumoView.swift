@@ -31,6 +31,9 @@ struct ResumoView: View {
 
     private func dados(_ resumo: ResumoParaWatch, agora: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let nome = resumo.nome {
+                Text(nome).font(.headline).foregroundStyle(Tema.acao).lineLimit(1)
+            }
             if let km = resumo.autonomiaKm {
                 Text("\(pequeno("uns")) \(Text("\(Textos.kmAproximado(km))").font(.system(size: tamanho, weight: .bold, design: .rounded))) \(pequeno("km"))")
                     .lineLimit(1)

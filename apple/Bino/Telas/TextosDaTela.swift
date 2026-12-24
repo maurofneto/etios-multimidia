@@ -4,11 +4,11 @@ extension ErroDoPainel {
     var mensagem: String {
         switch self {
         case .semInternet: "O iPhone está sem internet."
-        case .foraDoAr: "O servidor do carro não respondeu."
-        case .conexaoInsegura: "A conexão segura com o servidor falhou."
-        case .recusado: "O servidor recusou o endereço. Confira se ele mudou."
-        case .respostaInvalida: "O servidor respondeu algo que o app não entende."
-        case .cofre: "Não consegui abrir o endereço guardado neste iPhone."
+        case .foraDoAr: "O painel do carro não respondeu."
+        case .conexaoInsegura: "A conexão segura com o carro falhou."
+        case .recusado: "O painel não aceita mais este iPhone. Conecte de novo ao carro."
+        case .respostaInvalida: "O painel respondeu algo que o app não entende."
+        case .cofre: "Não consegui abrir o acesso guardado neste iPhone."
         }
     }
 }
@@ -27,8 +27,8 @@ extension ConviteDeLigacao.Invalido {
     var mensagem: String {
         switch self {
         case .outroQR: "Este não é o código do painel."
-        case .servidor: "Digite só o endereço do painel, como carro.exemplo.com, sem nada depois."
-        case .codigo: "O código tem 8 letras ou números, como ABCD-EFGH."
+        case .servidor: "Este app só conecta pelo QR Code."
+        case .codigo: "O código tem 6 números."
         }
     }
 }
@@ -36,11 +36,22 @@ extension ConviteDeLigacao.Invalido {
 extension ErroDaLigacao {
     var mensagem: String {
         switch self {
-        case .codigoRecusado: "O código venceu, já foi usado ou está errado. Gere outro no painel do carro."
+        case .codigoRecusado: "Código errado ou vencido. Gere outro no painel do carro."
         case .muitasTentativas: "Foram muitas tentativas. Espere alguns minutos e gere outro código."
         case .semResposta(let erro): "\(erro.mensagem) Tente de novo. Se o código não servir mais, gere outro no painel."
-        case .guardadoSemTeste(let erro): "O endereço novo está guardado, mas falta testar. \(erro.mensagem)"
+        case .guardadoSemTeste(let erro): "O acesso novo está guardado, mas falta testar. \(erro.mensagem)"
         }
+    }
+}
+
+/// Nulo para o cancelamento, que não é um problema para mostrar.
+func mensagemDeLigacao(_ erro: any Error) -> String? {
+    switch erro {
+    case let erro as ErroDaLigacao: erro.mensagem
+    case let erro as ErroDoPainel: erro.mensagem
+    case let erro as ConviteDeLigacao.Invalido: erro.mensagem
+    case let erro as EnderecoDoPainel.Invalido: erro.mensagem
+    default: nil
     }
 }
 

@@ -32,12 +32,6 @@ struct EnderecoDoPainel: Equatable, Sendable, CustomStringConvertible, CustomDeb
         segredo = url.absoluteString
     }
 
-    /// Só o host, com a porta quando houver. Não é segredo.
-    var servidor: String {
-        let partes = URLComponents(string: segredo)
-        return (partes?.host ?? "") + (partes?.port.map { ":\($0)" } ?? "")
-    }
-
     func url(de rota: RotaDoPainel) -> URL? {
         URL(string: segredo + "/" + rota.rawValue)
     }

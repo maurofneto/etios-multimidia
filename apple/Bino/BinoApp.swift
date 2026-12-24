@@ -6,7 +6,7 @@ struct BinoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            InicioView(modelo: modelo)
+            RaizView(modelo: modelo)
         }
     }
 }
