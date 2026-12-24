@@ -1,3 +1,4 @@
+import SceneKit
 import XCTest
 @testable import Bino
 
@@ -505,5 +506,58 @@ final class ConexaoTests: XCTestCase {
         XCTAssertEqual(try k.ler(), b)
         try k.apagar()
         XCTAssertNil(try k.ler())
+    }
+}
+
+@MainActor
+final class CarroTests: XCTestCase {
+    /// Desenha a cena e devolve a parte da imagem coberta pelo carro, de 0 a 1.
+    private func ocupado(_ desenho: DesenhoDoCarro) throws -> CGRect {
+        let largura = 200, altura = 100
+        let renderizador = SCNRenderer(device: nil)
+        renderizador.scene = desenho.cena
+        renderizador.pointOfView = desenho.camera
+        let imagem = try XCTUnwrap(renderizador.snapshot(atTime: 0, with: CGSize(width: largura, height: altura), antialiasingMode: .none).cgImage)
+        var pixels = [UInt8](repeating: 0, count: largura * altura * 4)
+        let contexto = try XCTUnwrap(CGContext(data: &pixels, width: largura, height: altura, bitsPerComponent: 8, bytesPerRow: largura * 4,
+                                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        contexto.draw(imagem, in: CGRect(x: 0, y: 0, width: largura, height: altura))
+        let fundo = Array(pixels[0..<4])
+        var area = CGRect.null
+        for y in 0..<altura {
+            for x in 0..<largura where Array(pixels[(y * largura + x) * 4..<(y * largura + x) * 4 + 4]) != fundo {
+                area = area.union(CGRect(x: x, y: y, width: 1, height: 1))
+            }
+        }
+        return area
+    }
+
+    func testOCarroApareceECabeEmQualquerAngulo() throws {
+        let desenho = DesenhoDoCarro()
+        XCTAssertEqual(desenho.carro.eulerAngles.y, -32 * .pi / 180, accuracy: 0.001)
+        for angulo in stride(from: -180.0, to: 180, by: 30) {
+            desenho.angulo = angulo
+            let area = try ocupado(desenho)
+            XCTAssertGreaterThan(area.width, 50, "\(angulo)")
+            XCTAssertGreaterThan(area.height, 40, "\(angulo)")
+            XCTAssertTrue(CGRect(x: 2, y: 2, width: 196, height: 96).contains(area), "\(angulo): \(area)")
+        }
+    }
+
+    func testPontoSoComLeituraDoTanque() {
+        let desenho = DesenhoDoCarro()
+        XCTAssertNil(desenho.tanque)
+        desenho.marcarTanque(.green)
+        let ponto = desenho.tanque
+        XCTAssertNotNil(ponto)
+        desenho.marcarTanque(.green)
+        XCTAssertTrue(ponto === desenho.tanque, "a mesma cor não redesenha")
+        desenho.marcarTanque(nil)
+        XCTAssertNil(desenho.tanque)
+
+        var e = EstadoDoCarro()
+        XCTAssertEqual(e.descricaoDoCarro, "Desenho do carro")
+        e.nivelDoTanque = 0.62
+        XCTAssertEqual(e.descricaoDoCarro, "Desenho do carro, tanque em 62 por cento")
     }
 }

@@ -48,6 +48,7 @@ struct InicioView: View {
 
             if let estado = modelo.estado {
                 Cabecalho(nome: modelo.nomeDoCarro ?? "Bino", estado: estado, agora: agora, abrirConexao: modelo.modo == .exemplo ? nil : { mostrarConexao = true })
+                CarroView(estado: estado)
                 Autonomia(estado: estado)
                 Atalhos()
                 Informacoes(estado: estado, agora: agora)
@@ -149,14 +150,6 @@ private struct Autonomia: View {
     @ScaledMetric(relativeTo: .largeTitle) private var tamanho = 76.0
     @ScaledMetric(relativeTo: .body) private var alturaDaBarra = 12.0
 
-    private var corDoNivel: Color {
-        switch estado.nivelDoTanque ?? 1 {
-        case ..<0.1: Tema.perigo
-        case ..<0.25: Tema.atencao
-        default: Tema.ok
-        }
-    }
-
     private var textoDoTanque: String {
         guard let nivel = estado.nivelDoTanque else { return "Tanque: sem dado" }
         return "Tanque \(Int((nivel * 100).rounded()))%" + (estado.tanqueEstimado ? ", estimado" : "")
@@ -195,7 +188,7 @@ private struct Autonomia: View {
                 .overlay(alignment: .leading) {
                     GeometryReader { espaco in
                         Capsule()
-                            .fill(corDoNivel)
+                            .fill(estado.corDoTanque)
                             .frame(width: espaco.size.width * (estado.nivelDoTanque ?? 0))
                     }
                 }

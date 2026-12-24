@@ -26,6 +26,7 @@
 		7E07F3981135CE58D7B469A0 /* BinoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8473A349D07A12B5DB456522 /* BinoWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8BCFCDD00183A40449AF2A7D /* BinoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9913A0FBEE09519DE2EC2426 /* BinoTests.swift */; };
 		B0FE1546330A65962B168422 /* Respostas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231B20B69078823B71A54985 /* Respostas.swift */; };
+		BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DE3551068A84C6FFE0C191 /* CarroView.swift */; };
 		C07CC2A07C2A4198FF1E5E31 /* Textos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895F1F61B04BC104EC6D13D6 /* Textos.swift */; };
 		C19372F88404EBD207A9C333 /* TextosDaTela.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C4B9CFAB3F4B7E80C57E04 /* TextosDaTela.swift */; };
 		C61A054DDB03D68CE1F66202 /* CofreDoEndereco.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6EF8EB30CFF5CC54D7A37CF /* CofreDoEndereco.swift */; };
@@ -92,6 +93,7 @@
 		8AEEB803A14921C7CA11BAA4 /* ConviteDeLigacao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConviteDeLigacao.swift; sourceTree = "<group>"; };
 		90D00D96DDE1637B011068CA /* ConexaoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConexaoView.swift; sourceTree = "<group>"; };
 		93B383EF713D575F44CE0189 /* TrocaDoCodigo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrocaDoCodigo.swift; sourceTree = "<group>"; };
+		94DE3551068A84C6FFE0C191 /* CarroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarroView.swift; sourceTree = "<group>"; };
 		985B0F1412427C643D67F2A9 /* ResumoParaWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumoParaWatch.swift; sourceTree = "<group>"; };
 		9913A0FBEE09519DE2EC2426 /* BinoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinoTests.swift; sourceTree = "<group>"; };
 		A4F78CEB04B5510B304A2D73 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 		7A19E4743F6CC4BFBC99D722 /* Telas */ = {
 			isa = PBXGroup;
 			children = (
+				94DE3551068A84C6FFE0C191 /* CarroView.swift */,
 				B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */,
 				90D00D96DDE1637B011068CA /* ConexaoView.swift */,
 				5691292D8338E2D3580A0E96 /* InicioView.swift */,
@@ -372,6 +375,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				779D8655A5A2064DD9627A38 /* BinoApp.swift in Sources */,
+				BE02C00EBEC2314DEC4085DD /* CarroView.swift in Sources */,
 				EBA7890D2BB02526333F1700 /* ClienteDoPainel.swift in Sources */,
 				C61A054DDB03D68CE1F66202 /* CofreDoEndereco.swift in Sources */,
 				E4F93E28CC163083D8CE94AC /* ConectarView.swift in Sources */,

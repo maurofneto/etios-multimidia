@@ -36,6 +36,10 @@ O git ignora o `Local.xcconfig`. Sem ele, o projeto compila e o app conecta só 
 - O servidor gasta o código ao responder. Por isso o token é guardado antes do teste. Se o painel não responder, "Testar de novo" usa o token guardado, sem repetir o `POST`.
 - Um endereço que já estava em uso só é trocado depois que `/ultima` responde com o token novo.
 
+## Carro 3D
+
+O Início mostra um carro feito de formas simples, em `Bino/Telas/CarroView.swift`, com as medidas do desenho do painel. Arraste para os lados para girar. O ponto colorido mostra o nível do tanque e só aparece quando há leitura.
+
 ## Como lê o servidor
 
 - Fora a troca do código, em `Bino/Servidor/TrocaDoCodigo.swift`, só faz `GET`, e só em `/ultima`, `/v3/tanque`, `/v3/consumo`, `/v3/ajustes`, `/v3/viagens` e `/v3/manutencao`. A lista fica em `RotaDoPainel`, em `Bino/Servidor/EnderecoDoPainel.swift`.
