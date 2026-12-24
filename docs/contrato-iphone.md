@@ -32,7 +32,7 @@ O acesso do celular continua só de leitura, com três exceções: registrar aba
 
 - `pedido` é gerado pelo app e se repete nas novas tentativas. O servidor guarda uma vez só e devolve o mesmo resultado.
 - `completa` é opcional: o `id` de um item detectado que recebe litros e preço, em vez de criar outro.
-- Obrigatórios: `pedido`, `litros` (maior que 0, até 150), `preco_litro` (de 0,5 a 20) e `combustivel` (`etanol` ou `gasolina`). `posto` tem até 60 caracteres. `t` não pode estar no futuro nem ter mais de 30 dias.
+- Obrigatórios: `pedido`, `litros` (maior que 0, até 150), `preco_litro` (de 0,5 a 20) e `combustivel` (`etanol` ou `gasolina`). `posto` tem até 60 caracteres. `t` pode estar até 5 minutos no futuro, por causa do relógio do iPhone, e não pode ter mais de 30 dias.
 - Respostas: `200` com o item, `400` com `{"erro": "..."}`, `403` sem permissão, `404` acesso inválido, `429` depois de 6 registros por hora no mesmo celular.
 
 ## GET /TOKEN/v3/direcao
@@ -109,20 +109,22 @@ O Watch não fala com o servidor. Ele dita ou escreve a pergunta, passa ao iPhon
  "envio": {"id": "e1", "nome": "Lugar Exemplo", "t": 1790000000, "estado": "aguardando"}}
 ```
 
+- `recentes` é opcional.
 - `casa` e `trab` dizem se o endereço existe na central, sem revelar onde fica.
 - `envio` é o último destino enviado por este celular, ou `null`. `estado`: `aguardando`, `mostrado`, `aceito`, `recusado` ou `vencido`.
 
 ### GET /TOKEN/v3/busca?q=TEXTO
 
-A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra no máximo 8.
+A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra no máximo 8. Texto de até 80 caracteres, 30 buscas por hora. `perto=lat,lon` é opcional; sem ele, a busca parte do centro da área do mapa, nunca da posição do carro.
 
 ### POST /TOKEN/v3/destinos
 
 `{"pedido": "UUID", "nome": "Lugar Exemplo", "lat": 0.0, "lon": 0.0}` ou `{"pedido": "UUID", "fav": "casa"}`.
 
 - `pedido` se repete nas novas tentativas e não cria outro envio.
-- Um envio novo substitui o que ainda está aguardando. Vence em 12 horas.
-- Respostas: `200` com o `envio`, `400`, `403` sem permissão, `404` acesso inválido, `429` depois de 20 envios por hora.
+- Há no máximo um destino pendente no carro: o novo substitui o anterior. Vence em 12 horas, e o cartão mostra há quanto tempo foi enviado.
+- Respostas: `200` com o `envio`, `400`, `403` sem permissão, `404` acesso inválido, `429` depois de 6 envios por hora.
+- Casa ou Trabalho sem endereço salvo responde `400` com `{"erro": "casa não salva"}`.
 
 ### Na central
 
