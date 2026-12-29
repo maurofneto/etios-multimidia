@@ -1886,8 +1886,42 @@ def cel_do_token(t):
     h = hashlib.sha256(t.encode()).hexdigest()
     for c in ler_celulares():
         if hmac.compare_digest(h, c.get("hash", "")):
+            marca_visto(c["id"])
             return c
     return None
+
+# último acesso de cada celular: memória + arquivo (gravado no máximo a cada 10 min por celular)
+CEL_VISTO_F = os.path.join(os.path.dirname(DB), "celulares-visto.json")
+CEL_VISTO = {}
+CEL_VISTO_GRAVADO = {}
+
+def _le_visto():
+    try:
+        with open(CEL_VISTO_F, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def marca_visto(cid):
+    agora = int(time.time())
+    if not CEL_VISTO:
+        CEL_VISTO.update(_le_visto())
+    CEL_VISTO[cid] = agora
+    if agora - CEL_VISTO_GRAVADO.get(cid, 0) > 600:
+        CEL_VISTO_GRAVADO[cid] = agora
+        try:
+            tmp = CEL_VISTO_F + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(CEL_VISTO, f)
+            os.replace(tmp, CEL_VISTO_F)
+        except OSError:
+            pass
+
+def visto_cel(cid):
+    if not CEL_VISTO:
+        CEL_VISTO.update(_le_visto())
+    return CEL_VISTO.get(cid)
 
 def ok_leitura(t):
     """Token de celular: só para as rotas de leitura da lista."""
@@ -2364,7 +2398,10 @@ def agora_para(cel):
     lido = int(a["t"]) if a["t"] else None
     if not cel or not a["t"] or agora - a["t"] > 60 or id_perfil(perfil_do_cel(cel)) != a["perfil"]:
         return {"agora": agora, "lido": lido, "rota": None, "musica": None}
-    return {"agora": agora, "lido": lido, "rota": a["rota"] if pode_local(cel) else None, "musica": a["musica"]}
+    rota = a["rota"]
+    if rota and not pode_local(cel):   # sem a permissão de localização: só o nome do destino sai
+        rota = dict(rota, destino=None)
+    return {"agora": agora, "lido": lido, "rota": rota, "musica": a["musica"]}
 
 def pode_local(cel):
     return bool(cel.get("local")) and eh_dono_cel(cel)
@@ -3752,7 +3789,7 @@ class H(BaseHTTPRequestHandler):
             d = ler_dono()
             return self.send(200, json.dumps({"perfil": d["perfil"], "nome": d.get("nome")}, ensure_ascii=False), "application/json")
         if resto == ["celulares"]:
-            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perguntar": bool(c.get("perguntar")), "destino": bool(c.get("destino")), "cmd": bool(c.get("cmd")), "local": bool(c.get("local")), "ia": bool(c.get("ia")), "dono": eh_dono_cel(c), "perfil": c.get("perfil_nome")} for c in ler_celulares()]}), "application/json")
+            return self.send(200, json.dumps({"ativo": PAREAR_ATIVO, "convite": convite_ativo(), "celulares": [{"id": c["id"], "nome": c["nome"], "desde": c["desde"], "abast": bool(c.get("abast")), "perguntar": bool(c.get("perguntar")), "destino": bool(c.get("destino")), "cmd": bool(c.get("cmd")), "local": bool(c.get("local")), "ia": bool(c.get("ia")), "dono": eh_dono_cel(c), "perfil": c.get("perfil_nome"), "visto": visto_cel(c["id"])} for c in ler_celulares()]}), "application/json")
         if resto == ["consumo"]:
             return self.send(200, json.dumps(self.consumo()), "application/json")
         if resto == ["tanque"]:
