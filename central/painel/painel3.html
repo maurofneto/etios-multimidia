@@ -589,7 +589,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.71 · 24/12';
+var VERSAO_PAINEL='etapa 8.74 · 29/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -1153,17 +1153,26 @@ function textoPasso(p){
 }
 /* lista de todas as próximas manobras (toque na barra de manobra) */
 function setaPasso(s){var x=textoPasso(s);return s.tipo==='arrive'?'🏁':/retorno/.test(x)?'↶':/esquerda/.test(x)?'↰':/direita/.test(x)?'↱':'↑';}
-function listaPassos(){var car=posCarro();if(!ROTA||!ROTA.passos||!car){toast('Sem rota ativa.');return;}var P=ROTA.pontos,i,mi=0,md=1e12;
- for(i=0;i<P.length;i++){var dd=distM(car[0],car[1],P[i][0],P[i][1]);if(dd<md){md=dd;mi=i;}}
- var acum=distM(car[0],car[1],P[mi][0],P[mi][1]),j=mi,h='',n=0;
+function listaPassos(){var car=posCarro();if(!ROTA||!ROTA.passos||!car){toast('Sem rota ativa.');return;}var P=ROTA.pontos,i,w=naRota(car);if(!w)return;
+ var mi=w.i,acum=distM(w.q[0],w.q[1],P[mi+1][0],P[mi+1][1]),j=mi+1,h='',n=0;
  for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx<=mi||s.tipo==='depart')continue;for(;j<s.idx&&j<P.length-1;j++)acum+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);n++;
   h+='<div class="row" style="padding:10px 4px;border-bottom:1px solid #2c2c2e;border-bottom:1px solid var(--k2c2c2e);-webkit-align-items:center;align-items:center'+(n===1?';background:rgba(10,132,255,.12);border-radius:10px':'')+'"><span style="width:46px;height:46px;border-radius:23px;background:'+(n===1?TC('#0a84ff'):TC('#2c2c2e'))+';color:'+(n===1?'#fff':TC('#f5f5f7'))+';display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;-webkit-flex:none;flex:none">'+seta(s,28)+'</span><span class="f1" style="margin-left:8px"><div style="font-size:20px;font-weight:700">'+esc(textoPasso(s))+'</div><div style="font-size:16px;color:#a1a1a6;color:var(--ka1a1a6)">'+esc(s.rua||'')+'</div></span><b style="font-size:20px;margin-left:10px;white-space:nowrap">'+(acum<950?Math.round(acum/10)*10+' m':br(acum/1000,1)+' km')+'</b></div>';}
  var rs_=kmRestante();explica('Passo a passo · '+n+' manobra'+(n===1?'':'s')+(rs_?' · '+br(rs_,1)+' km':''),h?'<div style="max-height:400px;overflow-y:auto;-webkit-overflow-scrolling:touch">'+h+'</div>':'<div class="sub">Nenhuma manobra pela frente.</div>');}
+/* 8.74: onde o carro está NA LINHA da rota (trecho entre dois pontos), não no ponto mais perto: numa reta o traçado
+   só tem pontos a cada centenas de metros, e medir até o ponto fazia o painel achar que o carro tinha saído da rota.
+   Se a rota passa duas vezes na mesma rua, fica com o trecho mais próximo de onde o carro já estava. */
+var NAV_SEG={r:null,i:0};
+function naRota(c){
+ var P=ROTA&&ROTA.pontos,i,D=[],Q=[],bd=1e12,bi=0;if(!P||P.length<2||!c)return null;
+ for(i=0;i<P.length-1;i++){var a=P[i],b=P[i+1],k=Math.cos(a[0]*Math.PI/180),bx=(b[1]-a[1])*k,by=b[0]-a[0],px=(c[1]-a[1])*k,py=c[0]-a[0],L=bx*bx+by*by,t=L?Math.max(0,Math.min(1,(px*bx+py*by)/L)):0;
+  Q[i]=[a[0]+by*t,a[1]+(b[1]-a[1])*t];D[i]=distM(c[0],c[1],Q[i][0],Q[i][1]);if(D[i]<bd){bd=D[i];bi=i;}}
+ var u=NAV_SEG.r===ROTA?NAV_SEG.i:0,m=bi;for(i=0;i<D.length;i++)if(D[i]<=bd+3&&Math.abs(i-u)<Math.abs(m-u))m=i;
+ if(D[m]<=40)NAV_SEG={r:ROTA,i:m};
+ return {d:D[m],i:m,q:Q[m]};}
 function proxPasso(car){
- if(!ROTA||!ROTA.passos||!car)return null;var P=ROTA.pontos,i,mi=0,md=1e12;
- for(i=0;i<P.length;i++){var dd=distM(car[0],car[1],P[i][0],P[i][1]);if(dd<md){md=dd;mi=i;}}
- if(md>150)return {fora:true,d:md};
- for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx>mi&&s.tipo!=='depart'){var dist=distM(car[0],car[1],P[mi][0],P[mi][1]);for(var j=mi;j<s.idx;j++)dist+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);var s2=ROTA.passos[i+1];return {d:md,m:dist,txt:textoPasso(s),rua:s.rua,p:s,mi:mi,idx:s.idx,s2:s2&&s2.m!==undefined&&s.m<200?s2:null,d2:s.m};}}
+ if(!ROTA||!ROTA.passos||!car)return null;var P=ROTA.pontos,i,w=naRota(car);if(!w)return null;
+ if(w.d>150)return {fora:true,d:w.d};
+ for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx>w.i&&s.tipo!=='depart'){var dist=distM(w.q[0],w.q[1],P[w.i+1][0],P[w.i+1][1]);for(var j=w.i+1;j<s.idx;j++)dist+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);var s2=ROTA.passos[i+1];return {d:w.d,m:dist,txt:textoPasso(s),rua:s.rua,p:s,mi:w.i,q:w.q,idx:s.idx,s2:s2&&s2.m!==undefined&&s.m<200?s2:null,d2:s.m};}}
  return null;
 }
 function metros(m){return m>=1000?br(m/1000,1)+' km':(Math.round(m/50)*50||Math.round(m))+' m';}
@@ -1172,7 +1181,7 @@ var ALTS=null,ROTA_DEPOIS=null,PROX_DEST=null,POSTOS_L=null;
 function salvaProx(){try{if(perfilAt()==='manob')return;if(PROX_DEST)localStorage.setItem(chaveLS('proxDest'),JSON.stringify({t:Date.now(),d:PROX_DEST}));else localStorage.removeItem(chaveLS('proxDest'));}catch(e){}}
 function guardaRota(r,para){
  if(!r||!r.ok){ROTA=null;ALTS=null;localStorage.removeItem('rota');return;}
- var P=r.pontos;for(var i=0;i<r.passos.length;i++){var s=r.passos[i],mi=0,md=1e12;for(var j=0;j<P.length;j++){var dd=distM(s.lat,s.lon,P[j][0],P[j][1]);if(dd<md){md=dd;mi=j;}}s.idx=mi;}
+ var P=r.pontos;for(var i=0;i<r.passos.length;i++){var s=r.passos[i],mi=i?r.passos[i-1].idx:0,md=1e12;for(var j=mi;j<P.length;j++){var dd=distM(s.lat,s.lon,P[j][0],P[j][1]);if(dd<md){md=dd;mi=j;}}s.idx=mi;}
  r.para=para;ROTA=r;DEST_MIN=1e9;PASSOU=false;if(passageiro()){PASSAG_ATE=0;pgSelo();travaBusca();}try{localStorage.setItem('rota',JSON.stringify(r));}catch(e){}
  if(para&&para.nome){var rc=lerLS('recentes',[]).filter(function(x){return x.nome!==para.nome;});rc.unshift(para);salvaLS('recentes',rc.slice(0,4));}
 }
@@ -1290,7 +1299,7 @@ function mostraAlts(){var el=$('m-alts');if(!ALTS||ALTS.length<2||NAV){el.innerH
  Gatilho: tanque < 20%, autonomia < 80 km, ou a rota que falta é maior que a autonomia com folga de 30 km.
  Escolha: com rota, postos até 400 m do caminho à frente; prefere os do lado direito (sem retorno) e o menor desvio. Sem rota, o mais perto à frente. */
 var SUGP=null,SUGP_EM=0,SUGP_ATE=0,SUGP_FALOU=0;
-function kmRestante(){var c=posCarro(),P=ROTA&&ROTA.pontos,i,mi=0,md=1e12,s=0;if(!c||!P)return 0;for(i=0;i<P.length;i++){var d=distM(c[0],c[1],P[i][0],P[i][1]);if(d<md){md=d;mi=i;}}for(i=mi+1;i<P.length;i++)s+=distM(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);return s/1000;}
+function kmRestante(){var P=ROTA&&ROTA.pontos,w=naRota(posCarro()),i,s;if(!w)return 0;s=distM(w.q[0],w.q[1],P[w.i+1][0],P[w.i+1][1]);for(i=w.i+2;i<P.length;i++)s+=distM(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);return s/1000;}
 function precisaPosto(){if(PROX_DEST||PERFIL==='manob')return false;var c=nivel(),a=autonomia();if(c===null&&a===null)return false;
  return (c!==null&&c<20)||(a!==null&&a<80)||(a!==null&&NAV&&ROTA&&kmRestante()>a-30);}
 function ladoDe(a,b,q){var k=Math.cos(a[0]*Math.PI/180),dx=(b[1]-a[1])*k,dy=b[0]-a[0],vx=(q[1]-a[1])*k,vy=q[0]-a[0];return dx*vy-dy*vx>0?'esquerda':'direita';}
@@ -1420,10 +1429,15 @@ window.copResp=function(s){var r={};try{r=JSON.parse(s);}catch(e){r={ok:false,er
 /* 8.52: ferramentas do Bino. O homelab só decide; quem executa é o painel, com as mesmas funções da tela.
    Mudar rota pede confirmação (botão grande ou "sim" por voz, 20 s). Nunca liga, manda mensagem nem paga. */
 var COP_PEND=null,COP_INICIA=0;
-function copAcaoNome(a){return a.f==='abastecer'?'Registrar o abastecimento':a.f==='navegar'?'Levar para '+(a.nome||a.destino||'o destino'):a.f==='cancelar_rota'?'Encerrar a rota':a.f;}
+function copAcaoNome(a){return a.f==='abastecer'?'Registrar o abastecimento':a.f==='navegar'?'Levar para '+(a.nome||a.destino||'o destino'):a.f==='cancelar_rota'?'Encerrar a rota':a.f==='tocar'?'Tocar '+a.titulo:a.f;}
+/* 8.74: tocar uma música pelo nome. Precisa do app 0.27 (REC.tocar); o app procura no Spotify da central e avisa em musicaResp. */
+function tocaMusica(a){lg('cop','tocar música pelo nome');try{EtiosApp.tocarMusica(String(a.titulo||''),String(a.artista||''));}catch(e){fala('Não consegui abrir o Spotify.',true,'pedido');}}
+window.musicaResp=function(s){lg('cop','música: '+s,s==='ok'?'i':'w');try{leMidia();render();}catch(e){}if(s==='ok')return;
+ var m={'sem-app':'Não achei o Spotify nesta central.','sem-acesso':'Mandei a música para o Spotify, mas não consigo ver se tocou: libere o acesso às notificações na aba Mídia.','outra':'O Spotify tocou outra música. Confira na tela.','parado':'O Spotify abriu, mas não começou a tocar. Confira se a sua conta está aberta nele.'}[s]||'Não consegui tocar a música.';toast(m);fala(m,true,'pedido');};
 function copAcao(a,r){
+ if(a.f==='tocar'&&!(REC&&REC.tocar)){var mt=(a.confirmar?'Achei ':'Entendi ')+a.titulo+(a.artista?', de '+a.artista:'')+'. Para eu tocar, atualize o app da central.';if(r){r.resposta=mt;r.audio=null;}var rt=$('cop-rr');if(rt)rt.textContent=mt;lg('cop','tocar: precisa do app 0.27','w');return;}
  if(a.f==='fonte'){if(a.site){var rr=$('cop-rr');if(rr)rr.innerHTML=esc(r&&r.resposta||'')+'<div style="font-size:15px;color:#a1a1a6;color:var(--ka1a1a6);margin-top:6px">Fonte: '+esc(a.site)+'</div>';}lg('cop','internet: respondeu com fonte');return;}
- if(a.f==='confirmar'){if(COP_PEND&&Date.now()<COP_PEND.ate){var p=COP_PEND.a;COP_PEND=null;copConfBotoes(false);$('cop-rr').textContent=p.f==='navegar'?'Indo para '+(p.nome||p.destino)+'.':'Feito.';copMic('pronto');lg('cop','confirmado: '+copAcaoNome(p));copExec(p);}else copMostra('Você: sim','Não há nada para confirmar agora.','ia');return;}
+ if(a.f==='confirmar'){if(COP_PEND&&Date.now()<COP_PEND.ate){var p=COP_PEND.a;COP_PEND=null;copConfBotoes(false);$('cop-rr').textContent=p.f==='navegar'?'Indo para '+(p.nome||p.destino)+'.':p.f==='tocar'?'Vou tocar '+p.titulo+'.':'Feito.';copMic('pronto');lg('cop','confirmado: '+copAcaoNome(p));copExec(p);}else copMostra('Você: sim','Não há nada para confirmar agora.','ia');return;}
  if(a.f==='negar'){if(COP_PEND){lg('cop','cancelado: '+copAcaoNome(COP_PEND.a));COP_PEND=null;copConfBotoes(false);copMostra('Você: não','Ok, deixei como estava.','ia');}return;}
  if(a.confirmar){COP_PEND={a:a,ate:Date.now()+20000};copConfBotoes(true,copAcaoNome(a));lg('cop','pedindo confirmação: '+copAcaoNome(a));return;}
  copExec(a);}
@@ -1436,6 +1450,7 @@ function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '
  if(a.f==='cancelar_rota'){if(NAV||ROTA){$('a-sair').onclick({preventDefault:function(){}});toast('Rota encerrada');}else toast('Não há rota ativa');return;}
  if(a.f==='postos'){if(ROTA){tab='mapa';render();abrePostos();}else irPara('posto de combustível');return;}
  if(a.f==='midia'){if(window.EtiosApp&&EtiosApp.midiaComando){try{EtiosApp.midiaComando(a.cmd);}catch(e){}setTimeout(function(){try{leMidia();render();}catch(e){}},500);}else fala('O app desta central ainda não controla a música.',true,'pedido');return;}
+ if(a.f==='tocar'){setTimeout(function(){tocaMusica(a);},a.confirmar?300:2500);return;}
  if(a.f==='abrir_tela'){tab=a.tela;render();return;}
  if(a.f==='abastecer'){var pd='voz-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e9).toString(36);
   post(BASE+'/v3/abastecimentos',{perfil:PERFIL,pedido:pd,litros:a.litros,preco_litro:a.preco_litro,combustivel:a.combustivel,cheio:!!a.cheio},function(r){
@@ -2047,7 +2062,7 @@ function desenhaAndando(){
  MA.lat=c[0];MA.lon=c[1];MA.desenha((TR.gps||[]).slice(-400),null);
  var cv=$('a-curva');
  if(p&&!p.fora&&ROTA){var P=ROTA.pontos,g=$('a-cv').getContext('2d');g.lineJoin=g.lineCap='round';g.beginPath();
-  for(var i=p.mi;i<=p.idx&&i<P.length;i++){var q=MA.px(P[i][0],P[i][1]);if(i===p.mi)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);}
+  var q0=MA.px(p.q[0],p.q[1]);g.moveTo(q0[0],q0[1]);for(var i=p.mi+1;i<=p.idx&&i<P.length;i++){var q=MA.px(P[i][0],P[i][1]);g.lineTo(q[0],q[1]);}
   g.strokeStyle='#64d2ff';g.lineWidth=11;g.stroke();
   var k=MA.px(P[p.idx][0],P[p.idx][1]);cv.style.left=k[0]+'px';cv.style.top=k[1]+'px';cv.style.display='block';if(cv.parentNode!==$('a-cena'))$('a-cena').appendChild(cv);}
  else cv.style.display='none';
@@ -2055,17 +2070,22 @@ function desenhaAndando(){
  manobra(p);
  $('a-rotulo').style.display=MAPA_OK?'none':'';
  }
-/* refaz a rota sozinho: mais de 40 m fora por 5 s, andando; no máximo uma vez a cada 20 s */
-var FORA_DESDE=0,RECALC=false,ULT_RECALC=0,ROTA_FALHA=false,PASSOU=false,DEST_MIN=1e9,PARADO_PERTO=0;
+/* refaz a rota sozinho: fora da linha por 5 s, andando e com GPS fresco. O limite é 40 m, ou mais se o GPS estiver impreciso (até 90 m).
+   Uma vez a cada 20 s; se logo depois o carro sair de novo da rota nova (rua que não está no mapa), espera 40, 80 e até 120 s. */
+var FORA_DESDE=0,RECALC=false,ULT_RECALC=0,ROTA_FALHA=false,PASSOU=false,DEST_MIN=1e9,PARADO_PERTO=0,RECALC_ESPERA=20000;
+function limiteFora(){var pr=n((U&&U.dados||{}).kff1239);return Math.max(40,Math.min(90,(pr||0)*1.5));}
 function confereRota(c,p){
  if(!ROTA||!ROTA.para||PASSOU||vel()<5||distM(c[0],c[1],ROTA.para.lat,ROTA.para.lon)<150){FORA_DESDE=0;return;}
  if(!p||p.d===undefined){FORA_DESDE=0;return;}
- var d=p.d,ag=Date.now();
- if(d<=40){FORA_DESDE=0;ROTA_FALHA=false;return;}
+ var d=p.d,ag=Date.now(),lim=limiteFora();
+ if(d<=lim){FORA_DESDE=0;ROTA_FALHA=false;if(ag-ULT_RECALC>15000)RECALC_ESPERA=20000;return;}
+ if(!POSU||ag-POSU.t>4000){FORA_DESDE=0;return;}
  if(!FORA_DESDE)FORA_DESDE=ag;
- if(RECALC||ag-FORA_DESDE<5000||ag-ULT_RECALC<20000)return;
- RECALC=true;ULT_RECALC=ag;var para=ROTA.para;
- get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+'&esc='+(mapaEscuro()?1:0),function(r){RECALC=false;FORA_DESDE=0;if(!ROTA||ROTA.para!==para)return;if(r&&r.ok){ROTA_FALHA=false;guardaRota(r,para);ANUNCIOS={};fala('Rota recalculada.',false,'alerta');}else{ROTA_FALHA=true;ULT_RECALC=Date.now()-10000;}});
+ if(RECALC||ag-FORA_DESDE<5000||ag-ULT_RECALC<RECALC_ESPERA)return;
+ RECALC_ESPERA=ag-ULT_RECALC<RECALC_ESPERA+15000?Math.min(120000,RECALC_ESPERA*2):20000;
+ RECALC=true;ULT_RECALC=ag;var para=ROTA.para,rm=RUMO_CONF&&RUMO_ALVO!==null&&vel()>=8?'&rumo='+Math.round(((RUMO_ALVO%360)+360)%360):'';
+ lg('mapa','recalculando: '+Math.round(d)+' m da rota, limite '+Math.round(lim)+' m');
+ get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+rm+'&esc='+(mapaEscuro()?1:0),function(r){RECALC=false;FORA_DESDE=0;if(!ROTA||ROTA.para!==para)return;if(r&&r.ok){ROTA_FALHA=false;guardaRota(r,para);ANUNCIOS={};fala('Rota recalculada.',false,'alerta');}else{ROTA_FALHA=true;ULT_RECALC=Date.now()-10000;RECALC_ESPERA=20000;}});
 }
 /* voz: só com rota, andando, sem mudo; usa a voz do app da central se houver, senão a do navegador */
 var ANUNCIOS={};

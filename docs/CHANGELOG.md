@@ -2,6 +2,9 @@
 
 O app da central se chamava Etios até a 0.19; a partir da 0.20 se chama Bino. O carro continua sendo um Toyota Etios 2018.
 
+## 0.27 (ainda não publicada)
+- O Bino toca no Spotify da central a música pedida pelo nome e volta para o painel.
+
 ## 0.20 (24/12/2026)
 - O app passa a se chamar Bino: o nome muda na lista de apps e no aviso da central.
 - Atualiza por cima, sem perder nada.
