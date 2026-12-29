@@ -3484,7 +3484,7 @@ class H(BaseHTTPRequestHandler):
                 pf = id_perfil(j.get("perfil"))
                 c = cop_novo_codigo(pf)
                 base = str(j.get("base") or "")
-                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else "https://seu-dominio.exemplo"
+                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else os.environ.get("CARRO_BASE") or "https://seu-dominio.exemplo"
                 link = base + "/copiloto/" + c
                 return self.send(200, json.dumps({"codigo": c, "link": link, "qr": qr_svg(link, 6), "validade": 600}), "application/json")
             if partes[3] == "pergunta":
@@ -3502,7 +3502,7 @@ class H(BaseHTTPRequestHandler):
             if partes[3] == "codigo":
                 c = novo_codigo(pf, str(q.get("nome") or ""))
                 base = str(q.get("base") or "")
-                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else "https://seu-dominio.exemplo"
+                base = base if re.fullmatch(r"https?://[A-Za-z0-9.:-]+", base) else os.environ.get("CARRO_BASE") or "https://seu-dominio.exemplo"
                 link = base + "/agenda/" + c
                 return self.send(200, json.dumps({"codigo": c, "link": link, "qr": qr_svg(link, 7), "validade": 600}), "application/json")
             if partes[3] == "remover":
