@@ -28,7 +28,7 @@ diz() { echo "$(date '+%F %T') $*"; }
 recusa() { diz "NÃO publicado: $*"; echo "$SHA" > "$ESTADO/recusado"; exit 1; }
 copia() { local de=$1 para=$2 f; for f in "${ARQUIVOS[@]}"; do if [ -f "$de/$f" ]; then cp "$de/$f" "$para/$f"; fi; done; }
 sobe() { (cd "$DESTINO" && docker compose build -q && docker compose up -d); }
-saudavel() { local i; for i in $(seq 1 "${TENTATIVAS:-30}"); do curl -fsS -m 5 -o /dev/null "$SAUDE" 2>/dev/null && return 0; sleep "${PAUSA:-2}"; done; return 1; }
+saudavel() { local _; for _ in $(seq 1 "${TENTATIVAS:-30}"); do curl -fsS -m 5 -o /dev/null "$SAUDE" 2>/dev/null && return 0; sleep "${PAUSA:-2}"; done; return 1; }
 dado_apk() { docker run --rm --network none -v "$1:/a.apk:ro" carro-build:1 bash -c "$SDK/aapt2 dump badging /a.apk | head -1; $SDK/apksigner verify --print-certs /a.apk | grep SHA-256"; }
 
 if [ "${1:-}" = "--iniciar" ]; then
