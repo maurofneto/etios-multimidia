@@ -5,6 +5,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:   # botão "Run workflow" no site
+concurrency:           # push novo no mesmo PR cancela o teste antigo
+  group: central-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
