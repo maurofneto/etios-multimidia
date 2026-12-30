@@ -74,6 +74,7 @@ public class PainelActivity extends Activity {
                 p.put(TextToSpeech.Engine.KEY_PARAM_VOLUME, String.valueOf(Math.max(0, Math.min(1, volume))));
                 p.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "aviso");
                 pegaFoco(true);
+                aud("voz do Android: pedida, volume " + volume);
                 voz.speak(texto, TextToSpeech.QUEUE_FLUSH, p);
             } });
         }
@@ -314,7 +315,7 @@ public class PainelActivity extends Activity {
                                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
                         voz.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                             public void onStart(String id) { }
-                            public void onDone(String id) { pegaFoco(false); }
+                            public void onDone(String id) { aud("voz do Android: falou"); pegaFoco(false); }
                             @SuppressWarnings("deprecation") public void onError(String id) { aud("voz do Android: erro"); pegaFoco(false); }
                             public void onStop(String id, boolean interrompida) { pegaFoco(false); }
                         });
@@ -408,7 +409,7 @@ public class PainelActivity extends Activity {
                 if (!focoTem) volMus.guarda(am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
                 int r = am().requestAudioFocus(focoL, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
                 focoTem = true; focoDesde = System.currentTimeMillis();
-                aud("pedi foco (abaixar música) r=" + r + " vol=" + volMus.antes());
+                aud("pedi foco (abaixar música) r=" + r + " vol=" + volMus.antes() + " " + quemToca());
                 h.removeCallbacks(vigiaFoco); h.postDelayed(vigiaFoco, 4000);
             } else {
                 // microfone ainda aberto: a central segura a música no zero; quem fecha o microfone devolve
@@ -428,6 +429,16 @@ public class PainelActivity extends Activity {
         } catch (Exception e) { aud("foco: erro " + e.getClass().getSimpleName()); }
     }
 
+    /** 0.29: só para o registro. Qual player está com a música e o volume máximo da central, para achar quem deixa o som baixo. */
+    private String quemToca() {
+        String player = "?";
+        try {
+            android.media.session.MediaController mc = Midia.sessao(this);
+            android.media.session.PlaybackState ps = mc == null ? null : mc.getPlaybackState();
+            player = mc == null ? "nenhum" : mc.getPackageName() + " estado=" + (ps == null ? -1 : ps.getState());
+        } catch (Exception semPermissao) { }
+        return "max=" + am().getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) + " player=" + player;
+    }
     private volatile boolean focoTem = false;
     private volatile long focoDesde = 0, gravDesde = 0;
     private final VolumeMusica volMus = new VolumeMusica();
@@ -439,7 +450,7 @@ public class PainelActivity extends Activity {
             am().abandonAudioFocus(focoL);
             int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC), alvo = volMus.aoConferir(v);
             if (alvo >= 0) am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, alvo, 0);
-            aud("conferi o som: vol=" + v + (am().isMusicActive() ? " tocando" : " parada") + (alvo >= 0 ? ", voltei para " + alvo : ""));
+            aud("conferi o som: vol=" + v + (am().isMusicActive() ? " tocando" : " parada") + " " + quemToca() + (alvo >= 0 ? ", voltei para " + alvo : ""));
             if (++conferidas < 2) h.postDelayed(this, 3500);
         } catch (Exception e) { aud("conferi o som: erro " + e.getClass().getSimpleName()); }
     } };
@@ -482,7 +493,7 @@ public class PainelActivity extends Activity {
         grav = null;
     }
     void reiniciaAudio() {
-        aud("reiniciar áudio pedido");
+        aud("reiniciar áudio pedido " + quemToca());
         cancelaGravacao();
         paraVozNativa();
         try { if (voz != null) voz.stop(); } catch (Exception ignorado) { }
@@ -535,7 +546,7 @@ public class PainelActivity extends Activity {
                 aud("voz do homelab: tocando");
                 m.start();
             } });
-            mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() { public void onCompletion(android.media.MediaPlayer m) { fimVoz("ok"); } });
+            mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() { public void onCompletion(android.media.MediaPlayer m) { aud("voz do homelab: fim, " + m.getCurrentPosition() + " de " + m.getDuration() + " ms"); fimVoz("ok"); } });
             mp.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() { public boolean onError(android.media.MediaPlayer m, int a, int b) { aud("voz do homelab: erro " + a + "/" + b); fimVoz("erro"); return true; } });
             vozMp = mp;
             mp.prepareAsync();
