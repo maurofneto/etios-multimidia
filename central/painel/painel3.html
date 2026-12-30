@@ -633,6 +633,7 @@ function lg(c,m,nv){var t=Date.now(),mi=Math.floor(t/60000);if(mi!==LG.min){LG.m
 /* o registro nunca leva título ou local de compromisso, nem o nome que a busca achou para ele */
 var AG_NOMES=[];
 function semAgenda(m){var i,j,L=[],T=AG_NOMES.slice();try{L=agendaVisivel()||[];}catch(e){}for(i=0;i<L.length;i++)if(L[i])T.push(L[i].titulo,L[i].local,String(L[i].local||'').slice(0,80));
+ try{var G=lerLS('recentes',[]).concat([(lerLSg('rota',null)||{}).para,(lerLS('proxDest',null)||{}).d]);for(i=0;i<G.length;i++)if(G[i]&&G[i].priv)T.push(G[i].nome);}catch(e){}
  for(j=0;j<T.length;j++){var t=String(T[j]||'');if(t.length>3)m=m.split(t).join('[agenda]');}return m;}
 function lgNativo(){var A=window.EtiosApp;if(!A||!A.audioDiag)return;try{var d=JSON.parse(A.audioDiag()),E=d.eventos||[],i,mx=LG.natT;for(i=0;i<E.length;i++)if(E[i].t*1000>LG.natT){LG.b.push({t:E[i].t*1000,c:'app',n:/erro|falhou|preso/.test(E[i].e)?'w':'i',m:String(E[i].e).slice(0,300)});if(E[i].t*1000>mx)mx=E[i].t*1000;}LG.natT=mx;}catch(e){}}
 function lgEnvia(){lgNativo();if(LG.env||!LG.b.length||typeof BASE==='undefined')return;var lote=LG.b.splice(0,300),x=new XMLHttpRequest();LG.env=1;
@@ -1249,7 +1250,7 @@ function destinosInicio(){
 }
 function abreDestino(x){
  tab='mapa';render();
- if(x.d){escolhe({nome:x.d.nome,lat:x.d.lat,lon:x.d.lon,modo:x.modo});return;}
+ if(x.d){escolhe({nome:x.d.nome,lat:x.d.lat,lon:x.d.lon,priv:x.d.priv,modo:x.modo});return;}
  if(NAV)mapaNav('busca');
  FAV_PEDIDO=x.fav;$('m-q').focus();$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">Busque o endereço de '+(x.fav==='casa'?'Casa':'Trabalho')+', escolha o resultado e toque em "Salvar como '+(x.fav==='casa'?'Casa':'Trabalho')+'".</div>';
 }
@@ -1316,7 +1317,7 @@ function iniciaMapa(){
  $('m-iniciar').onclick=function(e){e.preventDefault();if(!ROTA)return;liberaAudio();
   /* rota guardada de outro lugar: refaz a partir de onde o carro está, para o tempo e os km saírem certos */
   var c=posCarro(),P0=ROTA.pontos&&ROTA.pontos[0],para=ROTA.para;
-  function vai(){lg('nav','iniciou: '+((para&&para.nome)||'rota'));NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
+  function vai(){lg('nav','iniciou: '+(para&&para.priv?'[agenda]':(para&&para.nome)||'rota'));NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
   if(c&&P0&&para&&distM(c[0],c[1],P0[0],P0[1])>300){toast('Atualizando a rota a partir de onde você está…');
    get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+'&esc='+(mapaEscuro()?1:0),function(r){if(r&&r.ok)guardaRota(r,para);vai();});}
   else vai();};
@@ -1333,12 +1334,12 @@ function busca(){
   if(!r){$('m-res').innerHTML='';avisoMapa(NAV?'Busca indisponível agora · a rota atual segue normal':'Busca indisponível agora · o homelab não respondeu','verm');return;}
   if(!r.pronto){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">a busca ainda está sendo montada no homelab</div>';return;}
   var h='';for(var i=0;i<r.itens.length;i++){var it=r.itens[i];h+='<a href="#" class="res" data-i="'+i+'"><b>'+esc(it.nome)+'</b><span>'+esc(it.info||'')+(it.km!==null?' · '+br(it.km,1)+' km':'')+'</span></a>';}
-  if(priv)for(var j=0;j<r.itens.length;j++)AG_NOMES.push(r.itens[j].nome);$('m-res').innerHTML=h||'<div class="sub" style="padding:10px 4px">nada encontrado em SP</div>';$('m-res')._itens=r.itens;
+  if(priv)for(var j=0;j<r.itens.length;j++){r.itens[j].priv=true;AG_NOMES.push(r.itens[j].nome);}$('m-res').innerHTML=h||'<div class="sub" style="padding:10px 4px">nada encontrado em SP</div>';$('m-res')._itens=r.itens;
  });
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function escolhe(it){
- lg('nav','escolhido: '+(it.nome||'?')+(it.info?' ('+it.info+')':''));
+ lg('nav',it.priv?'escolhido: [agenda]':'escolhido: '+(it.nome||'?')+(it.info?' ('+it.info+')':''));
  if(FAV_PEDIDO&&NAV){var F_=lerLS('favoritos',{});F_[FAV_PEDIDO]={lat:it.lat,lon:it.lon,nome:it.nome};salvaLS('favoritos',F_);toast('Salvo como '+(FAV_PEDIDO==='casa'?'Casa':'Trabalho'));FAV_PEDIDO=null;mapaNav(null);render();return;}
  var fim=destAtivo();
  if(fim&&!FAV_PEDIDO&&!it.direto){
@@ -1349,7 +1350,7 @@ function escolhe(it){
  if(!c){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">sem posição do GPS do carro</div>';return;}
  get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+it.lat+'&lon2='+it.lon+'&esc='+(mapaEscuro()?1:0),function(r){
   if(!r||!r.ok){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">'+(r&&r.erro||'sem conexão com o homelab')+'</div>';return;}
-  var pd={lat:it.lat,lon:it.lon,nome:it.nome};ALTS=[r].concat(r.alternativas||[]);for(var k=0;k<ALTS.length;k++){ALTS[k].ok=true;}guardaRota(r,pd);limpaDepois();if(COP_INICIA&&Date.now()-COP_INICIA<25000){COP_INICIA=0;setTimeout(function(){try{$('m-iniciar').onclick({preventDefault:function(){}});lg('cop','navegação iniciada pelo Bino');}catch(e){}},600);}$('m-res').innerHTML='';$('m-q').value='';seguir=false;MT.enquadra(ROTA.pontos,0,1,420);MT.lon=x2lon(lon2x(MT.lon,MT.z)-180,MT.z);mostraRota();desenhaMapaTab();
+  var pd={lat:it.lat,lon:it.lon,nome:it.nome,priv:it.priv};ALTS=[r].concat(r.alternativas||[]);for(var k=0;k<ALTS.length;k++){ALTS[k].ok=true;}guardaRota(r,pd);limpaDepois();if(COP_INICIA&&Date.now()-COP_INICIA<25000){COP_INICIA=0;setTimeout(function(){try{$('m-iniciar').onclick({preventDefault:function(){}});lg('cop','navegação iniciada pelo Bino');}catch(e){}},600);}$('m-res').innerHTML='';$('m-q').value='';seguir=false;MT.enquadra(ROTA.pontos,0,1,420);MT.lon=x2lon(lon2x(MT.lon,MT.z)-180,MT.z);mostraRota();desenhaMapaTab();
  });
 }
 function mostraAlts(){var el=$('m-alts');if(NAV&&MAPA_NAV==='rotas'){listaOutras();return;}if(!ALTS||ALTS.length<2||NAV){el.innerHTML='';return;}var h='',r0=ALTS[0];
@@ -1417,15 +1418,15 @@ function iniciaDoBino(){if(COP_INICIA&&Date.now()-COP_INICIA<25000){COP_INICIA=0
 /* uma parada por vez: vai até ela e, ao sair, segue para o destino de antes */
 function poeParada(it){var c=posCarro(),fim=destAtivo();if(!c||!fim){toast('Sem posição do GPS do carro.');return;}
  get(urlRota(c,it),function(r){if(!r||!r.ok){toast('Não consegui a rota até '+it.nome+'.');fala('Não consegui a rota até a parada.');return;}
-  var p={lat:it.lat,lon:it.lon,nome:it.nome};guardaRota(r,p);comecaTrecho();ROTA_DEPOIS=fim;PERNA2=null;PROX_DEST=null;salvaProx();salvaDepois();lg('mapa','parada adicionada');
+  var p={lat:it.lat,lon:it.lon,nome:it.nome,priv:it.priv};guardaRota(r,p);comecaTrecho();ROTA_DEPOIS=fim;PERNA2=null;PROX_DEST=null;salvaProx();salvaDepois();lg('mapa','parada adicionada');
   if(NAV){COP_INICIA=0;mapaNav(null);kitOffline(ROTA);fala('Parada em '+it.nome+' adicionada.',true,'pedido');render();}else{enquadraRota();iniciaDoBino();}
   get(urlRota([it.lat,it.lon],fim,'&leve=1'),function(b){if(!b||!b.ok||!ROTA||ROTA.para!==p||ROTA_DEPOIS!==fim)return;PERNA2={min:b.min,km:b.km,pontos:b.pontos};salvaDepois();if(NAV)render();else enquadraRota();});});}
 function paraNoPosto(x){$('postos-p').style.display='none';if(x)poeParada(x);}
 function trocaDestino(it){
- if(!NAV){escolhe({nome:it.nome,lat:it.lat,lon:it.lon,direto:1});PROX_DEST=null;salvaProx();return;}
+ if(!NAV){escolhe({nome:it.nome,lat:it.lat,lon:it.lon,priv:it.priv,direto:1});PROX_DEST=null;salvaProx();return;}
  var c=posCarro();if(!c){toast('Sem posição do GPS do carro.');return;}
  get(urlRota(c,it),function(r){if(!r||!r.ok){toast('Não consegui a rota até '+it.nome+'. A rota atual continua.');return;}
-  guardaRota(r,{lat:it.lat,lon:it.lon,nome:it.nome});comecaTrecho();limpaDepois();PROX_DEST=null;salvaProx();COP_INICIA=0;mapaNav(null);kitOffline(ROTA);post(BASE+'/v3/destino',ROTA.para,function(){});lg('mapa','destino trocado');fala('Novo destino: '+it.nome+'.',true,'pedido');render();});}
+  guardaRota(r,{lat:it.lat,lon:it.lon,nome:it.nome,priv:it.priv});comecaTrecho();limpaDepois();PROX_DEST=null;salvaProx();COP_INICIA=0;mapaNav(null);kitOffline(ROTA);post(BASE+'/v3/destino',ROTA.para,function(){});lg('mapa','destino trocado');fala('Novo destino: '+it.nome+'.',true,'pedido');render();});}
 function tiraParada(){var d=ROTA_DEPOIS,c=posCarro();if(!d){toast('Não há parada na rota.');return;}if(!c){toast('Sem posição do GPS do carro.');return;}
  get(urlRota(c,d),function(r){if(!r||!r.ok){toast('Não consegui tirar a parada agora.');return;}guardaRota(r,d);comecaTrecho();limpaDepois();lg('mapa','parada retirada');if(NAV){kitOffline(ROTA);fala('Parada retirada.',true,'pedido');render();}else enquadraRota();});}
 function paradaTela(){var el=$('a-parada');if(!ROTA_DEPOIS||!ROTA){el.style.display='none';return;}var ch='';
@@ -1568,7 +1569,7 @@ function copConfBotoes(liga,txt,escolha){var w=$('cop-w');if(!liga){w.style.disp
 function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '+a.cmd:'')+(a.modo?' '+a.modo:''));
  if(a.f==='navegar'){COP_INICIA=Date.now();var F=lerLS('favoritos',{});if(a.fav){if(F[a.fav])abreDestino({d:F[a.fav],modo:a.modo});else{abreDestino({fav:a.fav});fala((a.fav==='casa'?'Casa':'Trabalho')+' ainda não foi salvo. Busque o endereço e salve.',true,'pedido');}return;}
   var c=posCarro()||[MT.lat,MT.lon];var priv=daAgenda(a.destino);get(BASE+'/v3/busca?q='+encodeURIComponent(a.destino)+'&lat='+c[0]+'&lon='+c[1]+(priv?'&priv=1':''),function(r){var it=r&&r.itens&&r.itens[0];if(!it){lg('nav','Bino: não achei o destino pedido','w');fala('Não achei '+a.destino+'.',true,'pedido');irPara(a.destino);return;}
-   if(priv&&it.nome)AG_NOMES.push(it.nome);if(/número não mapeado|não confirmei/.test(it.info||'')){COP_INICIA=0;lg('nav','Bino: ponto incerto, espera Iniciar: '+it.nome+' ('+it.info+')','w');fala('Não achei o endereço exato. Confira o ponto antes de tocar em Iniciar.',true,'pedido');}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
+   if(priv){it.priv=true;AG_NOMES.push(it.nome);}if(/número não mapeado|não confirmei/.test(it.info||'')){COP_INICIA=0;lg('nav','Bino: ponto incerto, espera Iniciar'+(it.priv?'':': '+it.nome+' ('+it.info+')'),'w');fala('Não achei o endereço exato. Confira o ponto antes de tocar em Iniciar.',true,'pedido');}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
  if(a.f==='outras_rotas'){outrasRotas();return;}
  if(a.f==='tirar_parada'){tiraParada();return;}
  if(a.f==='cancelar_rota'){if(NAV||ROTA){$('a-sair').onclick({preventDefault:function(){}});toast('Rota encerrada');}else toast('Não há rota ativa');return;}
