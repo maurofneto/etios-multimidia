@@ -1,0 +1,43 @@
+# Testa o painel e compila o app da central. O servidor só publica um commit da main se este teste passou.
+# Nada de segredo aqui: o repositório é público. O app de produção é assinado no servidor, nunca no GitHub.
+name: central
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:   # botão "Run workflow" no site
+concurrency:           # push novo no mesmo PR cancela o teste antigo
+  group: central-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  central:
+    name: central
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Painel
+        working-directory: central/painel
+        run: |
+          python3 -m py_compile app.py provedores.py configuracao.py
+          python3 -m json.tool notas-versoes.json > /dev/null
+          python3 testes/musica_test.py
+          node testes/rota.test.js
+      - name: Imagem do painel
+        run: |
+          cd central/painel
+          touch etios.apk
+          docker build -q -t bino-painel:teste .
+      - name: Script de publicação
+        run: |
+          shellcheck central/publicar/publicar.sh
+          bash central/publicar/teste.sh
+      - name: App da central
+        run: |
+          cd central/app
+          docker build -q -t carro-build:1 -f Dockerfile.build .
+          docker run --rm --network none -v "$PWD:/work" carro-build:1 bash /work/build.sh

@@ -1,0 +1,5 @@
+[Unit]
+Description=Publica o Bino quando a main tem versão nova testada
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/bino-publicar

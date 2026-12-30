@@ -126,7 +126,7 @@ public class PainelActivity extends Activity {
 
         /** Funções que este app oferece ao painel (o painel esconde o que faltar). */
         @JavascriptInterface
-        public String recursos() { return "{\"versao\":\"" + versao() + "\",\"mic\":true,\"foco\":true,\"vozNativa\":true,\"apps\":true,\"navegador\":true,\"audio\":true,\"dtc\":true,\"bt\":true,\"midia\":true,\"discador\":true,\"chamada\":true,\"diag\":true,\"capa\":true}"; }
+        public String recursos() { return "{\"versao\":\"" + versao() + "\",\"mic\":true,\"foco\":true,\"vozNativa\":true,\"apps\":true,\"navegador\":true,\"audio\":true,\"dtc\":true,\"bt\":true,\"midia\":true,\"discador\":true,\"chamada\":true,\"diag\":true,\"capa\":true,\"tocar\":true}"; }
 
         /** Códigos de falha: {lido, luz, gravados[], pendentes[]} (lido=0 enquanto não houver leitura). */
         @JavascriptInterface
@@ -164,6 +164,16 @@ public class PainelActivity extends Activity {
 
         @JavascriptInterface
         public void midiaComando(String c) { if (c != null) Midia.comando(PainelActivity.this, c); }
+
+        /** 0.27: toca uma música pelo nome no Spotify da central; o resultado volta em window.musicaResp(estado). */
+        @JavascriptInterface
+        public void tocarMusica(final String titulo, final String artista) {
+            h.post(new Runnable() { public void run() {
+                Musica.toca(PainelActivity.this, h, titulo, artista, new Musica.Fim() { public void pronto(String estado) {
+                    try { web.evaluateJavascript("window.musicaResp&&musicaResp('" + estado + "')", null); } catch (Exception ignorado) { }
+                } });
+            } });
+        }
 
         @JavascriptInterface
         public void midiaPermissao() { h.post(new Runnable() { public void run() { Midia.abrePermissao(PainelActivity.this); } }); }

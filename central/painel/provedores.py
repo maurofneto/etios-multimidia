@@ -54,7 +54,7 @@ def polyline(txt, prec=5):
 class Roteamento:
     nome = "?"
 
-    def rota(self, lat1, lon1, lat2, lon2):
+    def rota(self, lat1, lon1, lat2, lon2, rumo=None):
         raise NotImplementedError
 
 
@@ -65,7 +65,7 @@ class OsrmRoteamento(Roteamento):
     def __init__(self, base):
         self.base = base.rstrip("/")
 
-    def rota(self, lat1, lon1, lat2, lon2):
+    def rota(self, lat1, lon1, lat2, lon2, rumo=None):
         if None in (lat1, lon1, lat2, lon2):
             return {"ok": False, "erro": "faltam coordenadas"}
         # O endereço pode cair na outra pista de uma avenida: testa as vias mais próximas do destino
@@ -85,17 +85,13 @@ class OsrmRoteamento(Roteamento):
                     alvos = vistos[:3]
         except Exception:
             pass
+        # Carro andando: sai no sentido em que ele já vai (60 graus para cada lado). Sem isso a rota nova pode começar
+        # para trás, o carro "sai" dela de novo e o painel recalcula sem parar. Sem rua nesse sentido, tenta sem o rumo.
         rt, alts = None, []
-        for lo, la in alvos:
-            url = f"{self.base}/route/v1/driving/{lon1},{lat1};{lo},{la}?overview=full&geometries=polyline&steps=true&alternatives=3"
-            try:
-                with urllib.request.urlopen(url, timeout=20) as r:
-                    d = json.loads(r.read())
-            except Exception:
-                continue
-            if d.get("code") == "Ok" and d.get("routes") and (rt is None or d["routes"][0]["duration"] < rt["duration"]):
-                rt = d["routes"][0]
-                alts = d["routes"][1:3]
+        if rumo is not None:
+            rt, alts = self._melhor(lat1, lon1, alvos, "&bearings=%d,60;" % (int(rumo) % 360))
+        if rt is None:
+            rt, alts = self._melhor(lat1, lon1, alvos, "")
         if rt is None:
             return {"ok": False, "erro": "sem caminho"}
 
@@ -113,6 +109,21 @@ class OsrmRoteamento(Roteamento):
         out["alternativas"] = [monta(a) for a in alts if a["duration"] <= rt["duration"] * 1.5]
         return out
 
+    def _melhor(self, lat1, lon1, alvos, extra):
+        """A rota mais rápida entre os pontos de chegada possíveis, e as alternativas dela."""
+        rt, alts = None, []
+        for lo, la in alvos:
+            url = f"{self.base}/route/v1/driving/{lon1},{lat1};{lo},{la}?overview=full&geometries=polyline&steps=true&alternatives=3{extra}"
+            try:
+                with urllib.request.urlopen(url, timeout=20) as r:
+                    d = json.loads(r.read())
+            except Exception:
+                continue
+            if d.get("code") == "Ok" and d.get("routes") and (rt is None or d["routes"][0]["duration"] < rt["duration"]):
+                rt = d["routes"][0]
+                alts = d["routes"][1:3]
+        return rt, alts
+
 
 class TomTomRoteamento(Roteamento):
     """Desenhado e DESLIGADO. Os termos grátis do TomTom proíbem uso dentro do carro (cláusula 2.3: Automotive Usage
@@ -120,7 +131,7 @@ class TomTomRoteamento(Roteamento):
     mesmo formato acima) e liga com ROTEAMENTO=tomtom. Até lá não lê a chave e não chama nada."""
     nome = "tomtom"
 
-    def rota(self, lat1, lon1, lat2, lon2):
+    def rota(self, lat1, lon1, lat2, lon2, rumo=None):
         raise Desligado("TomTom desligado: os termos grátis não permitem uso no carro")
 
 

@@ -14,6 +14,7 @@ Nunca: ligar, mandar mensagem, pagar, compartilhar localização. Tudo vai para 
 | cancelar_rota | encerra a navegação | confirmar | ativo |
 | postos | postos no caminho (com rota) ou perto | ler | ativo |
 | midia | tocar/pausar, próxima, anterior (app 0.16+) | reversível | ativo |
+| tocar | "toca X de Y" toca no Spotify da central; "a música que fala…" descobre o nome na internet antes (app 0.27) | reversível | ativo |
 | abrir_tela | Início, Mapa, Viagem, Carro, Mídia, Ajustes | ler | ativo |
 | tema | tela clara, escura, automática | reversível | ativo |
 | voz_mapa | voz normal, menos falante, só alertas, muda | reversível | ativo |
@@ -24,7 +25,7 @@ Nunca: ligar, mandar mensagem, pagar, compartilhar localização. Tudo vai para 
 | parada | parada no caminho (posto, restaurante) | confirmar | em breve |
 | estacionei | onde o carro foi desligado | ler | em breve |
 | notas | lembretes por voz | reversível | em breve |
-| internet | pesquisa na internet pelo Firecrawl ("pesquisa …", "quem/o que/quando …" fora do carro); resposta curta com a fonte na tela | ler | em breve: precisa da chave (Ajustes → Conexões) |
+| internet | pesquisa na internet pelo Firecrawl ("pesquisa …", ou pergunta com quem, qual, quando, quanto, como… que não seja do carro nem pessoal); resposta curta com a fonte na tela | ler | ativo com a chave (Ajustes → Conexões) |
 
 Lista viva: GET /TOKEN/v3/ferramentas
 

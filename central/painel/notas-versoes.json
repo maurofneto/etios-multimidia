@@ -2,6 +2,14 @@
  "publicada": "0.26",
  "versoes": [
   {
+   "v": "0.27",
+   "data": "",
+   "notas": [
+    "O Bino toca no Spotify da central a música que você pedir pelo nome.",
+    "Se o Spotify precisar abrir, o painel volta sozinho para a frente."
+   ]
+  },
+  {
    "v": "0.26",
    "data": "24/12/2026",
    "notas": [

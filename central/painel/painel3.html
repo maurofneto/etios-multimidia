@@ -47,6 +47,9 @@ nav svg{margin-bottom:3px;width:24px;height:24px}
 .stat b{display:block;font-size:34px;font-weight:700;letter-spacing:-.5px;margin-top:4px}
 .btn{min-height:64px;min-width:64px;border-radius:16px;background:#2c2c2e;background:var(--k2c2c2e);display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;font-size:30px;font-weight:600;cursor:pointer;-webkit-user-select:none;user-select:none}
 .ajm{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;min-height:56px;padding:0 14px;border-radius:12px;font-size:18px;color:#9b9ca4;color:var(--k9b9ca4);margin-bottom:4px}.ajm.on{background:#26262b;background:var(--k26262b);color:#f5f5f7;color:var(--kf5f5f7);font-weight:600}.ajs{display:none}.ajs.on{display:block}
+.celr{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;min-height:80px;padding:0;border-bottom:1px solid #26262b;border-bottom:1px solid var(--k26262b);text-decoration:none;color:#f5f5f7;color:var(--kf5f5f7);cursor:pointer}
+.celr .t1{font-size:24px;font-weight:600;line-height:30px}.celr .t2{font-size:17px;color:#a1a1a6;color:var(--ka1a1a6);line-height:22px}
+.sw{-webkit-flex:none;flex:none;width:76px;height:44px;border-radius:22px;background:#2c2c2e;background:var(--k2c2c2e);position:relative;margin-left:24px;-webkit-transition:background .2s;transition:background .2s}.sw:after{content:"";position:absolute;top:4px;left:4px;width:36px;height:36px;border-radius:18px;background:rgb(255,255,255);box-shadow:0 1px 3px rgba(0,0,0,.3);-webkit-transition:left .2s;transition:left .2s}.sw.on{background:#30d158;background:var(--k30d158)}.sw.on:after{left:36px}
 .aj{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:8px 0;border-bottom:1px solid #26262b;border-bottom:1px solid var(--k26262b)}.ajs .aj:last-child{border-bottom:0}
 .aj .v{font-size:24px;font-weight:700;width:120px;text-align:center}
 .seg2{display:-webkit-flex;display:flex;background:#1c1c1e;background:var(--k1c1c1e);border-radius:16px;padding:4px}
@@ -283,6 +286,11 @@ aplicaTema();
 <a href="#" id="pg-ok" class="btn2" style="position:relative;overflow:hidden;display:block;width:100%;box-sizing:border-box;margin-top:12px;text-align:center;font-weight:600;font-size:17px;padding:14px 0;background:#2c2c2e;background:var(--k2c2c2e)"><span id="pg-bar" style="position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,159,10,.35)"></span><span style="position:relative">Sou o passageiro · segure 1 segundo</span></a></div></div>
 <div id="pg-selo" style="position:absolute;top:8px;left:50%;width:220px;margin-left:-110px;height:34px;line-height:34px;border-radius:17px;background:#ff9f0a;background:var(--kff9f0a);color:#1a1200;font-size:15px;font-weight:700;text-align:center;z-index:60;display:none">Modo passageiro</div>
 <div id="ex" class="ov" style="z-index:75"><div class="card col" style="width:760px;max-height:520px;background:#1c1c1e;background:var(--k1c1c1e);padding:24px 26px;box-sizing:border-box"><div style="font-size:26px;font-weight:700" id="ex-t"></div><div id="ex-c" style="font-size:18px;line-height:1.45;color:#d1d1d6;color:var(--kd1d1d6);margin-top:12px;overflow:auto;-webkit-overflow-scrolling:touch;max-height:360px"></div><div class="row" style="margin-top:18px;-webkit-justify-content:flex-end;justify-content:flex-end"><a href="#" id="ex-x" class="btn2" style="min-width:180px;text-align:center;background:#0a84ff;background:var(--k0a84ff);color:#fff;font-weight:700;font-size:20px">Fechar</a></div></div></div>
+<div id="celt" class="ov" style="background:#1c1c1e;background:var(--k1c1c1e);-webkit-align-items:stretch;align-items:stretch"><div class="col" style="width:1024px;height:600px;box-sizing:border-box;padding:14px 40px 18px">
+<div class="row" style="-webkit-align-items:center;align-items:center;height:64px"><a href="#" id="celt-x" class="btn2" style="width:150px;text-align:center;font-size:20px">‹ Voltar</a><div class="f1" style="text-align:center"><div id="celt-n" style="font-size:28px;font-weight:700;color:#f5f5f7;color:var(--kf5f5f7)"></div><div id="celt-s" class="sub" style="font-size:16px;margin-top:2px"></div></div><div style="width:150px"></div></div>
+<div id="celt-l" class="f1" style="overflow:auto;-webkit-overflow-scrolling:touch;margin-top:4px"></div>
+<div style="text-align:center;padding-top:8px"><a href="#" id="celt-rm" class="btn2" style="min-width:340px;text-align:center;font-size:20px;background:transparent;border:1px solid #ff453a;border:1px solid var(--kff453a);color:#ff453a;color:var(--kff453a)">Desligar este celular</a></div>
+</div></div>
 <div id="cf" class="ov"><div class="card" style="width:520px;background:#1c1c1e;background:var(--k1c1c1e);padding:22px 24px"><div style="font-size:22px;font-weight:700" id="cf-t"></div><div class="sub" id="cf-s" style="font-size:16px;margin-top:10px;line-height:1.4"></div>
 <div class="row" style="margin-top:20px;-webkit-justify-content:flex-end;justify-content:flex-end"><a href="#" id="cf-n" class="btn2" style="margin-right:10px;padding:14px 22px">Cancelar</a><a href="#" id="cf-s2" class="btn2" style="background:#ff453a;background:var(--kff453a);color:#fff;font-weight:600;padding:14px 22px"></a></div></div></div>
 <div id="ff" class="ov"><div class="card" style="width:520px;background:#1c1c1e;background:var(--k1c1c1e);padding:22px 24px"><div style="font-size:22px;font-weight:700" id="ff-t"></div><div id="ff-c" style="margin-top:12px"></div>
@@ -374,7 +382,7 @@ aplicaTema();
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Internet</div><div class="sub">envio ao homelab</div></div><div class="v" id="aj-c-net" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">GPS</div><div class="sub">posição do aparelho</div></div><div class="v" id="aj-c-gps" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Fila</div><div class="sub">leituras esperando internet</div></div><div class="v" id="aj-c-fila" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div></div>
-<div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Agenda, pesquisa e chave da IA</div><div class="sub">a agenda chega pelo app Bino no iPhone (Agenda › Mostrar no carro); as chaves ficam na página de configuração do servidor, pela Tailscale</div></div><div class="v" id="aj-c-ag" style="width:auto;min-width:150px;text-align:right;font-size:18px">--</div></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Celulares</div><div class="sub" id="aj-c-cel-l">o app Bino no iPhone lê o carro, sem poder mudar nada</div></div><div class="v" id="aj-c-cel" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-cel-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Ligar celular</a></div>
+<div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Celulares</div><div class="sub" id="aj-c-cel-l">toque num celular para ver e mudar o que ele pode fazer</div></div><div class="v" id="aj-c-cel" style="width:auto;min-width:120px;text-align:right;font-size:20px">--</div><a href="#" id="aj-c-cel-b" class="btn2" style="margin-left:14px;min-width:110px;text-align:center">Ligar celular</a></div><div id="aj-c-cel-lista"></div>
 </div>
 <div class="ajs" id="ajs-sobre"><div style="text-align:center;padding:14px 0 6px;line-height:0"><svg width="72" height="72" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="binog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs><rect x="32" y="32" width="960" height="960" rx="216" fill="url(#binog)"/><g transform="translate(512 512) scale(1.06) translate(-512 -525)"><g fill="#fff"><path d="M330 300Q345 250 400 250H624Q679 250 694 300L752 470Q820 490 820 570V700Q820 730 790 730H234Q204 730 204 700V570Q204 490 272 470Z"/><rect x="238" y="690" width="120" height="110" rx="40"/><rect x="666" y="690" width="120" height="110" rx="40"/></g><path d="M388 322H636L678 456H346Z" fill="#0b3fae" stroke="#0b3fae" stroke-width="30" stroke-linejoin="round"/><circle cx="318" cy="580" r="50" fill="#ffb020"/><circle cx="706" cy="580" r="50" fill="#ffb020"/><path d="M430 596Q512 664 594 596" fill="none" stroke="#0b3fae" stroke-width="34" stroke-linecap="round"/></g></svg></div><div style="text-align:center;font-size:19px;font-weight:600">Bino</div><div class="sub" style="text-align:center;margin-bottom:10px">central do carro · Furigo Neto Tecnologia</div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Áudio</div><div class="sub" id="aj-aud-sub">se a música ficar baixa ou o Bino mudo</div></div><a href="#" id="aj-aud-r" class="btn2" style="font-weight:700">Reiniciar áudio</a><a href="#" id="aj-aud-d" class="btn2" style="margin-left:10px">Diagnóstico</a></div><div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">App no aparelho</div><div class="sub" id="aj-s-app-sub">versão instalada</div></div><div class="v" id="aj-s-app" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div><a href="#" id="aj-app" class="btn2" style="margin-left:12px;font-weight:700">Atualizar o app</a></div>
@@ -589,7 +597,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.71 · 24/12';
+var VERSAO_PAINEL='etapa 8.74 · 29/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -837,7 +845,7 @@ function render(){if(tab!==render._t){lg('ui','tela '+tab);render._t=tab;setTime
   var ss=solSP(new Date());$('aj-tema-s').textContent='telas e mapa · Auto: claro das '+hmSol(ss[0]-15)+' às '+hmSol(ss[1]+20)+' (nascer e pôr do sol)';var mlz=document.querySelectorAll('[data-mleve]'),ml=mapaLeve()?'leve':'auto';for(i=0;i<mlz.length;i++)mlz[i].className=mlz[i].getAttribute('data-mleve')===ml?'on':'';var txz=document.querySelectorAll('[data-texto]'),tg=textoGrande()?'grande':'normal';for(i=0;i<txz.length;i++)txz[i].className=txz[i].getAttribute('data-texto')===tg?'on':'';var vzm=document.querySelectorAll('[data-vozm]'),vmo=vozModo();for(i=0;i<vzm.length;i++)vzm[i].className=vzm[i].getAttribute('data-vozm')===vmo?'on':'';$('aj-vozm-s').textContent=VOZ_MODOS[vmo][1];var bz=document.querySelectorAll('[data-brilho]'),bm=brilhoModo();for(i=0;i<bz.length;i++)bz[i].className=+bz[i].getAttribute('data-brilho')===bm?'on':'';var tm=document.querySelectorAll('[data-tema]'),tmo=temaModo();for(i=0;i<tm.length;i++)tm[i].className=tm[i].getAttribute('data-tema')===tmo?'on':'';
   if(AJSEC==='sobre'&&REC&&REC.diag){var dg={};try{dg=JSON.parse(EtiosApp.midiaDiag());}catch(x){}$('aj-s-dg').style.display='flex';DG=dg;var ses=(dg.sessoes||[]).map(function(s){return nomePk(s.split('|')[0]);});var hdg=esc((dg.somAtivo?'Som tocando':'Sem som')+(ses.length?' · '+ses.join(', '):' · nenhum app de mídia')+' · '+(dg.apps||[]).length+' apps da central')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-dg-s')._h!==hdg){$('aj-s-dg-s').innerHTML=hdg;$('aj-s-dg-s')._h=hdg;}}
   if(AJSEC==='sobre'&&REC&&REC.chamada){$('aj-s-not').style.display='flex';var nd=[];try{nd=JSON.parse(EtiosApp.notifDiag());}catch(x){}ND=nd;var un={},ul=[];for(var ni=0;ni<nd.length;ni++){var pk0=nd[ni].split('|')[0];if(!un[pk0]){un[pk0]=1;ul.push(nomePk(pk0));}}var hnt=esc(ul.length?'Vistos: '+ul.join(', '):'Nenhuma notificação vista ainda')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-not-s')._h!==hnt){$('aj-s-not-s').innerHTML=hnt;$('aj-s-not-s')._h=hnt;}}
-  if(AJSEC==='con'){netEstado();iaEstado();celEstado();$('aj-c-ag').textContent=PERFIL==='manob'?'manobrista':!AGD?'--':!AGD.configurada?'agenda desligada':AGD.erro&&!AGD.eventos.length?'sem resposta':AGD.eventos.length+' compromisso'+(AGD.eventos.length===1?'':'s')+(AGD.origem==='iphone'?' · iPhone':'');var st=STATUS||{},NM={ok:'conectado',conectando:'conectando…',fraco:'fraco',off:'desligado'};$('aj-c-obd').textContent=NM[st.obd]||'--';$('aj-c-net').textContent=(NM[st.net]||'--')+(st.wifi>=0&&st.net!=='off'?' · sinal '+st.wifi+'/3':'');$('aj-c-gps').textContent=(NM[st.gps]||'--')+(n((U&&U.dados||{}).kff1239)!==null?' · ±'+br(n(U.dados.kff1239))+' m':'');$('aj-c-fila').textContent=st.fila>0?st.fila+' leituras':'vazia';}
+  if(AJSEC==='con'){netEstado();iaEstado();celEstado();var st=STATUS||{},NM={ok:'conectado',conectando:'conectando…',fraco:'fraco',off:'desligado'};$('aj-c-obd').textContent=NM[st.obd]||'--';$('aj-c-net').textContent=(NM[st.net]||'--')+(st.wifi>=0&&st.net!=='off'?' · sinal '+st.wifi+'/3':'');$('aj-c-gps').textContent=(NM[st.gps]||'--')+(n((U&&U.dados||{}).kff1239)!==null?' · ±'+br(n(U.dados.kff1239))+' m':'');$('aj-c-fila').textContent=st.fila>0?st.fila+' leituras':'vazia';}
   if(AJSEC==='sobre'){var av='navegador';try{if(REC&&REC.versao)av=REC.versao;else if(window.EtiosApp&&EtiosApp.versao)av=EtiosApp.versao();else if(window.EtiosApp)av=EtiosApp.leitura?'0.8 ou mais nova':'0.7 ou anterior';}catch(x){}$('aj-s-app').textContent=av;$('aj-s-painel').textContent=VERSAO_PAINEL;var nv_=NOVA&&VER&&NOVA!==VER;$('aj-atual').textContent=nv_?'Atualizar (nova versão)':'Atualizar agora';$('aj-atual').style.background=nv_?TC('#0a84ff'):'';$('aj-atual').style.color=nv_?'#fff':'';appVersaoAj(av);}
   if($('aj-tq-s')&&$('aj-tq-s').textContent!=='salvando…'){var cn=nivel();$('aj-tq-s').textContent=cn===null?'sem leitura do tanque':br(cn)+'% · '+(estimado()?'estimado':'sensor')+(TQ&&TQ.tanque_calculado?' · tanque real ~'+br(TQ.tanque_calculado)+' L':'');}
   $('aj-tanque').textContent=br(AJ.tanque)+' L';$('aj-kml').textContent=AJ.kml_ref?br(AJ.kml_ref,1)+' km/l':'auto';$('aj-kml-sub').textContent=AJ.kml_ref?'usando '+br(AJ.kml_ref,1)+' km/l na autonomia':'automático: '+(CONS&&CONS.longo?br(CONS.longo,1)+' km/l das últimas viagens':'calibrando (10 km/l)');$('aj-etanol').textContent=AJ.etanol?rs(AJ.etanol):'--';$('aj-gasolina').textContent=AJ.gasolina?rs(AJ.gasolina):'--';
@@ -993,6 +1001,9 @@ document.addEventListener('click',function(e){
  if((a=alvo(e,'data-celp'))){e.preventDefault();var liga=a.getAttribute('data-celv')==='1',cid=a.getAttribute('data-celid'),pk=a.getAttribute('data-celp'),pc=CELP[pk];
   var faz=function(){var o={id:cid};o[pk]=liga;post(BASE+'/v3/celulares/permissao',o,function(){celEstado(1);toast(liga?pc[3]:pc[4]);});};
   if(liga){if(vel()>3){toast('Pare o carro para mudar o que o celular pode fazer.');return;}confirma(pc[0],pc[1],pc[2],faz);}else faz();return;}
+ if((a=alvo(e,'data-celab'))){e.preventDefault();celTela(a.getAttribute('data-celab'));return;}
+ if(e.target.id==='celt-x'){e.preventDefault();$('celt').style.display='none';CEL_ABERTO=null;return;}
+ if(e.target.id==='celt-rm'){e.preventDefault();var cc=(CELS&&CELS.celulares||[]).filter(function(x){return x.id===CEL_ABERTO;})[0];if(cc)removeCel(cc.id,cc.nome);return;}
  if((a=alvo(e,'data-celrm'))){e.preventDefault();removeCel(a.getAttribute('data-celrm'),a.getAttribute('data-celnm'));return;}
  if(e.target.id==='aj-c-ia-b'){e.preventDefault();if(IAS&&IAS.conectada)removeIA();else conectaIA();return;}
  if(e.target.id==='aj-c-net2-b'){e.preventDefault();if(NETS&&NETS.conectada)removeNet();else conectaNet();return;}
@@ -1153,17 +1164,26 @@ function textoPasso(p){
 }
 /* lista de todas as próximas manobras (toque na barra de manobra) */
 function setaPasso(s){var x=textoPasso(s);return s.tipo==='arrive'?'🏁':/retorno/.test(x)?'↶':/esquerda/.test(x)?'↰':/direita/.test(x)?'↱':'↑';}
-function listaPassos(){var car=posCarro();if(!ROTA||!ROTA.passos||!car){toast('Sem rota ativa.');return;}var P=ROTA.pontos,i,mi=0,md=1e12;
- for(i=0;i<P.length;i++){var dd=distM(car[0],car[1],P[i][0],P[i][1]);if(dd<md){md=dd;mi=i;}}
- var acum=distM(car[0],car[1],P[mi][0],P[mi][1]),j=mi,h='',n=0;
+function listaPassos(){var car=posCarro();if(!ROTA||!ROTA.passos||!car){toast('Sem rota ativa.');return;}var P=ROTA.pontos,i,w=naRota(car);if(!w)return;
+ var mi=w.i,acum=distM(w.q[0],w.q[1],P[mi+1][0],P[mi+1][1]),j=mi+1,h='',n=0;
  for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx<=mi||s.tipo==='depart')continue;for(;j<s.idx&&j<P.length-1;j++)acum+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);n++;
   h+='<div class="row" style="padding:10px 4px;border-bottom:1px solid #2c2c2e;border-bottom:1px solid var(--k2c2c2e);-webkit-align-items:center;align-items:center'+(n===1?';background:rgba(10,132,255,.12);border-radius:10px':'')+'"><span style="width:46px;height:46px;border-radius:23px;background:'+(n===1?TC('#0a84ff'):TC('#2c2c2e'))+';color:'+(n===1?'#fff':TC('#f5f5f7'))+';display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;-webkit-flex:none;flex:none">'+seta(s,28)+'</span><span class="f1" style="margin-left:8px"><div style="font-size:20px;font-weight:700">'+esc(textoPasso(s))+'</div><div style="font-size:16px;color:#a1a1a6;color:var(--ka1a1a6)">'+esc(s.rua||'')+'</div></span><b style="font-size:20px;margin-left:10px;white-space:nowrap">'+(acum<950?Math.round(acum/10)*10+' m':br(acum/1000,1)+' km')+'</b></div>';}
  var rs_=kmRestante();explica('Passo a passo · '+n+' manobra'+(n===1?'':'s')+(rs_?' · '+br(rs_,1)+' km':''),h?'<div style="max-height:400px;overflow-y:auto;-webkit-overflow-scrolling:touch">'+h+'</div>':'<div class="sub">Nenhuma manobra pela frente.</div>');}
+/* 8.74: onde o carro está NA LINHA da rota (trecho entre dois pontos), não no ponto mais perto: numa reta o traçado
+   só tem pontos a cada centenas de metros, e medir até o ponto fazia o painel achar que o carro tinha saído da rota.
+   Se a rota passa duas vezes na mesma rua, fica com o trecho mais próximo de onde o carro já estava. */
+var NAV_SEG={r:null,i:0};
+function naRota(c){
+ var P=ROTA&&ROTA.pontos,i,D=[],Q=[],bd=1e12,bi=0;if(!P||P.length<2||!c)return null;
+ for(i=0;i<P.length-1;i++){var a=P[i],b=P[i+1],k=Math.cos(a[0]*Math.PI/180),bx=(b[1]-a[1])*k,by=b[0]-a[0],px=(c[1]-a[1])*k,py=c[0]-a[0],L=bx*bx+by*by,t=L?Math.max(0,Math.min(1,(px*bx+py*by)/L)):0;
+  Q[i]=[a[0]+by*t,a[1]+(b[1]-a[1])*t];D[i]=distM(c[0],c[1],Q[i][0],Q[i][1]);if(D[i]<bd){bd=D[i];bi=i;}}
+ var u=NAV_SEG.r===ROTA?NAV_SEG.i:0,m=bi;for(i=0;i<D.length;i++)if(D[i]<=bd+3&&Math.abs(i-u)<Math.abs(m-u))m=i;
+ if(D[m]<=40)NAV_SEG={r:ROTA,i:m};
+ return {d:D[m],i:m,q:Q[m]};}
 function proxPasso(car){
- if(!ROTA||!ROTA.passos||!car)return null;var P=ROTA.pontos,i,mi=0,md=1e12;
- for(i=0;i<P.length;i++){var dd=distM(car[0],car[1],P[i][0],P[i][1]);if(dd<md){md=dd;mi=i;}}
- if(md>150)return {fora:true,d:md};
- for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx>mi&&s.tipo!=='depart'){var dist=distM(car[0],car[1],P[mi][0],P[mi][1]);for(var j=mi;j<s.idx;j++)dist+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);var s2=ROTA.passos[i+1];return {d:md,m:dist,txt:textoPasso(s),rua:s.rua,p:s,mi:mi,idx:s.idx,s2:s2&&s2.m!==undefined&&s.m<200?s2:null,d2:s.m};}}
+ if(!ROTA||!ROTA.passos||!car)return null;var P=ROTA.pontos,i,w=naRota(car);if(!w)return null;
+ if(w.d>150)return {fora:true,d:w.d};
+ for(i=0;i<ROTA.passos.length;i++){var s=ROTA.passos[i];if(s.idx>w.i&&s.tipo!=='depart'){var dist=distM(w.q[0],w.q[1],P[w.i+1][0],P[w.i+1][1]);for(var j=w.i+1;j<s.idx;j++)dist+=distM(P[j][0],P[j][1],P[j+1][0],P[j+1][1]);var s2=ROTA.passos[i+1];return {d:w.d,m:dist,txt:textoPasso(s),rua:s.rua,p:s,mi:w.i,q:w.q,idx:s.idx,s2:s2&&s2.m!==undefined&&s.m<200?s2:null,d2:s.m};}}
  return null;
 }
 function metros(m){return m>=1000?br(m/1000,1)+' km':(Math.round(m/50)*50||Math.round(m))+' m';}
@@ -1172,7 +1192,7 @@ var ALTS=null,ROTA_DEPOIS=null,PROX_DEST=null,POSTOS_L=null;
 function salvaProx(){try{if(perfilAt()==='manob')return;if(PROX_DEST)localStorage.setItem(chaveLS('proxDest'),JSON.stringify({t:Date.now(),d:PROX_DEST}));else localStorage.removeItem(chaveLS('proxDest'));}catch(e){}}
 function guardaRota(r,para){
  if(!r||!r.ok){ROTA=null;ALTS=null;localStorage.removeItem('rota');return;}
- var P=r.pontos;for(var i=0;i<r.passos.length;i++){var s=r.passos[i],mi=0,md=1e12;for(var j=0;j<P.length;j++){var dd=distM(s.lat,s.lon,P[j][0],P[j][1]);if(dd<md){md=dd;mi=j;}}s.idx=mi;}
+ var P=r.pontos;for(var i=0;i<r.passos.length;i++){var s=r.passos[i],mi=i?r.passos[i-1].idx:0,md=1e12;for(var j=mi;j<P.length;j++){var dd=distM(s.lat,s.lon,P[j][0],P[j][1]);if(dd<md){md=dd;mi=j;}}s.idx=mi;}
  r.para=para;ROTA=r;DEST_MIN=1e9;PASSOU=false;if(passageiro()){PASSAG_ATE=0;pgSelo();travaBusca();}try{localStorage.setItem('rota',JSON.stringify(r));}catch(e){}
  if(para&&para.nome){var rc=lerLS('recentes',[]).filter(function(x){return x.nome!==para.nome;});rc.unshift(para);salvaLS('recentes',rc.slice(0,4));}
 }
@@ -1290,7 +1310,7 @@ function mostraAlts(){var el=$('m-alts');if(!ALTS||ALTS.length<2||NAV){el.innerH
  Gatilho: tanque < 20%, autonomia < 80 km, ou a rota que falta é maior que a autonomia com folga de 30 km.
  Escolha: com rota, postos até 400 m do caminho à frente; prefere os do lado direito (sem retorno) e o menor desvio. Sem rota, o mais perto à frente. */
 var SUGP=null,SUGP_EM=0,SUGP_ATE=0,SUGP_FALOU=0;
-function kmRestante(){var c=posCarro(),P=ROTA&&ROTA.pontos,i,mi=0,md=1e12,s=0;if(!c||!P)return 0;for(i=0;i<P.length;i++){var d=distM(c[0],c[1],P[i][0],P[i][1]);if(d<md){md=d;mi=i;}}for(i=mi+1;i<P.length;i++)s+=distM(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);return s/1000;}
+function kmRestante(){var P=ROTA&&ROTA.pontos,w=naRota(posCarro()),i,s;if(!w)return 0;s=distM(w.q[0],w.q[1],P[w.i+1][0],P[w.i+1][1]);for(i=w.i+2;i<P.length;i++)s+=distM(P[i-1][0],P[i-1][1],P[i][0],P[i][1]);return s/1000;}
 function precisaPosto(){if(PROX_DEST||PERFIL==='manob')return false;var c=nivel(),a=autonomia();if(c===null&&a===null)return false;
  return (c!==null&&c<20)||(a!==null&&a<80)||(a!==null&&NAV&&ROTA&&kmRestante()>a-30);}
 function ladoDe(a,b,q){var k=Math.cos(a[0]*Math.PI/180),dx=(b[1]-a[1])*k,dy=b[0]-a[0],vx=(q[1]-a[1])*k,vy=q[0]-a[0];return dx*vy-dy*vx>0?'esquerda':'direita';}
@@ -1420,10 +1440,15 @@ window.copResp=function(s){var r={};try{r=JSON.parse(s);}catch(e){r={ok:false,er
 /* 8.52: ferramentas do Bino. O homelab só decide; quem executa é o painel, com as mesmas funções da tela.
    Mudar rota pede confirmação (botão grande ou "sim" por voz, 20 s). Nunca liga, manda mensagem nem paga. */
 var COP_PEND=null,COP_INICIA=0;
-function copAcaoNome(a){return a.f==='abastecer'?'Registrar o abastecimento':a.f==='navegar'?'Levar para '+(a.nome||a.destino||'o destino'):a.f==='cancelar_rota'?'Encerrar a rota':a.f;}
+function copAcaoNome(a){return a.f==='abastecer'?'Registrar o abastecimento':a.f==='navegar'?'Levar para '+(a.nome||a.destino||'o destino'):a.f==='cancelar_rota'?'Encerrar a rota':a.f==='tocar'?'Tocar '+a.titulo:a.f;}
+/* 8.74: tocar uma música pelo nome. Precisa do app 0.27 (REC.tocar); o app procura no Spotify da central e avisa em musicaResp. */
+function tocaMusica(a){lg('cop','tocar música pelo nome');try{EtiosApp.tocarMusica(String(a.titulo||''),String(a.artista||''));}catch(e){fala('Não consegui abrir o Spotify.',true,'pedido');}}
+window.musicaResp=function(s){lg('cop','música: '+s,s==='ok'?'i':'w');try{leMidia();render();}catch(e){}if(s==='ok')return;
+ var m={'sem-app':'Não achei o Spotify nesta central.','sem-acesso':'Mandei a música para o Spotify, mas não consigo ver se tocou: libere o acesso às notificações na aba Mídia.','outra':'O Spotify tocou outra música. Confira na tela.','parado':'O Spotify abriu, mas não começou a tocar. Confira se a sua conta está aberta nele.'}[s]||'Não consegui tocar a música.';toast(m);fala(m,true,'pedido');};
 function copAcao(a,r){
+ if(a.f==='tocar'&&!(REC&&REC.tocar)){var mt=(a.confirmar?'Achei ':'Entendi ')+a.titulo+(a.artista?', de '+a.artista:'')+'. Para eu tocar, atualize o app da central.';if(r){r.resposta=mt;r.audio=null;}var rt=$('cop-rr');if(rt)rt.textContent=mt;lg('cop','tocar: precisa do app 0.27','w');return;}
  if(a.f==='fonte'){if(a.site){var rr=$('cop-rr');if(rr)rr.innerHTML=esc(r&&r.resposta||'')+'<div style="font-size:15px;color:#a1a1a6;color:var(--ka1a1a6);margin-top:6px">Fonte: '+esc(a.site)+'</div>';}lg('cop','internet: respondeu com fonte');return;}
- if(a.f==='confirmar'){if(COP_PEND&&Date.now()<COP_PEND.ate){var p=COP_PEND.a;COP_PEND=null;copConfBotoes(false);$('cop-rr').textContent=p.f==='navegar'?'Indo para '+(p.nome||p.destino)+'.':'Feito.';copMic('pronto');lg('cop','confirmado: '+copAcaoNome(p));copExec(p);}else copMostra('Você: sim','Não há nada para confirmar agora.','ia');return;}
+ if(a.f==='confirmar'){if(COP_PEND&&Date.now()<COP_PEND.ate){var p=COP_PEND.a;COP_PEND=null;copConfBotoes(false);$('cop-rr').textContent=p.f==='navegar'?'Indo para '+(p.nome||p.destino)+'.':p.f==='tocar'?'Vou tocar '+p.titulo+'.':'Feito.';copMic('pronto');lg('cop','confirmado: '+copAcaoNome(p));copExec(p);}else copMostra('Você: sim','Não há nada para confirmar agora.','ia');return;}
  if(a.f==='negar'){if(COP_PEND){lg('cop','cancelado: '+copAcaoNome(COP_PEND.a));COP_PEND=null;copConfBotoes(false);copMostra('Você: não','Ok, deixei como estava.','ia');}return;}
  if(a.confirmar){COP_PEND={a:a,ate:Date.now()+20000};copConfBotoes(true,copAcaoNome(a));lg('cop','pedindo confirmação: '+copAcaoNome(a));return;}
  copExec(a);}
@@ -1436,6 +1461,7 @@ function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '
  if(a.f==='cancelar_rota'){if(NAV||ROTA){$('a-sair').onclick({preventDefault:function(){}});toast('Rota encerrada');}else toast('Não há rota ativa');return;}
  if(a.f==='postos'){if(ROTA){tab='mapa';render();abrePostos();}else irPara('posto de combustível');return;}
  if(a.f==='midia'){if(window.EtiosApp&&EtiosApp.midiaComando){try{EtiosApp.midiaComando(a.cmd);}catch(e){}setTimeout(function(){try{leMidia();render();}catch(e){}},500);}else fala('O app desta central ainda não controla a música.',true,'pedido');return;}
+ if(a.f==='tocar'){setTimeout(function(){tocaMusica(a);},a.confirmar?300:2500);return;}
  if(a.f==='abrir_tela'){tab=a.tela;render();return;}
  if(a.f==='abastecer'){var pd='voz-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e9).toString(36);
   post(BASE+'/v3/abastecimentos',{perfil:PERFIL,pedido:pd,litros:a.litros,preco_litro:a.preco_litro,combustivel:a.combustivel,cheio:!!a.cheio},function(r){
@@ -1642,8 +1668,8 @@ function perfisAj(){var P=perfis(),h='',i;
  if(P.length<4&&PERFIL!=='manob')h+='<div class="aj"><a href="#" class="btn2" data-pfed="novo">+ Novo perfil</a></div>';
  if(PERFIL===DONO&&P.length>1)h+='<div class="aj"><div class="f1"><div style="font-size:17px">Dono do carro</div><div class="sub" style="font-size:13px">Pede o seu PIN e o carro parado</div></div><a href="#" class="btn2" data-pfpassa="1">Passar para outro perfil</a></div>';
  if($('pf-lista')._h!==h){$('pf-lista').innerHTML=h;$('pf-lista')._h=h;}}
-function editaPerfil(id){var P=perfis(),p=id==='novo'?{id:'p'+Date.now(),nome:'',mac:'',pin:''}:perfilDe(id);if(!p)return;var pin=p.pin,mac=p.mac;leBt();
- $('ff-t').textContent=id==='novo'?'Novo perfil':'Editar perfil';$('ff-x').style.display=id!=='novo'&&id!==DONO?'block':'none';
+function editaPerfil(id,depois,titulo){var P=perfis(),p=id==='novo'?{id:'p'+Date.now(),nome:'',mac:'',pin:''}:perfilDe(id);if(!p)return;var pin=p.pin,mac=p.mac;leBt();
+ $('ff-t').textContent=titulo||(id==='novo'?'Novo perfil':'Editar perfil');$('ff-x').style.display=id!=='novo'&&id!==DONO?'block':'none';
  function corpo(){var h='<input id="ff-nome" placeholder="Nome" value="'+esc(p.nome)+'" style="'+INP+'"><div class="lbl" style="margin:14px 0 6px">Celular deste perfil (dispensa o PIN)</div><div style="max-height:150px;overflow:auto">';
   var L=[{nome:'Nenhum',mac:''}].concat(BT);for(var i=0;i<L.length;i++)h+='<a href="#" data-pfmac="'+L[i].mac+'" class="row" style="min-height:48px;padding:0 12px;border-radius:10px;margin-bottom:4px;background:'+(L[i].mac===mac?TC('#0f2a52'):TC('#26262b'))+'"><span class="f1" style="font-size:17px">'+esc(L[i].nome)+'</span><span class="sub" style="font-size:13px">'+(L[i].conectado?'conectado':'')+'</span></a>';
   if(!BT.length)h+='<div class="sub" style="font-size:13px">'+(REC&&REC.bt?'Celular não disponível nesta central · <a href="#" data-explica="btperfil" style="color:#0a84ff;color:var(--k0a84ff)">por quê?</a>':'A lista de celulares precisa do app 0.9.')+'</div>';
@@ -1653,7 +1679,7 @@ function editaPerfil(id){var P=perfis(),p=id==='novo'?{id:'p'+Date.now(),nome:''
   var ms=$('ff-c').querySelectorAll('[data-pfmac]');for(var k=0;k<ms.length;k++)ms[k].onclick=function(e){e.preventDefault();p.nome=$('ff-nome').value;mac=this.getAttribute('data-pfmac');corpo();};}
  corpo();
  FF_OK=function(){var nm=$('ff-nome').value.trim();if(!nm){toast('Dê um nome ao perfil.');return false;}var Q=perfis(),achou=false;for(var i=0;i<Q.length;i++){if(Q[i].mac===mac&&mac&&Q[i].id!==p.id)Q[i].mac='';if(Q[i].id===p.id){Q[i].nome=nm.slice(0,20);Q[i].mac=mac;Q[i].pin=pin;achou=true;}}
-  if(!achou)Q.push({id:p.id,nome:nm.slice(0,20),mac:mac,pin:pin});salvaLSg('perfis',Q);render();return true;};
+  if(!achou)Q.push({id:p.id,nome:nm.slice(0,20),mac:mac,pin:pin});salvaLSg('perfis',Q);render();if(depois)depois();return true;};
  $('ff-x').onclick=function(e){e.preventDefault();$('ff').style.display='none';confirma('Excluir '+p.nome+'?','Apaga o perfil e a casa, o trabalho, os recentes e os favoritos dele neste painel.','Excluir',function(){salvaLSg('perfis',perfis().filter(function(x){return x.id!==p.id;}));for(var k=0;k<LS_PESSOAIS.length;k++)try{localStorage.removeItem(LS_PESSOAIS[k]+'@'+p.id);}catch(x){}trocaPerfil(DONO);});};
  $('ff').style.display='flex';}
 
@@ -1866,10 +1892,15 @@ function removeIA(){if(IAS&&(IAS.origem==='env'||IAS.celular==='litellm')){expli
  confirma('Desconectar o Bino com IA?','Os celulares voltam ao Bino do homelab e a chave é apagada.','Desconectar',function(){post(BASE+'/v3/internet/remover_ia',{},function(r){if(r)IAS=r;IA_T=0;iaMostra();toast('Bino com IA desconectado.');});});}
 /* 8.55: ligar o iPhone. QR e código de uso único (10 min); o iPhone recebe um token próprio, só de leitura. O token do painel nunca sai daqui. */
 var CELS=null,CEL_T=0;
-function celMostra(){var v=$('aj-c-cel'),l=$('aj-c-cel-l');if(!v)return;var L=CELS&&CELS.celulares||[];v.textContent=!CELS?'--':L.length?L.length+' ligado'+(L.length>1?'s':''):'nenhum';
- l.innerHTML=L.length?L.map(function(c){var pm=function(k,txt){return '<a href="#" data-celp="'+k+'" data-celid="'+esc(c.id)+'" data-celv="'+(c[k]?'0':'1')+'" style="color:'+(c[k]?TC('#30d158'):TC('#a1a1a6'))+';text-decoration:none;margin-right:14px;white-space:nowrap">'+txt+': '+(c[k]?'sim':'não')+'</a>';};
-  return '<div style="padding:4px 0 8px"><span style="color:#f4f4f6">'+esc(c.nome)+'</span> · desde '+new Date(c.desde*1000).toLocaleDateString('pt-BR')+(c.perfil?' · '+esc(c.perfil):'')+' · <a href="#" data-celrm="'+esc(c.id)+'" data-celnm="'+esc(c.nome)+'" style="color:#ff453a;color:var(--kff453a)">Remover</a><br>'
-   +pm('abast','abastecimento')+pm('perguntar','perguntas ao Bino')+pm('destino','envia destino')+pm('cmd','comandos')+(c.dono?pm('local','vê onde estacionou'):'')+pm('ia','Bino com IA')+'</div>';}).join(''):'o app Bino no iPhone lê o carro, sem poder mudar nada';}
+function quandoVisto(t){if(!t)return 'ainda sem acesso';var d=Math.max(0,Date.now()/1000-t);if(d<120)return 'usado agora';if(d<3600)return 'usado há '+Math.round(d/60)+' min';if(d<86400)return 'usado há '+Math.round(d/3600)+' h';var x=new Date(t*1000);return 'usado em '+x.getDate()+'/'+(x.getMonth()+1);}
+var CEL_ABERTO=null,CELPL=[['abast','Registrar abastecimento','lança litros, preço e posto'],['perguntar','Perguntar ao Bino','respostas sobre o carro, viagens e gastos'],['destino','Enviar destino','manda um lugar; aqui aparece Iniciar ou Agora não'],['cmd','Mandar comandos','música, voz e tema; cada pedido espera o seu toque'],['local','Ver onde o carro está','só parado: onde ele ficou estacionado'],['ia','Bino com IA','usa o Claude da Anthropic; nunca envia a posição do carro']];
+function celMostra(){var v=$('aj-c-cel'),ls=$('aj-c-cel-lista');if(!v)return;var L=CELS&&CELS.celulares||[];v.textContent=!CELS?'--':L.length?L.length+' ligado'+(L.length>1?'s':''):'nenhum';
+ if(ls)ls.innerHTML=L.map(function(c){return '<a href="#" class="celr" data-celab="'+esc(c.id)+'" style="padding-left:16px"><div class="f1"><div class="t1">'+esc(c.nome)+'</div><div class="t2">'+(c.perfil?esc(c.perfil)+' · ':'')+quandoVisto(c.visto)+'</div></div><span style="font-size:34px;color:#8e8e93;color:var(--k8e8e93);margin-left:16px">›</span></a>';}).join('');
+ if(CEL_ABERTO)celTela(CEL_ABERTO,1);}
+function celTela(id,so){var c=(CELS&&CELS.celulares||[]).filter(function(x){return x.id===id;})[0];if(!c){$('celt').style.display='none';CEL_ABERTO=null;return;}CEL_ABERTO=id;
+ $('celt-n').textContent=c.nome;$('celt-s').textContent=(c.perfil?c.perfil+' · ':'')+'ligado em '+new Date(c.desde*1000).toLocaleDateString('pt-BR')+' · '+quandoVisto(c.visto);
+ $('celt-l').innerHTML=CELPL.filter(function(p){return p[0]!=='local'||c.dono;}).map(function(p){return '<a href="#" class="celr" data-celp="'+p[0]+'" data-celid="'+esc(c.id)+'" data-celv="'+(c[p[0]]?'0':'1')+'"><div class="f1"><div class="t1">'+p[1]+'</div><div class="t2">'+p[2]+'</div></div><span class="sw'+(c[p[0]]?' on':'')+'"></span></a>';}).join('');
+ if(!so)$('celt').style.display='flex';}
 /* 8.62: o que cada celular pode fazer. Tudo começa desligado; ligar pede confirmação com o carro parado. */
 var CELP={abast:['Deixar registrar abastecimento?','O celular passa a poder lançar litros, preço e posto. Ele continua sem mudar mais nada.','Deixar','Este celular pode registrar abastecimentos.','Este celular não registra mais abastecimentos.'],
  perguntar:['Deixar perguntar ao Bino?','O Bino responde pelo celular sobre o carro, viagens, gastos e manutenção, e pesquisa na internet. A agenda fica de fora.','Deixar','Este celular pode perguntar ao Bino.','Este celular não pergunta mais ao Bino.'],
@@ -1878,9 +1909,9 @@ var CELP={abast:['Deixar registrar abastecimento?','O celular passa a poder lan�
  ia:['Ligar o Bino com IA neste celular?','No iPhone, o Bino passa a usar o Claude da Anthropic: vão a pergunta e só os dados que a resposta precisa (carro, gastos, internet; agenda e listas do próprio iPhone só com o aceite dele). Nunca a posição do carro. Até 100 perguntas por dia. O Bino da central continua só no homelab.','Ligar','Este celular usa o Bino com IA.','Este celular não usa mais o Bino com IA.'],
  local:['Deixar ver onde o carro está?','Só quando o carro está parado: o celular vê no mapa onde ele ficou estacionado.','Deixar','Este celular vê onde o carro estacionou.','Este celular não vê mais onde o carro está.']};
 function celEstado(f){if(!f&&Date.now()-CEL_T<15000){celMostra();return;}CEL_T=Date.now();get(BASE+'/v3/celulares',function(r){if(r){CELS=r;celMostra();}});}
-function ligaCelular(){if(vel()>3){toast('Para ligar um celular, pare o carro.');return;}if(PERFIL==='manob'||PERFIL==='conv'){toast('Troque para o perfil do dono para ligar um celular.');return;}
+function ligaCelular(jaNome){if(vel()>3){toast('Para ligar um celular, pare o carro.');return;}if(PERFIL==='manob'||PERFIL==='conv'){toast('Troque para o perfil do dono para ligar um celular.');return;}
  if(CELS&&!CELS.ativo){explica('Ligar celular','<p>O pareamento do iPhone ainda está desligado no servidor.</p>');return;}
- var dono=perfilDe(DONO);if(dono&&dono.nome==='Dono'&&perfis().length===1){editaPerfil(DONO);toast('Primeiro, escreva seu nome: este perfil fica sendo o do dono. Depois toque em Ligar celular de novo.');return;}
+ var dono=perfilDe(DONO);if(!jaNome&&dono&&dono.nome==='Dono'&&perfis().length===1){editaPerfil(DONO,function(){setTimeout(function(){ligaCelular(1);},150);},'Seu nome, antes do QR code');return;}
  if(dono&&dono.pin){pedePin(dono.nome,'PIN de '+dono.nome+' para ligar um celular',function(v){if(hashPin(v)===dono.pin){PIN_ERROS=0;setTimeout(celQR,50);return true;}PIN_ERROS++;if(PIN_ERROS>=3){PIN_ATE=Date.now()+60000;PIN_ERROS=0;toast('PIN errado 3 vezes: espere 1 minuto.');return true;}toast('PIN errado.');return false;});return;}
  celQR();}
 function celQR(){var base=(location.protocol==='https:'&&location.host.indexOf('.')>0)?location.protocol+'//'+location.host:'';var antes=(CELS&&CELS.celulares||[]).length;
@@ -1895,7 +1926,7 @@ function celQR(){var base=(location.protocol==='https:'&&location.host.indexOf('
    if($('cel-exp'))$('cel-exp').textContent='Vale mais '+Math.floor(s/60)+':'+('0'+s%60).slice(-2)+' e só uma vez.';
    if(s%3===0)get(BASE+'/v3/celulares',function(a){if(!a)return;if((a.celulares||[]).length>antes){clearInterval(celQR._t);CELS=a;$('ex').style.display='none';toast('Celular ligado: '+a.celulares[a.celulares.length-1].nome+'.');celMostra();return;}
     if(a.convite===false){clearInterval(celQR._t);$('ex-c').innerHTML='<p>O código foi cancelado depois de tentativas erradas, ou já venceu.</p><a href="#" id="cel-novo" class="btn2" style="display:inline-block;margin-top:10px;padding:14px 26px;background:#0a84ff;background:var(--k0a84ff);color:#fff;font-weight:600">Gerar novo</a>';}});},1000);});}
-function removeCel(id,nm){confirma('Remover '+nm+'?','O celular perde o acesso na hora. Para voltar, ligue de novo.','Remover',function(){post(BASE+'/v3/celulares/remover',{id:id},function(){celEstado(1);toast('Celular removido.');});});}
+function removeCel(id,nm){confirma('Desligar '+nm+'?','O celular perde o acesso na hora. Para voltar, ligue de novo pelo QR code.','Desligar',function(){post(BASE+'/v3/celulares/remover',{id:id},function(){$('celt').style.display='none';CEL_ABERTO=null;celEstado(1);toast('Celular desligado.');});});}
 /* 8.59: avisa o app da central quem dirige e se a coleta da direção está ligada (o app conta freadas e arrancadas e manda só o resumo da viagem). */
 function dirApp(){if(!(window.EtiosApp&&EtiosApp.direcao))return;try{var p=perfilDe(PERFIL);EtiosApp.direcao(PERFIL,PERFIL==='manob'?'Manobrista':(p?p.nome:''),!(AJ&&AJ.direcao===false));}catch(e){}}
 function removeAgenda(){var pf=PERFIL;$('ex').style.display='none';clearInterval(AG_T);confirma('Desconectar a agenda?','A central deixa de mostrar os compromissos deste perfil. O endereço é apagado do homelab.','Desconectar',function(){
@@ -2047,7 +2078,7 @@ function desenhaAndando(){
  MA.lat=c[0];MA.lon=c[1];MA.desenha((TR.gps||[]).slice(-400),null);
  var cv=$('a-curva');
  if(p&&!p.fora&&ROTA){var P=ROTA.pontos,g=$('a-cv').getContext('2d');g.lineJoin=g.lineCap='round';g.beginPath();
-  for(var i=p.mi;i<=p.idx&&i<P.length;i++){var q=MA.px(P[i][0],P[i][1]);if(i===p.mi)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);}
+  var q0=MA.px(p.q[0],p.q[1]);g.moveTo(q0[0],q0[1]);for(var i=p.mi+1;i<=p.idx&&i<P.length;i++){var q=MA.px(P[i][0],P[i][1]);g.lineTo(q[0],q[1]);}
   g.strokeStyle='#64d2ff';g.lineWidth=11;g.stroke();
   var k=MA.px(P[p.idx][0],P[p.idx][1]);cv.style.left=k[0]+'px';cv.style.top=k[1]+'px';cv.style.display='block';if(cv.parentNode!==$('a-cena'))$('a-cena').appendChild(cv);}
  else cv.style.display='none';
@@ -2055,17 +2086,22 @@ function desenhaAndando(){
  manobra(p);
  $('a-rotulo').style.display=MAPA_OK?'none':'';
  }
-/* refaz a rota sozinho: mais de 40 m fora por 5 s, andando; no máximo uma vez a cada 20 s */
-var FORA_DESDE=0,RECALC=false,ULT_RECALC=0,ROTA_FALHA=false,PASSOU=false,DEST_MIN=1e9,PARADO_PERTO=0;
+/* refaz a rota sozinho: fora da linha por 5 s, andando e com GPS fresco. O limite é 40 m, ou mais se o GPS estiver impreciso (até 90 m).
+   Uma vez a cada 20 s; se logo depois o carro sair de novo da rota nova (rua que não está no mapa), espera 40, 80 e até 120 s. */
+var FORA_DESDE=0,RECALC=false,ULT_RECALC=0,ROTA_FALHA=false,PASSOU=false,DEST_MIN=1e9,PARADO_PERTO=0,RECALC_ESPERA=20000;
+function limiteFora(){var pr=n((U&&U.dados||{}).kff1239);return Math.max(40,Math.min(90,(pr||0)*1.5));}
 function confereRota(c,p){
  if(!ROTA||!ROTA.para||PASSOU||vel()<5||distM(c[0],c[1],ROTA.para.lat,ROTA.para.lon)<150){FORA_DESDE=0;return;}
  if(!p||p.d===undefined){FORA_DESDE=0;return;}
- var d=p.d,ag=Date.now();
- if(d<=40){FORA_DESDE=0;ROTA_FALHA=false;return;}
+ var d=p.d,ag=Date.now(),lim=limiteFora();
+ if(d<=lim){FORA_DESDE=0;ROTA_FALHA=false;if(ag-ULT_RECALC>15000)RECALC_ESPERA=20000;return;}
+ if(!POSU||ag-POSU.t>4000){FORA_DESDE=0;return;}
  if(!FORA_DESDE)FORA_DESDE=ag;
- if(RECALC||ag-FORA_DESDE<5000||ag-ULT_RECALC<20000)return;
- RECALC=true;ULT_RECALC=ag;var para=ROTA.para;
- get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+'&esc='+(mapaEscuro()?1:0),function(r){RECALC=false;FORA_DESDE=0;if(!ROTA||ROTA.para!==para)return;if(r&&r.ok){ROTA_FALHA=false;guardaRota(r,para);ANUNCIOS={};fala('Rota recalculada.',false,'alerta');}else{ROTA_FALHA=true;ULT_RECALC=Date.now()-10000;}});
+ if(RECALC||ag-FORA_DESDE<5000||ag-ULT_RECALC<RECALC_ESPERA)return;
+ RECALC_ESPERA=ag-ULT_RECALC<RECALC_ESPERA+15000?Math.min(120000,RECALC_ESPERA*2):20000;
+ RECALC=true;ULT_RECALC=ag;var para=ROTA.para,rm=RUMO_CONF&&RUMO_ALVO!==null&&vel()>=8?'&rumo='+Math.round(((RUMO_ALVO%360)+360)%360):'';
+ lg('mapa','recalculando: '+Math.round(d)+' m da rota, limite '+Math.round(lim)+' m');
+ get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+rm+'&esc='+(mapaEscuro()?1:0),function(r){RECALC=false;FORA_DESDE=0;if(!ROTA||ROTA.para!==para)return;if(r&&r.ok){ROTA_FALHA=false;guardaRota(r,para);ANUNCIOS={};fala('Rota recalculada.',false,'alerta');}else{ROTA_FALHA=true;ULT_RECALC=Date.now()-10000;RECALC_ESPERA=20000;}});
 }
 /* voz: só com rota, andando, sem mudo; usa a voz do app da central se houver, senão a do navegador */
 var ANUNCIOS={};
