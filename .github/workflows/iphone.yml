@@ -1,0 +1,41 @@
+# Compila o app do iPhone, roda os testes e fotografa as telas com dados inventados.
+# Sem assinatura e sem segredo: não instala em aparelho nem publica nada.
+name: iphone
+on:
+  pull_request:
+    paths: ["apple/**", ".github/workflows/iphone.yml"]
+  workflow_dispatch:
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  iphone:
+    name: iphone
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compilar e testar
+        env:
+          TEST_RUNNER_BINO_CAPTURAS: /tmp/capturas
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/capturas
+          xcodebuild -version
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices available | grep "$id"
+          xcodebuild test -project apple/Bino.xcodeproj -scheme Bino -destination "id=$id" CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee /tmp/xcodebuild.log
+      - name: Erros
+        if: failure()
+        run: grep -E "error:|failed" /tmp/xcodebuild.log | sort -u | head -60 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas
+          path: /tmp/capturas
+          if-no-files-found: ignore
+          retention-days: 14

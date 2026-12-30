@@ -3,7 +3,7 @@ import Foundation
 /// Atende o Watch com modelos próprios, para não misturar com a conversa aberta no iPhone.
 @MainActor
 final class PonteDoWatch {
-    private enum Alvo { case destino(AlvoDoDestino), comando(ModeloDaConversa.Fala.ID) }
+    private enum Alvo { case destino(AlvoDoDestino, ModoDaRota?), comando(ModeloDaConversa.Fala.ID) }
 
     private let conversa: ModeloDaConversa
     private let destinos: ModeloDeDestinos
@@ -49,13 +49,13 @@ final class PonteDoWatch {
         if let aviso = fala.aviso { resposta.texto += "\n\(aviso)" }
         switch fala.acao {
         case .comando(_, let nome): resposta.opcoes = [oferecer(.comando(fala.id), nome: nome)]
-        case .favorito(let f): resposta.opcoes = [oferecer(.destino(.favorito(f)), nome: f.nome)]
-        case .destino(let busca):
+        case .favorito(let f, let modo): resposta.opcoes = [oferecer(.destino(.favorito(f), modo), nome: f.nome)]
+        case .destino(let busca, let modo):
             await destinos.buscar(busca)
             if let problema = destinos.problema { return .falha(problema) }
             let lugares = destinos.resultados ?? []
             if lugares.isEmpty { return .falha("Não achei \"\(busca)\".") }
-            resposta.opcoes = lugares.map { oferecer(.destino(.lugar($0)), nome: $0.nome, info: $0.info) }
+            resposta.opcoes = lugares.map { oferecer(.destino(.lugar($0), modo), nome: $0.nome, info: $0.info) }
         case .abastecimento, .abrirTela, .email: resposta.texto += "\nContinue no Bino do iPhone."
         case nil: break
         }
@@ -71,8 +71,8 @@ final class PonteDoWatch {
     private func enviar(_ id: String) async -> RespostaAoWatch {
         switch alvos[id] {
         case nil: return .falha("Isso já não vale mais. Pergunte de novo.")
-        case .destino(let alvo):
-            if await destinos.enviar(alvo) { return .init(texto: "Enviado. Falta tocar em Iniciar no carro.") }
+        case .destino(let alvo, let modo):
+            if await destinos.enviar(alvo, modo: modo) { return .init(texto: "Enviado. Falta confirmar no carro.") }
             return .falha(destinos.problema ?? "Não consegui enviar agora.")
         case .comando(let fala):
             // Responde assim que o servidor recebe: o iPhone pode dormir antes de alguém tocar no carro.

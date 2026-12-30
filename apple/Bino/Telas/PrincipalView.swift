@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Aba: Hashable { case inicio, viagens, carro, ajustes }
+enum Aba: Hashable { case inicio, mapa, viagens, carro, ajustes }
 
 /// Telas que abrem a partir do Início e do Carro.
 enum TelaDoCarro: Hashable { case tanque, direcao, saude, central }
@@ -38,7 +38,7 @@ struct PrincipalView: View {
     let modelo: ModeloDoInicio
     let conectar: () -> Void
     @Environment(\.scenePhase) private var fase
-    @State private var navegacao = Navegacao()
+    @State var navegacao = Navegacao()
     @State private var comTeclado = false
 
     var body: some View {
@@ -46,6 +46,7 @@ struct PrincipalView: View {
             TabView(selection: $navegacao.aba) {
                 Group {
                     InicioView(modelo: modelo, navegacao: navegacao, conectar: conectar).tag(Aba.inicio)
+                    MapaView(modelo: modelo, conectar: conectar).tag(Aba.mapa)
                     ViagensView(modelo: modelo).tag(Aba.viagens)
                     GaragemView(modelo: modelo, navegacao: navegacao).tag(Aba.carro)
                     NavigationStack { AjustesView(modelo: modelo, conectar: conectar) }.tag(Aba.ajustes)
@@ -63,9 +64,9 @@ struct PrincipalView: View {
         }
         .sheet(item: $navegacao.folha) { folha in
             switch folha {
-            case .destino: if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado) }
+            case .destino: if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, rota: modelo.agora?.rota(em: .now)) }
             case .destinoPara(let local):
-                if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: .busca(local)) }
+                if let destinos = modelo.destinos { EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: .busca(local), rota: modelo.agora?.rota(em: .now)) }
             case .registrar: RegistrarAbastecimentoView(modelo: modelo.abastecimentos, rascunho: .init(combustivel: modelo.abastecimentos.combustivelRecente ?? modelo.estado?.combustivel))
             }
         }
@@ -89,7 +90,7 @@ struct PrincipalView: View {
     }
 }
 
-/// O Bino fica no meio, maior que os outros.
+/// O Bino fica no meio, maior que os outros. Ajustes abre pelo botão com a inicial, no Início.
 private struct Barra: View {
     let navegacao: Navegacao
     let perguntar: () -> Void
@@ -97,7 +98,7 @@ private struct Barra: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             aba(.inicio, "Início", "location.fill")
-            aba(.viagens, "Viagens", "chart.bar.fill")
+            aba(.mapa, "Mapa", "map.fill")
             Button(action: perguntar) {
                 Image(systemName: "mic.fill")
                     .font(.title2)
@@ -110,8 +111,8 @@ private struct Barra: View {
             .frame(maxWidth: .infinity)
             .accessibilityLabel("Bino")
             .accessibilityHint("Abre a conversa")
+            aba(.viagens, "Viagens", "chart.bar.fill")
             aba(.carro, "Carro", "car.fill")
-            aba(.ajustes, "Ajustes", "slider.horizontal.3")
         }
         .padding(.horizontal, 8)
         .frame(height: 60, alignment: .bottom)

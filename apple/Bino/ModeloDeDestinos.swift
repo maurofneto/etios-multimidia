@@ -65,13 +65,13 @@ final class ModeloDeDestinos {
     }
 
     /// Verdadeiro quando o servidor confirmou.
-    func enviar(_ alvo: AlvoDoDestino) async -> Bool {
+    func enviar(_ alvo: AlvoDoDestino, modo: ModoDaRota? = nil) async -> Bool {
         guard !enviando, !encerrado else { return false }
         enviando = true
         envios += 1
         problema = nil
         defer { enviando = false }
-        let pedido = incerto?.alvo == alvo ? incerto!.pedido : PedidoDeDestino(alvo)
+        let pedido = incerto?.alvo == alvo && incerto?.pedido.modo == modo ? incerto!.pedido : PedidoDeDestino(alvo, modo: modo)
         incerto = (alvo, pedido)
         // Tarefa própria: fechar a tela não cancela o envio.
         let resultado = await Task { [envio] () -> Result<EnvioDeDestino, ErroDoEnvio> in

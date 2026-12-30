@@ -88,8 +88,8 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
     enum Tela: String, Sendable { case inicio, combustivel, viagens, manutencao, destino, ajustes, direcao }
 
     case abastecimento(litros: Double?, preco: Double?, combustivel: String?)
-    case destino(texto: String)
-    case favorito(Favorito)
+    case destino(texto: String, modo: ModoDaRota? = nil)
+    case favorito(Favorito, modo: ModoDaRota? = nil)
     case abrirTela(Tela)
     /// Só mostra um botão. Quem envia é a pessoa.
     case comando(Comando, texto: String)
@@ -97,7 +97,7 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
     case email(EmailPreparado)
 
     struct Desconhecida: Error {}
-    private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela, cmd }
+    private enum Chave: String, CodingKey { case f, litros, preco_litro, combustivel, texto, fav, tela, cmd, modo }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Chave.self)
@@ -108,12 +108,13 @@ enum AcaoDoBino: Decodable, Equatable, Sendable {
                 combustivel: try? c.decode(String.self, forKey: .combustivel)
             )
         case "destino":
+            let modo = try? c.decode(ModoDaRota.self, forKey: .modo)
             if let fav = (try? c.decode(String.self, forKey: .fav)).flatMap(Favorito.init) {
-                self = .favorito(fav)
+                self = .favorito(fav, modo: modo)
             } else {
                 let texto = try c.decode(String.self, forKey: .texto).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !texto.isEmpty else { throw Desconhecida() }
-                self = .destino(texto: String(texto.prefix(Lugar.limiteDaBusca)))
+                self = .destino(texto: String(texto.prefix(Lugar.limiteDaBusca)), modo: modo)
             }
         case "abrir_tela":
             guard let tela = Tela(rawValue: try c.decode(String.self, forKey: .tela)) else { throw Desconhecida() }
