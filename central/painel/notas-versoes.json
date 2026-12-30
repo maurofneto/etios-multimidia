@@ -2,6 +2,14 @@
  "publicada": "0.26",
  "versoes": [
   {
+   "v": "0.28",
+   "data": "",
+   "notas": [
+    "A música volta sozinha ao volume de antes depois que você fala com o Bino.",
+    "Depois de cada fala o app confere o som mais duas vezes, sem precisar do Reiniciar áudio."
+   ]
+  },
+  {
    "v": "0.27",
    "data": "",
    "notas": [

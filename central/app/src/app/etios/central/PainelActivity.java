@@ -404,20 +404,25 @@ public class PainelActivity extends Activity {
     void pegaFoco(boolean sim) {
         try {
             if (sim) {
-                if (!focoTem) volAntes = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+                h.removeCallbacks(confereSom);
+                if (!focoTem) volMus.guarda(am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
                 int r = am().requestAudioFocus(focoL, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
                 focoTem = true; focoDesde = System.currentTimeMillis();
-                aud("pedi foco (abaixar música) r=" + r + " vol=" + volAntes);
+                aud("pedi foco (abaixar música) r=" + r + " vol=" + volMus.antes());
                 h.removeCallbacks(vigiaFoco); h.postDelayed(vigiaFoco, 4000);
             } else {
+                // microfone ainda aberto: a central segura a música no zero; quem fecha o microfone devolve
+                if (grav != null) return;
                 am().abandonAudioFocus(focoL);
                 if (focoTem) {
                     focoTem = false;
-                    int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
-                    if (volAntes >= 0 && v < volAntes) {
-                        am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volAntes, 0);
-                        aud("devolvi foco; a música tinha caído de " + volAntes + " para " + v + ": restaurei");
+                    int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC), alvo = volMus.aoDevolver(v);
+                    if (alvo >= 0) {
+                        am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, alvo, 0);
+                        aud("devolvi foco; a música tinha caído de " + alvo + " para " + v + ": restaurei");
                     } else aud("devolvi foco vol=" + v);
+                    conferidas = 0;
+                    h.removeCallbacks(confereSom); h.postDelayed(confereSom, 1500);
                 }
             }
         } catch (Exception e) { aud("foco: erro " + e.getClass().getSimpleName()); }
@@ -425,7 +430,19 @@ public class PainelActivity extends Activity {
 
     private volatile boolean focoTem = false;
     private volatile long focoDesde = 0, gravDesde = 0;
-    private int volAntes = -1;
+    private final VolumeMusica volMus = new VolumeMusica();
+    private int conferidas = 0;
+    /** 0.28: 1,5 s e 5 s depois da fala, faz sozinho o que o "Reiniciar áudio" faz com a música: solta o foco de novo e confere o volume. */
+    private final Runnable confereSom = new Runnable() { public void run() {
+        if (focoTem || grav != null || vozMp != null || (voz != null && voz.isSpeaking())) return;
+        try {
+            am().abandonAudioFocus(focoL);
+            int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC), alvo = volMus.aoConferir(v);
+            if (alvo >= 0) am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, alvo, 0);
+            aud("conferi o som: vol=" + v + (am().isMusicActive() ? " tocando" : " parada") + (alvo >= 0 ? ", voltei para " + alvo : ""));
+            if (++conferidas < 2) h.postDelayed(this, 3500);
+        } catch (Exception e) { aud("conferi o som: erro " + e.getClass().getSimpleName()); }
+    } };
     private static final java.util.ArrayDeque<String> audLog = new java.util.ArrayDeque<String>();
     /** 0.19: o serviço do OBD também escreve no registro (o painel envia ao homelab). */
     static void audGlobal(String s) { aud(s); }
@@ -470,6 +487,10 @@ public class PainelActivity extends Activity {
         paraVozNativa();
         try { if (voz != null) voz.stop(); } catch (Exception ignorado) { }
         focoTem = true; pegaFoco(false);
+        try {
+            int alvo = volMus.aoReiniciar(am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+            if (alvo >= 0) { am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, alvo, 0); aud("reiniciar: a música estava no zero, voltei para " + alvo); }
+        } catch (Exception ignorado) { }
         try { web.evaluateJavascript("window.vozFim&&vozFim('parado')", null); } catch (Exception ignorado) { }
     }
 
@@ -542,10 +563,14 @@ public class PainelActivity extends Activity {
             r.setMaxDuration(12000);
             r.setOutputFile(gravArq.getAbsolutePath());
             r.prepare();
+            h.removeCallbacks(confereSom);
+            // o volume é lido antes: com o microfone ligado a central zera a música
+            if (!focoTem) volMus.guarda(am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+            focoTem = true;
             try { am().requestAudioFocus(focoL, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT); } catch (Exception ignorado) { }
             r.start();
-            grav = r; gravDesde = System.currentTimeMillis(); if (!focoTem) volAntes = -1; focoTem = true; focoDesde = gravDesde;
-            aud("microfone aberto (música pausada)");
+            grav = r; gravDesde = System.currentTimeMillis(); focoDesde = gravDesde;
+            aud("microfone aberto (música pausada) vol=" + volMus.antes());
             h.removeCallbacks(vigiaFoco); h.postDelayed(vigiaFoco, 4000);
             return "ok";
         } catch (Exception e) {
