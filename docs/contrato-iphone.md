@@ -91,6 +91,7 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 
 - Responde sobre tanque, autonomia, manutenção, viagens, gastos e direção, com a idade do dado quando o carro está desligado.
 - `acao` só pode ser uma das ações desta seção. Exemplos: `{"f": "abastecimento", "litros": 30.5, "preco_litro": 4.19, "combustivel": "etanol"}` e `{"f": "abrir_tela", "tela": "combustivel"}`, com `tela` em `inicio`, `combustivel`, `direcao`, `viagens`, `manutencao`, `destino` ou `ajustes`. A de abastecimento só abre o formulário preenchido: quem salva é a pessoa. Ação desconhecida é ignorada.
+- "Adicionar parada em..." e "Trocar o destino para..." devolvem a mesma ação com `"modo": "parada"` ou `"modo": "trocar"`.
 - Pedido de rota devolve `{"f": "destino", "texto": "Rua Exemplo, 100"}` ou `{"f": "destino", "fav": "casa"}` (`casa` ou `trab`). O app abre "Enviar destino" já preenchido, e só o toque da pessoa em "Enviar para a central" envia. O Bino nunca envia nem muda a rota.
 - O Bino do celular faz tudo o que faz na central. A tabela abaixo diz como cada pedido vira ação no app.
 
@@ -112,7 +113,7 @@ O app conversa com o mesmo assistente da central. A permissão é por celular, s
 
 `POST /TOKEN/v3/comandos` com `{"pedido": "UUID", "cmd": "midia_alternar"}`. Permissão própria por celular, desligada.
 
-- `cmd` só pode ser `midia_alternar`, `midia_proxima`, `midia_anterior`, `voz_normal`, `voz_menos`, `voz_alertas`, `voz_mudo`, `tema_claro`, `tema_escuro`, `tema_auto` ou `cancelar_rota`.
+- `cmd` só pode ser `midia_alternar`, `midia_proxima`, `midia_anterior`, `voz_normal`, `voz_menos`, `voz_alertas`, `voz_mudo`, `tema_claro`, `tema_escuro`, `tema_auto`, `cancelar_rota`, `tirar_parada` ou `outras_rotas`. `outras_rotas` só abre a lista na tela do carro.
 - Vale 30 segundos. Se a central não estiver ligada e com internet, responde `409` com `{"erro": "central desligada"}`, e o comando é descartado, nunca guardado para depois.
 - Resposta `200` com `{"id": "c1", "estado": "aguardando"}`. `GET /TOKEN/v3/comandos/c1` devolve `aguardando`, `feito`, `recusado` ou `vencido`.
 - `cancelar_rota` não encerra direto: a central pergunta "Encerrar a rota?" a quem está no carro.
@@ -145,6 +146,7 @@ A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra n
 
 `{"pedido": "UUID", "nome": "Lugar Exemplo", "lat": 0.0, "lon": 0.0}` ou `{"pedido": "UUID", "fav": "casa"}`.
 
+- `modo` é opcional: `parada` ou `trocar`. Só muda o botão em destaque no cartão da central quando há rota ativa; quem está no carro ainda escolhe entre os dois. Sem rota, não tem efeito. Outro valor responde `400`.
 - `pedido` se repete nas novas tentativas e não cria outro envio.
 - Há no máximo um destino pendente no carro: o novo substitui o anterior. Vence em 12 horas, e o cartão mostra há quanto tempo foi enviado.
 - Respostas: `200` com o `envio`, `400`, `403` sem permissão, `404` acesso inválido, `429` depois de 6 envios por hora.
@@ -153,7 +155,7 @@ A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra n
 ### Na central
 
 - O destino aparece como cartão, com "Iniciar" e "Agora não". Nada começa sozinho.
-- Com uma rota ativa, o cartão diz "Trocar a rota atual?" e a rota só muda com o toque.
+- Com uma rota ativa, o cartão oferece "Adicionar parada" e "Trocar destino", e a rota só muda com o toque. Uma parada por vez: a central vai até ela e depois segue para o destino.
 - Andando, o cartão fica discreto e não cobre a manobra.
 
 ## Onde o carro está
@@ -259,11 +261,12 @@ O painel envia o andamento ao servidor de tempos em tempos (a cada 15 s com rota
 
 ```json
 {"agora": 1798146000, "lido": 1798145995,
- "rota": {"destino": "Dentista", "km_total": 14.0, "km_faltam": 6.0, "chegada": 1798146540},
+ "rota": {"destino": "Dentista", "parada": null, "km_total": 14.0, "km_faltam": 6.0, "chegada": 1798146540},
  "musica": {"titulo": "Rádio da estrada", "artista": "Banda Exemplo", "tocando": true, "duracao_s": 220, "posicao_s": 88}}
 ```
 
 - `rota` e `musica` são `null` quando não há. `artista`, `duracao_s` e `posicao_s` podem ser `null`. Sem coordenadas.
+- `parada` é o nome da parada antes do destino, ou `null`. Segue a mesma permissão do `destino`. Com parada, `destino`, km e chegada são os do destino final.
 - A posição da música vale no instante `lido`; o app avança a barra sozinho enquanto `tocando`.
 - Leitura com mais de 60 s: o servidor devolve `rota` e `musica` como `null`.
 - Só o celular do perfil que está em uso na central recebe os dados, o Dono incluído. Os outros recebem `null`. Manobrista e Convidado não enviam destino. O `destino` vem só para celular com a permissão de ver onde o carro está; sem ela, `destino` é `null` e o resto da rota segue.

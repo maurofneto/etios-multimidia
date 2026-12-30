@@ -26,6 +26,7 @@ jobs:
           python3 -m py_compile app.py provedores.py configuracao.py
           python3 -m json.tool notas-versoes.json > /dev/null
           python3 testes/musica_test.py
+          python3 testes/paradas_test.py
           node testes/rota.test.js
       - name: Imagem do painel
         run: |

@@ -2,7 +2,13 @@
 
 O app da central se chamava Etios até a 0.19; a partir da 0.20 se chama Bino. O carro continua sendo um Toyota Etios 2018.
 
-## 0.27 (ainda não publicada)
+## 0.28
+- Corrige a música que ficava sem volume depois do microfone: a central zera a música enquanto grava, e agora o app lê o volume antes e o repõe ao fechar o microfone.
+- Uma fala que termina com o microfone aberto não encerra mais o controle do volume antes da hora.
+- 1,5 s e 5 s depois de cada fala o app solta a música de novo e registra o volume. Volume mexido à mão fica como está.
+- "Reiniciar áudio" também tira a música do zero.
+
+## 0.27 (29/12/2026)
 - O Bino toca no Spotify da central a música pedida pelo nome e volta para o painel.
 
 ## 0.20 (24/12/2026)
