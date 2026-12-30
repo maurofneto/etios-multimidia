@@ -2,6 +2,13 @@
 
 O app da central se chamava Etios até a 0.19; a partir da 0.20 se chama Bino. O carro continua sendo um Toyota Etios 2018.
 
+## Painel 8.78 e servidor
+- O Bino não diz mais que mudou a rota (ou fez outra coisa) quando nada foi feito: a resposta da IA de conversa que afirmar uma ação é trocada por um aviso.
+- "Tenho que ir para", "me mande para", "o endereço certo é" e "estou indo para o endereço errado, ..." agora viram pedido de destino.
+- O tanque deixa de ser lido como litros pela IA.
+- Busca: o bairro ou a cidade depois do número passa a ser considerado, cada resultado mostra a cidade, e o que não bate é avisado. Pedido do Bino com ponto incerto não inicia sozinho.
+- Registro: perguntas e respostas do Bino, busca, rota, destinos, comandos, erros e pedidos lentos ficam 14 dias em disco, visíveis em "Registro" na página de configuração do servidor.
+
 ## 0.29
 - Só registro, o som não muda: ao falar, ao conferir o som e no "Reiniciar áudio" o app anota o volume máximo da central, qual app de música está tocando e o estado dele. Cada fala da navegação também é anotada, do pedido ao fim. Guarda ainda mudanças de foco, saída de áudio, tempos da voz e falas que o painel decidiu não dizer. Nunca o texto da fala nem o nome da música. Registra também quando o volume, a música ou o player mudam, e a distância da próxima manobra a cada minuto. Eventos no mesmo segundo não se perdem mais.
 
