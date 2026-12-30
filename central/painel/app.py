@@ -2747,6 +2747,16 @@ def _vnum(v):
     m = re.match(r"(\d+)\.(\d+)", v or "")
     return int(m.group(1)) * 1000 + int(m.group(2)) if m else 0
 
+def ultima_publicacao():
+    """Resultado da última publicação automática, gravado pelo publicar.sh do servidor na pasta de dados."""
+    try:
+        with open(os.path.join(os.path.dirname(DB), "publicacao.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return {"t": int(d["t"]), "ok": d.get("ok") is True, "voltou": d.get("voltou") is True,
+                **{k: str(d.get(k) or "")[:120] for k in ("painel", "app", "motivo")}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
 def pagina_atualizar(inst, tema):
     d = notas_versoes()
     pub = d.get("publicada", "")
@@ -2908,7 +2918,7 @@ class H(BaseHTTPRequestHandler):
         if len(partes) == 2 and partes[1] == "atualizar" and ok_token(partes[0]):
             return self.send(200, pagina_atualizar(dict(parse_qsl(u.query)).get("v", ""), dict(parse_qsl(u.query)).get("tema", "")), "text/html; charset=utf-8")
         if len(partes) == 2 and partes[1] == "app-versao" and ok_token(partes[0]):
-            return self.send(200, json.dumps({"versao": notas_versoes().get("publicada", "")}), "application/json")
+            return self.send(200, json.dumps({"versao": notas_versoes().get("publicada", ""), "publicacao": ultima_publicacao()}, ensure_ascii=False), "application/json")
         if len(partes) == 2 and partes[1] == "app.apk" and ok_token(partes[0]):
             caminho = os.path.join(os.path.dirname(__file__), "etios.apk")
             if not os.path.exists(caminho):

@@ -19,4 +19,4 @@ systemctl --user enable --now bino-publicar.timer && loginctl enable-linger "$US
 ```
 O script instalado não se atualiza sozinho: mudou aqui, instale de novo.
 
-Ver o que aconteceu: `journalctl --user -u bino-publicar`. Voltar à versão anterior: `bino-publicar --voltar`. Depois de voltar, ela fica até a `main` mudar.
+O resultado da última publicação aparece no carro, em Ajustes → Sobre. Ver o registro completo: `journalctl --user -u bino-publicar`. Voltar à versão anterior: `bino-publicar --voltar`. Depois de voltar, ela fica até a `main` mudar.

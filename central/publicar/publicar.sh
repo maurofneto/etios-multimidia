@@ -25,7 +25,20 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 diz() { echo "$(date '+%F %T') $*"; }
-recusa() { diz "NÃO publicado: $*"; echo "$SHA" > "$ESTADO/recusado"; exit 1; }
+# Conta ao painel como foi (Ajustes → Sobre). Se o painel estiver fora do ar, fica só no registro.
+avisa() { # ok|falhou|voltou [motivo]
+  python3 - "$DESTINO" "$1" "${2:-}" <<'PY' | (cd "$DESTINO" && docker compose exec -T receptor sh -c 'cat > /data/publicacao.tmp && mv /data/publicacao.tmp /data/publicacao.json') 2>/dev/null || diz "não consegui avisar o painel"
+import json, re, sys, time
+d, r, m = sys.argv[1:]
+def le(f):
+    try: return open(d + "/" + f, encoding="utf-8").read()
+    except OSError: return ""
+p = re.search(r"VERSAO_PAINEL='(?:etapa )?([\d.]+)", le("painel3.html"))
+a = re.search(r'"publicada"\s*:\s*"([^"]*)"', le("notas-versoes.json"))
+print(json.dumps({"t": int(time.time()), "ok": r != "falhou", "voltou": r == "voltou", "painel": p and p.group(1), "app": a and a.group(1), "motivo": m}))
+PY
+}
+recusa() { diz "NÃO publicado: $*"; avisa falhou "$*"; echo "$SHA" > "$ESTADO/recusado"; exit 1; }
 copia() { local de=$1 para=$2 f; for f in "${ARQUIVOS[@]}"; do if [ -f "$de/$f" ]; then cp "$de/$f" "$para/$f"; fi; done; }
 sobe() { (cd "$DESTINO" && docker compose build -q && docker compose up -d); }
 saudavel() { local _; for _ in $(seq 1 "${TENTATIVAS:-30}"); do curl -fsS -m 5 -o /dev/null "$SAUDE" 2>/dev/null && return 0; sleep "${PAUSA:-2}"; done; return 1; }
@@ -40,7 +53,7 @@ if [ "${1:-}" = "--voltar" ]; then
   [ -n "$ANT" ] || { echo "não há versão guardada"; exit 1; }
   copia "$ANT" "$DESTINO"; sobe; saudavel
   cat "$ESTADO/publicado" > "$ESTADO/recusado"; cat "$ANT/.sha" > "$ESTADO/publicado"   # não publica de novo a versão da qual a pessoa saiu
-  diz "voltei para $(basename "$ANT")"; exit
+  diz "voltei para $(basename "$ANT")"; avisa voltou; exit
 fi
 
 # Sem a marca inicial não publica: evita sobrescrever um servidor que tem mudanças fora do repositório.
@@ -111,7 +124,7 @@ mkdir -p "$ANT"; echo "$ATUAL" > "$ANT/.sha"; copia "$DESTINO" "$ANT"
 copia "$NOVO" "$DESTINO"
 if sobe && saudavel; then
   echo "$SHA" > "$ESTADO/publicado"; rm -f "$ESTADO/recusado"
-  diz "publicado: ${SHA:0:7}, app $VERSAO"
+  diz "publicado: ${SHA:0:7}, app $VERSAO"; avisa ok
   find "$ESTADO/versoes" -mindepth 1 -maxdepth 1 -type d | sort | head -n -5 | while read -r d; do rm -rf "$d"; done
 else
   diz "a versão nova não respondeu; voltando para a anterior"

@@ -57,6 +57,7 @@ nav svg{margin-bottom:3px;width:24px;height:24px}
 .seg2 a.on{background:#0a84ff;background:var(--k0a84ff);color:#fff}
 .leit{width:188px;margin:0 8px 8px 0;background:#161618;background:var(--k161618);border-radius:14px;padding:10px 12px;box-sizing:border-box}
 .leit b{display:block;font-size:22px;font-weight:700;margin-top:2px}
+.bol{display:none;width:12px;height:12px;border-radius:6px;background:#0a84ff;background:var(--k0a84ff);-webkit-flex:none;flex:none}.bol.on{display:block}#bol-aj{position:absolute;right:-8px;top:-3px}#bol-so{margin-left:auto}
 .toast{position:absolute;left:50%;top:48px;z-index:30;-webkit-transform:translateX(-50%);transform:translateX(-50%);display:none;-webkit-align-items:center;align-items:center;background:#1d2530;background:var(--k1d2530);border:1px solid #0a84ff;border:1px solid var(--k0a84ff);border-radius:16px;padding:10px 10px 10px 20px;box-shadow:0 8px 30px rgba(0,0,0,.6);z-index:50;font-size:17px;white-space:nowrap}
 .toast.on{display:-webkit-flex;display:flex}
 .toast a{margin-left:14px;height:60px;padding:0 20px;border-radius:12px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;font-weight:600}
@@ -343,7 +344,7 @@ aplicaTema();
 <div class="scr" id="s-ajustes"><div class="pad" style="padding-bottom:12px">
 <div class="row f1" style="-webkit-align-items:stretch;align-items:stretch">
 <div class="card" id="aj-menu" style="width:230px;padding:8px;margin-right:10px">
-<a class="ajm" data-ajsec="geral">Geral</a><a class="ajm" data-ajsec="mapa">Mapa e voz</a><a class="ajm" data-ajsec="comb">Combustível</a><a class="ajm" data-ajsec="con">Conexões</a><a class="ajm" data-ajsec="apar">Aparência</a><a class="ajm" data-ajsec="perfis">Perfis</a><a class="ajm" data-ajsec="sobre">Sobre</a>
+<a class="ajm" data-ajsec="geral">Geral</a><a class="ajm" data-ajsec="mapa">Mapa e voz</a><a class="ajm" data-ajsec="comb">Combustível</a><a class="ajm" data-ajsec="con">Conexões</a><a class="ajm" data-ajsec="apar">Aparência</a><a class="ajm" data-ajsec="perfis">Perfis</a><a class="ajm" data-ajsec="sobre">Sobre<i class="bol" id="bol-so"></i></a>
 <div class="sub" id="aj-salvo" style="padding:10px 14px;font-size:13px">salvos no homelab</div>
 </div>
 <div class="card f1" id="aj-corpo" style="overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:4px 18px">
@@ -390,6 +391,7 @@ aplicaTema();
 <div class="aj" data-explica="diagm" style="cursor:pointer"><div class="f1"><div style="font-size:19px;font-weight:600">Diagnóstico do mapa</div><div class="sub">grava 10 min dirigindo e mostra um resumo para fotografar</div></div><span style="font-size:24px;color:#8e8e93;color:var(--k8e8e93)">›</span></div>
 <div class="aj" id="aj-s-dg" data-explica="diag" style="display:none;cursor:pointer"><div class="f1"><div style="font-size:19px;font-weight:600">Diagnóstico da central</div><div class="sub" id="aj-s-dg-s" style="font-size:12px;word-break:break-all"></div></div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Painel</div><div class="sub">versão em uso</div></div><div class="v" id="aj-s-painel" style="width:auto;min-width:150px;text-align:right;font-size:20px">--</div><a href="#" id="aj-atual" class="btn2" style="margin-left:12px;font-weight:700">Atualizar agora</a></div>
+<div class="aj" id="aj-pub" style="display:none"><div class="f1"><div style="font-size:19px;font-weight:600">Última publicação</div><div class="sub" id="aj-pub-s"></div></div><div class="v" id="aj-pub-v" style="width:auto;min-width:150px;text-align:right;font-size:20px"></div></div>
 <div class="aj"><div class="f1"><div style="font-size:19px;font-weight:600">Recarregar o painel</div><div class="sub">busca a versão mais nova no homelab</div></div><a class="btn" id="aj-recarrega" style="width:auto;padding:0 20px;font-size:16px">Recarregar</a></div>
 </div>
 </div></div></div></div>
@@ -401,10 +403,11 @@ aplicaTema();
 <a href="#" id="nav-mic" style="-webkit-flex:none;flex:none;width:132px;position:relative;-webkit-justify-content:flex-end;justify-content:flex-end;padding-bottom:7px;box-sizing:border-box"><span id="nav-mic-b" style="position:absolute;left:38px;top:-18px;width:56px;height:56px;border-radius:28px;background:#2c2c2e;background:var(--k2c2c2e);border:4px solid #0b0b0c;border:4px solid var(--k0b0b0c);box-sizing:content-box;margin-left:-4px;box-shadow:0 4px 12px rgba(0,0,0,.4);display:-webkit-flex;display:flex;-webkit-align-items:center;-webkit-justify-content:center;align-items:center;justify-content:center"><svg id="nav-mic-i" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" stroke-width="2" stroke-linecap="round" style="width:26px;height:26px;margin:0"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Bino</a>
 <a href="#" data-tab="carro"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg>Carro</a>
 <a href="#" data-tab="midia" id="nav-midia"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Mídia</a>
-<a href="#" data-tab="ajustes"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Ajustes</a>
+<a href="#" data-tab="ajustes"><span style="position:relative;display:block;height:27px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><i class="bol" id="bol-aj"></i></span>Ajustes</a>
 </nav>
 <div id="aviso" style="position:absolute;left:50%;top:52px;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#2c2c2e;background:var(--k2c2c2e);color:#f5f5f7;color:var(--kf5f5f7);border-radius:14px;padding:12px 20px;font-size:17px;display:none;z-index:60"></div>
 <div class="toast" id="toast"><span>Nova versão do painel disponível</span><a href="#" id="t-ok" style="background:#0a84ff;background:var(--k0a84ff);color:#fff">Atualizar</a><a href="#" id="t-no" style="color:#a1a1a6;color:var(--ka1a1a6)">Depois</a></div>
+<div class="toast" id="toast-app"><span id="ta-tx"></span><a href="#" id="ta-ok" style="background:#0a84ff;background:var(--k0a84ff);color:#fff">Ver</a><a href="#" id="ta-no" style="color:#a1a1a6;color:var(--ka1a1a6)">Depois</a></div>
 </div>
 
 <script>/* Low-poly car drawn with plain 2D canvas math (no WebGL). ES5 so old Android browsers run it. */
@@ -597,7 +600,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.74 · 29/12';
+var VERSAO_PAINEL='etapa 8.75 · 29/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -846,7 +849,7 @@ function render(){if(tab!==render._t){lg('ui','tela '+tab);render._t=tab;setTime
   if(AJSEC==='sobre'&&REC&&REC.diag){var dg={};try{dg=JSON.parse(EtiosApp.midiaDiag());}catch(x){}$('aj-s-dg').style.display='flex';DG=dg;var ses=(dg.sessoes||[]).map(function(s){return nomePk(s.split('|')[0]);});var hdg=esc((dg.somAtivo?'Som tocando':'Sem som')+(ses.length?' · '+ses.join(', '):' · nenhum app de mídia')+' · '+(dg.apps||[]).length+' apps da central')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-dg-s')._h!==hdg){$('aj-s-dg-s').innerHTML=hdg;$('aj-s-dg-s')._h=hdg;}}
   if(AJSEC==='sobre'&&REC&&REC.chamada){$('aj-s-not').style.display='flex';var nd=[];try{nd=JSON.parse(EtiosApp.notifDiag());}catch(x){}ND=nd;var un={},ul=[];for(var ni=0;ni<nd.length;ni++){var pk0=nd[ni].split('|')[0];if(!un[pk0]){un[pk0]=1;ul.push(nomePk(pk0));}}var hnt=esc(ul.length?'Vistos: '+ul.join(', '):'Nenhuma notificação vista ainda')+' · <span style="color:#0a84ff;color:var(--k0a84ff)">ver detalhes ›</span>';if($('aj-s-not-s')._h!==hnt){$('aj-s-not-s').innerHTML=hnt;$('aj-s-not-s')._h=hnt;}}
   if(AJSEC==='con'){netEstado();iaEstado();celEstado();var st=STATUS||{},NM={ok:'conectado',conectando:'conectando…',fraco:'fraco',off:'desligado'};$('aj-c-obd').textContent=NM[st.obd]||'--';$('aj-c-net').textContent=(NM[st.net]||'--')+(st.wifi>=0&&st.net!=='off'?' · sinal '+st.wifi+'/3':'');$('aj-c-gps').textContent=(NM[st.gps]||'--')+(n((U&&U.dados||{}).kff1239)!==null?' · ±'+br(n(U.dados.kff1239))+' m':'');$('aj-c-fila').textContent=st.fila>0?st.fila+' leituras':'vazia';}
-  if(AJSEC==='sobre'){var av='navegador';try{if(REC&&REC.versao)av=REC.versao;else if(window.EtiosApp&&EtiosApp.versao)av=EtiosApp.versao();else if(window.EtiosApp)av=EtiosApp.leitura?'0.8 ou mais nova':'0.7 ou anterior';}catch(x){}$('aj-s-app').textContent=av;$('aj-s-painel').textContent=VERSAO_PAINEL;var nv_=NOVA&&VER&&NOVA!==VER;$('aj-atual').textContent=nv_?'Atualizar (nova versão)':'Atualizar agora';$('aj-atual').style.background=nv_?TC('#0a84ff'):'';$('aj-atual').style.color=nv_?'#fff':'';appVersaoAj(av);}
+  if(AJSEC==='sobre'){var av=appInst();$('aj-s-app').textContent=av;$('aj-s-painel').textContent=VERSAO_PAINEL;var nv_=painelNovo();$('aj-atual').textContent=nv_?'Atualizar (nova versão)':'Atualizar agora';$('aj-atual').style.background=nv_?TC('#0a84ff'):'';$('aj-atual').style.color=nv_?'#fff':'';appVersaoAj(av);}
   if($('aj-tq-s')&&$('aj-tq-s').textContent!=='salvando…'){var cn=nivel();$('aj-tq-s').textContent=cn===null?'sem leitura do tanque':br(cn)+'% · '+(estimado()?'estimado':'sensor')+(TQ&&TQ.tanque_calculado?' · tanque real ~'+br(TQ.tanque_calculado)+' L':'');}
   $('aj-tanque').textContent=br(AJ.tanque)+' L';$('aj-kml').textContent=AJ.kml_ref?br(AJ.kml_ref,1)+' km/l':'auto';$('aj-kml-sub').textContent=AJ.kml_ref?'usando '+br(AJ.kml_ref,1)+' km/l na autonomia':'automático: '+(CONS&&CONS.longo?br(CONS.longo,1)+' km/l das últimas viagens':'calibrando (10 km/l)');$('aj-etanol').textContent=AJ.etanol?rs(AJ.etanol):'--';$('aj-gasolina').textContent=AJ.gasolina?rs(AJ.gasolina):'--';
   var cs=document.querySelectorAll('[data-comb]');for(i=0;i<cs.length;i++)cs[i].className=cs[i].getAttribute('data-comb')===AJ.combustivel?'on':'';var dcs=document.querySelectorAll('[data-dirc]');for(var di=0;di<dcs.length;di++)dcs[di].className=(dcs[di].getAttribute('data-dirc')==='1')===(AJ.direcao!==false)?'on':'';
@@ -1053,6 +1056,7 @@ document.addEventListener('click',function(e){
  if((a=alvo(e,'data-comb'))){e.preventDefault();AJ.combustivel=a.getAttribute('data-comb');render();salva();return;}
  if((a=alvo(e,'data-dirc'))){e.preventDefault();AJ.direcao=a.getAttribute('data-dirc')==='1';render();salva();dirApp();toast(AJ.direcao?'A central volta a registrar a direção.':'A central para de registrar a direção.');return;}
  if(e.target.id==='f-ok'||(e.target.parentNode&&e.target.parentNode.id==='f-ok')){fimVisto=V&&V.fim;estado='pronto';render();return;}
+ if(e.target.id==='ta-ok'||e.target.id==='ta-no'){e.preventDefault();salvaLSg('appAviso',APPV);$('toast-app').className='toast';if(e.target.id==='ta-ok'){tab='ajustes';AJSEC='sobre';$('aj-corpo').scrollTop=0;render();}return;}
  if(e.target.id==='t-ok'){e.preventDefault();location.reload();return;}
  if(e.target.id==='t-no'){e.preventDefault();VER=NOVA;$('toast').className='toast';return;}
 });
@@ -1060,7 +1064,8 @@ var stT=null;
 function salva(){$('aj-salvo').textContent='salvando…';clearTimeout(stT);stT=setTimeout(function(){post(BASE+'/v3/ajustes',{tanque:AJ.tanque,etanol:AJ.etanol,gasolina:AJ.gasolina,combustivel:AJ.combustivel,kml_ref:AJ.kml_ref||0,direcao:AJ.direcao!==false},function(a){if(a){AJ=a;$('aj-salvo').textContent='salvo no homelab';if(TR.pontos){V=resumo(TR.pontos);}render();}});},600);}
 
 /* ---------- toast de nova versão ---------- */
-var VER=null,NOVA=null;
+var VER=null,NOVA=null,CARGA=null;   /* CARGA: versão com que esta tela abriu */
+function painelNovo(){return !!(NOVA&&CARGA&&NOVA!==CARGA);}
 /* "o que está acontecendo agora" para o app do iPhone: nome do destino, km e chegada; música. Sem coordenadas. */
 var AGORA_ULT='',AGORA_T=0;function enviaAgora(){var r=null,m=null;
  if(NAV&&ROTA&&PERFIL!=='manob'&&PERFIL!=='conv'){var km=kmRestante(),tot=ROTA.km||km,mn=ROTA.min&&tot?Math.max(1,Math.round(ROTA.min*km/tot)):null;r={destino:(ROTA.para&&ROTA.para.nome)||(DEST&&DEST.nome)||'Destino',km_total:tot?Math.round(tot*10)/10:null,km_faltam:Math.round(km*10)/10,chegada:mn?Math.round(Date.now()/1000+mn*60):null};}
@@ -1071,7 +1076,7 @@ var AGORA_ULT='',AGORA_T=0;function enviaAgora(){var r=null,m=null;
  AGORA_ULT=chave;AGORA_T=(r||m)?Date.now():0;try{post(BASE+'/v3/agora',{perfil:PERFIL,rota:r,musica:m},function(){});}catch(e){}}
 setInterval(enviaAgora,3000);
 carregaTanque();setInterval(carregaTanque,20000);carregaConsumo();setInterval(carregaConsumo,120000);carregaManut();setInterval(carregaManut,300000);setTimeout(carregaAgenda,0);setInterval(carregaAgenda,600000);carregaClima();setInterval(carregaClima,1200000);setInterval(chamada,1000);
-function checaVersao(){get(BASE+'/v3/versao',function(v){if(!v)return;NOVA=v.versao;if(VER===null)VER=NOVA;else if(NOVA!==VER){if(vel()<3&&!NAV){try{sessionStorage.setItem('recarregou',NOVA);}catch(x){}location.replace(location.pathname+'?v='+encodeURIComponent(NOVA));}else $('toast').className='toast on';}});}
+function checaVersao(){get(BASE+'/v3/versao',function(v){if(!v)return;NOVA=v.versao;if(CARGA===null)CARGA=NOVA;bolinhas();if(VER===null)VER=NOVA;else if(NOVA!==VER){if(vel()<3&&!NAV){try{sessionStorage.setItem('recarregou',NOVA);}catch(x){}location.replace(location.pathname+'?v='+encodeURIComponent(NOVA));}else $('toast').className='toast on';}});}
 
 /* ---------- mapa com ruas (imagens do homelab), rota e busca ---------- */
 var MAPA_OK=false,ROTA=null;try{ROTA=JSON.parse(localStorage.getItem('rota')||'null');}catch(e){ROTA=null;}
@@ -1600,8 +1605,19 @@ function appAbre(i){var x=APPS_VIS[i];if(!x)return;var N=appsLe(),nat=!!(N&&N.le
 /* app do aparelho: compara com a versão publicada no homelab e abre a página "Atualizar o app" no navegador */
 var APPV=null,APPV_EM=0;
 function vnum(v){var m=/(\d+)\.(\d+)/.exec(v||'');return m?(+m[1])*1000+(+m[2]):0;}
-function appVersaoAj(av){if(Date.now()-APPV_EM>600000){APPV_EM=Date.now();get(BASE+'/app-versao',function(r){if(r&&r.versao){APPV=r.versao;appVersaoAj(av);}});}
- var nova=APPV&&vnum(av)&&vnum(APPV)>vnum(av),b=$('aj-app');if(!b)return;
+var PUB=null;
+function appInst(){try{if(REC&&REC.versao)return REC.versao;if(window.EtiosApp&&EtiosApp.versao)return EtiosApp.versao();if(window.EtiosApp)return EtiosApp.leitura?'0.8 ou mais nova':'0.7 ou anterior';}catch(x){}return 'navegador';}
+function appNovo(){var av=appInst();return !!(APPV&&vnum(av)&&vnum(APPV)>vnum(av));}
+/* 8.75: bolinha azul em Ajustes e em Sobre enquanto houver painel ou app novo */
+function bolinhas(){var c='bol'+(appNovo()||painelNovo()?' on':'');$('bol-aj').className=c;$('bol-so').className=c;}
+/* aviso do app: uma vez por versão, só com o carro parado e sem rota */
+function avisaApp(){var pode=appNovo()&&vel()<3&&!NAV&&PERFIL!=='manob'&&PERFIL!=='conv'&&$('toast').className==='toast'&&lerLSg('appAviso',null)!==APPV;
+ if(pode)$('ta-tx').textContent='Novo app disponível: '+APPV;$('toast-app').className='toast'+(pode?' on':'');}
+function checaApp(){if(Date.now()-APPV_EM>600000){APPV_EM=Date.now();get(BASE+'/app-versao',function(r){if(!r)return;if(r.versao)APPV=r.versao;PUB=r.publicacao||null;bolinhas();avisaApp();if(tab==='ajustes'&&AJSEC==='sobre')render();});}bolinhas();avisaApp();}
+function mostraPub(){var p=PUB;$('aj-pub').style.display=p&&p.t?'flex':'none';if(!p||!p.t)return;var d=new Date(p.t*1000),h=function(x){return(x<10?'0':'')+x;},q=h(d.getDate())+'/'+h(d.getMonth()+1)+' às '+h(d.getHours())+':'+h(d.getMinutes());
+ $('aj-pub-s').textContent=q+(p.ok?(p.app?' · app '+p.app:''):' · '+(p.motivo||'erro')+'. Segue a versão anterior.');$('aj-pub-v').textContent=p.ok?(p.voltou?'Voltou: ':'')+'painel '+(p.painel||'?'):'Não publicada';$('aj-pub-v').style.color=p.ok?VERDE:AMBAR;}
+function appVersaoAj(av){checaApp();mostraPub();
+ var nova=appNovo(),b=$('aj-app');if(!b)return;
  $('aj-s-app-sub').textContent=nova?'nova versão do app disponível: '+APPV:'versão instalada';$('aj-s-app-sub').style.color=nova?TC('#0a84ff'):'';
  b.textContent=nova?'Baixar o app '+APPV:'Atualizar o app';b.style.background=nova?TC('#0a84ff'):'';b.style.color=nova?'#fff':'';}
 function appAtualiza(){var av=(REC&&REC.versao)||'',u=location.protocol+'//'+location.host+BASE+'/atualizar?v='+encodeURIComponent(av)+(/(^| )claro( |$)/.test(document.documentElement.className)?'&tema=claro':''),A=window.EtiosApp,ok=false;
@@ -2235,7 +2251,7 @@ $('icones').onclick=function(){if(window.EtiosApp&&EtiosApp.abrirStatus)EtiosApp
 icones();setInterval(icones,1000);
 document.addEventListener('click',function(e){var a=e.target;while(a&&a!==document&&!(a.className==='res'))a=a.parentNode;if(a&&a.className==='res'){e.preventDefault();var it=$('m-res')._itens[+a.getAttribute('data-i')];if(it)escolhe(it);}},true);
 MA=new Mapa($('a-tiles'),$('a-cv'),0.5);MA.z=15;
-tick();setInterval(tick,2000);checaVersao();setInterval(checaVersao,30000);
+tick();setInterval(tick,2000);checaVersao();setInterval(checaVersao,30000);setTimeout(checaApp,8000);setInterval(checaApp,30000);
 })();
 </script>
 <div id="veu" style="position:fixed;left:0;top:0;right:0;bottom:0;background:#000;background:var(--k000);opacity:0;pointer-events:none;z-index:99999;display:none"></div>
