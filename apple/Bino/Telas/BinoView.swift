@@ -18,7 +18,7 @@ struct BinoView: View {
     private static let sugestoes = ["Preciso abastecer?", "Quanto gastei esta semana?", "Como está o carro?", "Me leva para casa"]
 
     private enum Aberta: Identifiable {
-        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?), ferramentas, direcao, email(EmailPreparado)
+        case abastecer(RascunhoDeAbastecimento), abastecimentos, destino(EnviarDestinoView.Pedido?, ModoDaRota?), ferramentas, direcao, email(EmailPreparado)
 
         var id: String {
             switch self {
@@ -65,9 +65,9 @@ struct BinoView: View {
                 case .abastecer(let rascunho): RegistrarAbastecimentoView(modelo: modelo.abastecimentos, rascunho: rascunho)
                 case .abastecimentos:
                     Folha { AbastecimentoView(modelo: modelo.abastecimentos, estado: modelo.estado, acessoRecusado: modelo.erro == .recusado, soMeus: modelo.soMeus) }
-                case .destino(let pedido):
+                case .destino(let pedido, let modo):
                     if let destinos = modelo.destinos {
-                        EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido)
+                        EnviarDestinoView(modelo: destinos, acessoRecusado: modelo.erro == .recusado, pedido: pedido, modoPedido: modo, rota: modelo.agora?.rota(em: .now))
                     }
                 case .email(let email): EscreverEmailView(email: email).ignoresSafeArea()
                 case .direcao:
@@ -261,10 +261,10 @@ struct BinoView: View {
             aberta = modelo.abastecimentos.podeRegistrar
                 ? .abastecer(.init(litros: litros, preco: preco, combustivel: combustivel.flatMap(EstadoDoCarro.Combustivel.init(chave:)) ?? modelo.estado?.combustivel))
                 : .abastecimentos
-        case .destino(let busca): aberta = .destino(.busca(busca))
-        case .favorito(let favorito): aberta = .destino(.favorito(favorito))
+        case .destino(let busca, let modo): aberta = .destino(.busca(busca), modo)
+        case .favorito(let favorito, let modo): aberta = .destino(.favorito(favorito), modo)
         case .abrirTela(.combustivel): aberta = .abastecimentos
-        case .abrirTela(.destino): aberta = .destino(nil)
+        case .abrirTela(.destino): aberta = .destino(nil, nil)
         case .abrirTela(.direcao): aberta = .direcao
         case .abrirTela(.inicio), .abrirTela(.viagens), .abrirTela(.manutencao), .abrirTela(.ajustes):
             guard pelaPessoa else { return }

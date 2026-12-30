@@ -11,7 +11,8 @@ struct CartaoDoPercurso: View {
     private var destino: String {
         let nome = rota.destino.flatMap { $0.isEmpty ? nil : $0 }
         guard let km = rota.km_faltam.map({ "\(Textos.numero($0, casas: 1)) km" }) else { return nome ?? "" }
-        return nome.map { "\($0), faltam \(km)" } ?? "Faltam \(km)"
+        let texto = nome.map { "\($0), faltam \(km)" } ?? "Faltam \(km)"
+        return rota.parada.map { "\(texto), com parada em \($0)" } ?? texto
     }
 
     var body: some View {

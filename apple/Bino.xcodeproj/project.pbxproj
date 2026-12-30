@@ -34,6 +34,7 @@
 		3F4484668754374218E05B85 /* ContaDeEmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99507F1CAC9096C837661D7 /* ContaDeEmail.swift */; };
 		46D0D7B04A0C56531CC410A4 /* LeitorDoCarro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC6A6E607F8F5CE6576F74 /* LeitorDoCarro.swift */; };
 		46E0B119C92B70953ACDB7E3 /* EnviarDestinoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B09B47D287B2FF6B4A1AC39 /* EnviarDestinoView.swift */; };
+		B1B0A519C92B70953ACDB7E3 /* MapaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B0A57D287B2FF6B4A1AC39 /* MapaView.swift */; };
 		4CC0C0C1D48E2662027BD2B5 /* EnderecoDoPainel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41742F3181B851327E5475A7 /* EnderecoDoPainel.swift */; };
 		4FF6317DF82B3A208691BABF /* CartoesDoAgora.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7E81AD3835878B410F4511F /* CartoesDoAgora.swift */; };
 		516C8334D939744CE75626D8 /* CalendarioDoIPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74A990EC2C961A187084F94 /* CalendarioDoIPhone.swift */; };
@@ -153,6 +154,7 @@
 		260326F5F112715A410FEEC9 /* PonteDoWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PonteDoWatch.swift; sourceTree = "<group>"; };
 		28165DDC0F601B9B8C6C2414 /* QuandoNaFrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuandoNaFrase.swift; sourceTree = "<group>"; };
 		2B09B47D287B2FF6B4A1AC39 /* EnviarDestinoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnviarDestinoView.swift; sourceTree = "<group>"; };
+		B1B0A57D287B2FF6B4A1AC39 /* MapaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapaView.swift; sourceTree = "<group>"; };
 		2E6F1A90756F761604B4D5D5 /* Perfil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Perfil.swift; sourceTree = "<group>"; };
 		2E83E7440E59234832191CAA /* AgendaNoCarro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaNoCarro.swift; sourceTree = "<group>"; };
 		2F9205B79A4F9F4AEDBD43EC /* Ferramenta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ferramenta.swift; sourceTree = "<group>"; };
@@ -353,6 +355,7 @@
 				B459BF5F173C1DF8B3C109B8 /* ConectarView.swift */,
 				17CD15014BB976FBCF728761 /* DirecaoView.swift */,
 				2B09B47D287B2FF6B4A1AC39 /* EnviarDestinoView.swift */,
+				B1B0A57D287B2FF6B4A1AC39 /* MapaView.swift */,
 				E9B87526239F2CFDCC560427 /* EscreverEmailView.swift */,
 				BFD035B9BBA6EF7DD7C9F06A /* FerramentasView.swift */,
 				2F93CE62E8310991E0D946A2 /* GaragemView.swift */,
@@ -622,6 +625,7 @@
 				4CC0C0C1D48E2662027BD2B5 /* EnderecoDoPainel.swift in Sources */,
 				E3E129E5B0CB303288C02E7B /* EnderecoDoServico.swift in Sources */,
 				46E0B119C92B70953ACDB7E3 /* EnviarDestinoView.swift in Sources */,
+				B1B0A519C92B70953ACDB7E3 /* MapaView.swift in Sources */,
 				3A712A7540251C83C41A42BE /* EnvioAoPainel.swift in Sources */,
 				28D9BF66FD85321D7EA070C2 /* EnvioAoWatch.swift in Sources */,
 				BD683D3E1BF543F179DBA707 /* EscolhaPorRegras.swift in Sources */,

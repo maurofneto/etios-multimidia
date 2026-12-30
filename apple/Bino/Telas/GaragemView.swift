@@ -235,7 +235,7 @@ struct TelaDoCarroView: View {
         ("Música", [.midia_anterior, .midia_alternar, .midia_proxima]),
         ("Claridade da tela", [.tema_escuro, .tema_claro, .tema_auto]),
         ("Voz do mapa", [.voz_normal, .voz_menos, .voz_alertas, .voz_mudo]),
-        ("Rota", [.cancelar_rota]),
+        ("Rota", [.outras_rotas, .tirar_parada, .cancelar_rota]),
     ]
 
     var body: some View {
@@ -261,7 +261,7 @@ struct TelaDoCarroView: View {
     }
 }
 
-private struct BotaoDoComando: View {
+struct BotaoDoComando: View {
     let comando: Comando
     let tocar: () -> Void
 
@@ -294,6 +294,8 @@ private extension Comando {
         case .tema_escuro: "Escura"
         case .tema_auto: "Automática"
         case .cancelar_rota: "Encerrar"
+        case .tirar_parada: "Tirar parada"
+        case .outras_rotas: "Outras rotas"
         }
     }
 
@@ -310,6 +312,8 @@ private extension Comando {
         case .tema_escuro: "moon.fill"
         case .tema_auto: "circle.lefthalf.filled"
         case .cancelar_rota: "xmark.circle.fill"
+        case .tirar_parada: "mappin.slash"
+        case .outras_rotas: "arrow.triangle.branch"
         }
     }
 }

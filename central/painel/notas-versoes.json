@@ -2,6 +2,13 @@
  "publicada": "0.26",
  "versoes": [
   {
+   "v": "0.29",
+   "data": "",
+   "notas": [
+    "O som não muda. O registro passa a dizer qual app está tocando, para achar por que a música fica baixa."
+   ]
+  },
+  {
    "v": "0.28",
    "data": "",
    "notas": [

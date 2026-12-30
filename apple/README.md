@@ -38,7 +38,7 @@ O git ignora o `Local.xcconfig`. Sem ele, o projeto compila e o app conecta só 
 
 ## Telas
 
-- Barra: Início, Viagens, Bino, Carro e Ajustes. Fica em `Bino/Telas/PrincipalView.swift`.
+- Barra: Início, Mapa, Bino, Viagens e Carro. Ajustes abre pelo botão com a inicial, no topo do Início. Fica em `Bino/Telas/PrincipalView.swift`.
 - O tema escuro é o padrão. O claro fica em Ajustes.
 - Os atalhos do Início são até 4, escolhidos e ordenados em Ajustes (`Bino/Dados/Atalho.swift`).
 - As ferramentas do Bino ficam dentro da tela dele, em Ajustes do Bino.

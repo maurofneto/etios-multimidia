@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 /// Escolhe um lugar e manda para a central. Nada vai sem o toque em "Enviar para a central".
@@ -8,11 +9,22 @@ struct EnviarDestinoView: View {
     let modelo: ModeloDeDestinos
     var acessoRecusado = false
     var pedido: Pedido?
+    /// O Bino já entendeu se é parada ou troca.
+    var modoPedido: ModoDaRota?
+    /// A rota que está no carro agora, se este iPhone puder saber.
+    var rota: AgoraNoCarro.Rota?
+    /// Na aba Mapa: sem Fechar, com o mapa e o andamento no topo.
+    var naAba = false
+    var carro: EstadoDoCarro.Posicao?
+    var comandos: ModeloDeComandos?
     @Environment(\.dismiss) private var fechar
     @Environment(\.scenePhase) private var fase
     @State private var texto = ""
     @State private var escolhido: AlvoDoDestino?
     @State private var preparado = false
+    @State private var modo = ModoDaRota.parada
+    @State private var confirmar: Comando?
+    @State private var camera = MapCameraPosition.automatic
     @FocusState private var digitando: Bool
 
     var body: some View {
@@ -26,9 +38,10 @@ struct EnviarDestinoView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Tema.fundo.ignoresSafeArea())
             .foregroundStyle(Tema.texto)
-            .navigationTitle("Enviar destino")
+            .navigationTitle(naAba ? "Mapa" : "Enviar destino")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } }
+            .toolbar { if !naAba { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { fechar() } } } }
+            .confirmarComando($confirmar) { cmd in Task { await comandos?.enviar(cmd) } }
             .safeAreaInset(edge: .bottom) { if let escolhido { rodape(escolhido) } }
         }
         .tint(Tema.acao)
@@ -45,6 +58,8 @@ struct EnviarDestinoView: View {
             }
         }
         .onDisappear { modelo.limparBusca() }
+        .onAppear { if let modoPedido { modo = modoPedido } }
+        .onChange(of: escolhido) { camera = .automatic }
     }
 
     /// Mais curto enquanto a central não responde. Mudar o valor recomeça a espera na hora.
@@ -53,7 +68,38 @@ struct EnviarDestinoView: View {
         return modelo.dados?.envio?.emAberto == true ? 5 : 30
     }
 
+    private var lugar: Lugar? { if case .lugar(let l) = escolhido { l } else { nil } }
+    private var escolheModo: Bool { rota != nil || modoPedido != nil }
+
+    private func comandosDaRota(_ rota: AgoraNoCarro.Rota) -> [Comando] {
+        rota.parada == nil ? [.outras_rotas, .cancelar_rota] : [.outras_rotas, .tirar_parada, .cancelar_rota]
+    }
+
+    @ViewBuilder private var topoDoMapa: some View {
+        if carro != nil || lugar != nil {
+            Map(position: $camera) {
+                if let carro { Marker("Carro", systemImage: "car.fill", coordinate: .init(latitude: carro.latitude, longitude: carro.longitude)).tint(Tema.acao) }
+                if let lugar { Marker(lugar.nome, coordinate: .init(latitude: lugar.lat, longitude: lugar.lon)).tint(Tema.perigo) }
+            }
+            .frame(height: 260)
+            .clipShape(.rect(cornerRadius: 16))
+        }
+        if let rota {
+            CartaoDoPercurso(rota: rota, agora: .now)
+            if let comandos {
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(comandosDaRota(rota), id: \.self) { cmd in
+                        BotaoDoComando(comando: cmd) { confirmar = cmd }
+                    }
+                }
+                .disabled(comandos.ocupado)
+                AndamentoDoComando(modelo: comandos)
+            }
+        }
+    }
+
     @ViewBuilder private var conteudo: some View {
+        if naAba { topoDoMapa }
         if modelo.semRota, !acessoRecusado {
             ContentUnavailableView("Em breve", systemImage: "location", description: Text("O painel do carro ainda não tem esta parte."))
         } else if let erro = modelo.erro {
@@ -151,6 +197,12 @@ struct EnviarDestinoView: View {
             if modelo.dados?.envio?.emAberto == true {
                 Text("Fica no lugar do destino anterior, que ainda não teve resposta.").font(.footnote).foregroundStyle(Tema.secundario)
             }
+            if escolheModo {
+                Picker("O que fazer com a rota", selection: $modo) {
+                    ForEach(ModoDaRota.allCases, id: \.self) { Text($0.nome).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             BotaoPrincipal(titulo: "Enviar para a central", ocupado: modelo.enviando, textoOcupado: "Enviando") { enviar(alvo) }
                 .disabled(modelo.enviando)
         }
@@ -192,7 +244,7 @@ struct EnviarDestinoView: View {
 
     private func enviar(_ alvo: AlvoDoDestino) {
         Task {
-            let foi = await modelo.enviar(alvo)
+            let foi = await modelo.enviar(alvo, modo: escolheModo ? modo : nil)
             if foi { escolhido = nil }
             let aviso = foi ? modelo.dados?.envio?.textoDoEstado : modelo.problema
             if let aviso { AccessibilityNotification.Announcement(aviso).post() }

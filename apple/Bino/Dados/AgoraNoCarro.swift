@@ -5,6 +5,8 @@ import Observation
 struct AgoraNoCarro: Decodable, Equatable, Sendable {
     struct Rota: Decodable, Equatable, Sendable {
         var destino: String?
+        /// Uma parada antes do destino. Km e chegada são os do destino.
+        var parada: String?
         var km_total: Double?
         var km_faltam: Double?
         var chegada: Double?

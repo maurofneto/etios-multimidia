@@ -1,4 +1,5 @@
 import SceneKit
+import SwiftUI
 import XCTest
 @testable import Bino
 
@@ -904,6 +905,9 @@ final class RespostaDoBinoTests: XCTestCase {
         XCTAssertEqual(try acao(#"{"f":"abastecimento","litros":null}"#), .abastecimento(litros: nil, preco: nil, combustivel: nil))
         XCTAssertEqual(try acao(#"{"f":"destino","texto":" posto de combustível "}"#), .destino(texto: "posto de combustível"))
         XCTAssertEqual(try acao(#"{"f":"destino","fav":"casa"}"#), .favorito(.casa))
+        XCTAssertEqual(try acao(#"{"f":"destino","fav":"casa","modo":"trocar"}"#), .favorito(.casa, modo: .trocar))
+        XCTAssertEqual(try acao(#"{"f":"destino","texto":"Rua A","modo":"parada"}"#), .destino(texto: "Rua A", modo: .parada))
+        XCTAssertEqual(try acao(#"{"f":"destino","texto":"Rua A","modo":"outro"}"#), .destino(texto: "Rua A"))
         XCTAssertEqual(try acao(#"{"f":"abrir_tela","tela":"combustivel"}"#), .abrirTela(.combustivel))
         XCTAssertEqual(try acao(#"{"f":"comando","cmd":"tema_escuro","texto":"Tela escura"}"#), .comando(.tema_escuro, texto: "Tela escura"))
         for ruim in [#"{"f":"comando","cmd":"destravar","texto":"x"}"#, #"{"f":"comando","cmd":"tema_escuro"}"#, #"{"f":"apagar_tudo"}"#, #"{"f":"destino"}"#, #"{"f":"destino","texto":" "}"#, #"{"f":"destino","fav":"escola"}"#,
@@ -1595,6 +1599,8 @@ final class DestinoTests: XCTestCase {
         XCTAssertEqual(Set(corpos[1].keys), ["pedido", "fav"])
         XCTAssertEqual(corpos[1]["fav"] as? String, "casa")
         XCTAssertEqual(ServidorFalso.pedidos, ["POST /abc123/v3/destinos", "POST /abc123/v3/destinos"])
+        _ = await m.enviar(lugar, modo: .parada)
+        XCTAssertEqual(corpos[2]["modo"] as? String, "parada")
     }
 
     func testRespostaComEnvioDentro() throws {
@@ -1640,4 +1646,56 @@ private func lerCorpo(_ r: URLRequest) -> [String: Any] {
     var tudo = Data()
     while case let n = s.read(&b, maxLength: b.count), n > 0 { tudo.append(contentsOf: b.prefix(n)) }
     return (try? JSONSerialization.jsonObject(with: tudo)) as? [String: Any] ?? [:]
+}
+
+/// Fotografa as telas com dados inventados, para revisar o visual sem um Mac. Só roda no GitHub (`iphone.yml`).
+@MainActor
+final class CapturasTests: XCTestCase {
+    func testTelasDaRota() async throws {
+        guard let pasta = ProcessInfo.processInfo.environment["BINO_CAPTURAS"] else { throw XCTSkip("só para gerar imagens") }
+        ServidorFalso.responder = { r in
+            let t = Date.now.timeIntervalSince1970
+            let corpo = switch r.url!.lastPathComponent {
+            case "ultima": #"{"total":1,"recebido":\#(t - 600),"agora":\#(t),"sessao":"s","dados":{"kff1006":"-15.7997","kff1005":"-47.8645"}}"#
+            case "estacionado": #"{"t":1,"lat":-15.7997,"lon":-47.8645,"precisao":null}"#
+            case "tanque": #"{"pct":50,"fonte":"sensor"}"#
+            case "consumo": #"{"base":9,"longo":9,"autonomia":175,"faixa":[150,200]}"#
+            case "ajustes": #"{"combustivel":"gasolina"}"#
+            case "viagens": #"{"viagens":[]}"#
+            case "destinos": #"{"pode_enviar":true,"casa":true,"trab":true,"envio":null}"#
+            case "busca": #"{"itens":[{"nome":"Farmácia Modelo","lat":-15.7942,"lon":-47.8822,"info":"Rua Exemplo, 100"}],"pronto":true}"#
+            case "agora": #"{"agora":\#(t),"lido":\#(t),"rota":{"destino":"Dentista","parada":"Mercado Extra","km_total":14.0,"km_faltam":6.0,"chegada":\#(t + 900)},"musica":null}"#
+            default: #"{"itens":[]}"#
+            }
+            return .success((200, corpo))
+        }
+        let cofre = CofreFalso()
+        cofre.salvo = try EnderecoDoPainel(texto: "https://carro.exemplo/abc123")
+        let arquivo = ArquivoDaUltimaLeitura(url: .temporaryDirectory.appending(path: UUID().uuidString))
+        defer { arquivo.apagar() }
+        let modelo = ModeloDoInicio(cofre: cofre, cofrePendente: CofreFalso(), preferencias: UserDefaults(suiteName: "capturas-do-bino")!, arquivo: arquivo, configuracao: ServidorFalso.configuracao, servidorDeFabrica: nil)
+        await modelo.atualizar(completo: true)
+        await modelo.atualizarAgora()
+        let destinos = try XCTUnwrap(modelo.destinos), rota = try XCTUnwrap(modelo.agora?.rota(em: .now))
+
+        let mapa = Navegacao()
+        mapa.aba = .mapa
+        try await fotografar(PrincipalView(modelo: modelo, conectar: {}, navegacao: mapa), "1-mapa", em: pasta)
+        try await fotografar(EnviarDestinoView(modelo: destinos, pedido: .busca("farmácia"), rota: rota), "2-parada-ou-troca", em: pasta)
+        let carro = Navegacao()
+        carro.abrirNoCarro(.central)
+        try await fotografar(PrincipalView(modelo: modelo, conectar: {}, navegacao: carro), "3-comandos", em: pasta)
+    }
+
+    private func fotografar(_ tela: some View, _ nome: String, em pasta: String) async throws {
+        let cena = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let janela = UIWindow(windowScene: cena)
+        janela.rootViewController = UIHostingController(rootView: tela.preferredColorScheme(.dark))
+        janela.makeKeyAndVisible()
+        // O mapa baixa as ruas da rede.
+        try await Task.sleep(for: .seconds(12))
+        let imagem = UIGraphicsImageRenderer(bounds: janela.bounds).image { _ in janela.drawHierarchy(in: janela.bounds, afterScreenUpdates: true) }
+        try XCTUnwrap(imagem.pngData()).write(to: URL(filePath: pasta).appending(path: nome + ".png"))
+        janela.isHidden = true
+    }
 }

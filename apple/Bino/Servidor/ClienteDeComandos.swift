@@ -5,7 +5,7 @@ enum Comando: String, Codable, CaseIterable, Sendable {
     case midia_alternar, midia_proxima, midia_anterior
     case voz_normal, voz_menos, voz_alertas, voz_mudo
     case tema_claro, tema_escuro, tema_auto
-    case cancelar_rota
+    case cancelar_rota, tirar_parada, outras_rotas
 
     /// Nome do botão quando quem prepara o comando é a IA.
     var nome: String {
@@ -21,6 +21,8 @@ enum Comando: String, Codable, CaseIterable, Sendable {
         case .tema_escuro: "Tela escura"
         case .tema_auto: "Tema automático"
         case .cancelar_rota: "Encerrar a rota"
+        case .tirar_parada: "Tirar a parada"
+        case .outras_rotas: "Mostrar outras rotas no carro"
         }
     }
 }

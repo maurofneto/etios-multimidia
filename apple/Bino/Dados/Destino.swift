@@ -101,6 +101,13 @@ enum AlvoDoDestino: Hashable, Sendable {
     }
 }
 
+/// O que fazer com a rota que já está no carro. Quem está na central ainda confirma.
+enum ModoDaRota: String, Codable, CaseIterable, Hashable, Sendable {
+    case parada, trocar
+
+    var nome: String { self == .parada ? "Adicionar parada" : "Trocar destino" }
+}
+
 /// O mesmo `pedido` se repete nas novas tentativas, e a central mostra um cartão só.
 struct PedidoDeDestino: Encodable, Equatable, Sendable {
     var pedido = UUID().uuidString
@@ -108,8 +115,11 @@ struct PedidoDeDestino: Encodable, Equatable, Sendable {
     var lat: Double?
     var lon: Double?
     var fav: Favorito?
+    /// Nulo fica fora do JSON: servidor antigo não precisa conhecer.
+    var modo: ModoDaRota?
 
-    init(_ alvo: AlvoDoDestino) {
+    init(_ alvo: AlvoDoDestino, modo: ModoDaRota? = nil) {
+        self.modo = modo
         switch alvo {
         case .lugar(let l): (nome, lat, lon) = (l.nome, l.lat, l.lon)
         case .favorito(let f): fav = f
