@@ -629,7 +629,11 @@ function get(url,cb){var x=new XMLHttpRequest(),feito=false;function fim(v){if(f
 var LG={b:[],min:0,nmin:0,env:0,natT:0,falhas:0,semDesde:0};
 try{LG.b=JSON.parse(localStorage.getItem('lgFila')||'[]')||[];}catch(e){LG.b=[];}
 function lg(c,m,nv){var t=Date.now(),mi=Math.floor(t/60000);if(mi!==LG.min){LG.min=mi;LG.nmin=0;}if(++LG.nmin>150&&nv!=='e')return;
- LG.b.push({t:t,c:c,n:nv||'i',m:String(m).slice(0,400)});if(LG.b.length>600)LG.b.splice(0,LG.b.length-600);if(nv==='e')setTimeout(lgEnvia,500);}
+ LG.b.push({t:t,c:c,n:nv||'i',m:semAgenda(String(m)).slice(0,400)});if(LG.b.length>600)LG.b.splice(0,LG.b.length-600);if(nv==='e')setTimeout(lgEnvia,500);}
+/* o registro nunca leva título ou local de compromisso, nem o nome que a busca achou para ele */
+var AG_NOMES=[];
+function semAgenda(m){var i,j,L=[],T=AG_NOMES.slice();try{L=agendaVisivel()||[];}catch(e){}for(i=0;i<L.length;i++)if(L[i])T.push(L[i].titulo,L[i].local,String(L[i].local||'').slice(0,80));
+ for(j=0;j<T.length;j++){var t=String(T[j]||'');if(t.length>3)m=m.split(t).join('[agenda]');}return m;}
 function lgNativo(){var A=window.EtiosApp;if(!A||!A.audioDiag)return;try{var d=JSON.parse(A.audioDiag()),E=d.eventos||[],i,mx=LG.natT;for(i=0;i<E.length;i++)if(E[i].t*1000>LG.natT){LG.b.push({t:E[i].t*1000,c:'app',n:/erro|falhou|preso/.test(E[i].e)?'w':'i',m:String(E[i].e).slice(0,300)});if(E[i].t*1000>mx)mx=E[i].t*1000;}LG.natT=mx;}catch(e){}}
 function lgEnvia(){lgNativo();if(LG.env||!LG.b.length||typeof BASE==='undefined')return;var lote=LG.b.splice(0,300),x=new XMLHttpRequest();LG.env=1;
  var volta=function(){LG.env=0;LG.b=lote.concat(LG.b).slice(-600);LG.falhas++;if(!LG.semDesde)LG.semDesde=Date.now();};
@@ -1312,7 +1316,7 @@ function iniciaMapa(){
  $('m-iniciar').onclick=function(e){e.preventDefault();if(!ROTA)return;liberaAudio();
   /* rota guardada de outro lugar: refaz a partir de onde o carro está, para o tempo e os km saírem certos */
   var c=posCarro(),P0=ROTA.pontos&&ROTA.pontos[0],para=ROTA.para;
-  function vai(){lg('nav','iniciou: '+(para&&para.priv?'local da agenda':(para&&para.nome)||'rota'));NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
+  function vai(){lg('nav','iniciou: '+((para&&para.nome)||'rota'));NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
   if(c&&P0&&para&&distM(c[0],c[1],P0[0],P0[1])>300){toast('Atualizando a rota a partir de onde você está…');
    get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+'&esc='+(mapaEscuro()?1:0),function(r){if(r&&r.ok)guardaRota(r,para);vai();});}
   else vai();};
@@ -1321,7 +1325,7 @@ function iniciaMapa(){
  var c=posCarro();if(c){MT.lat=c[0];MT.lon=c[1];}
  if(ROTA)mostraRota();
 }
-function daAgenda(t){var L=agendaVisivel()||[];for(var i=0;i<L.length;i++)if(L[i]&&L[i].local===t)return true;return false;}
+function daAgenda(t){var L=agendaVisivel()||[];t=String(t||'');for(var i=0;i<L.length;i++)if(L[i]&&L[i].local&&t.length>3&&String(L[i].local).indexOf(t)===0)return true;return false;}
 function busca(){
  var q=$('m-q').value,c=posCarro()||[MT.lat,MT.lon];if(digitaBloq())return;if(q.length<3){$('m-res').innerHTML='';return;}
  $('m-res').innerHTML='<div class="sub" style="padding:10px 4px">buscando…</div>';
@@ -1329,12 +1333,12 @@ function busca(){
   if(!r){$('m-res').innerHTML='';avisoMapa(NAV?'Busca indisponível agora · a rota atual segue normal':'Busca indisponível agora · o homelab não respondeu','verm');return;}
   if(!r.pronto){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">a busca ainda está sendo montada no homelab</div>';return;}
   var h='';for(var i=0;i<r.itens.length;i++){var it=r.itens[i];h+='<a href="#" class="res" data-i="'+i+'"><b>'+esc(it.nome)+'</b><span>'+esc(it.info||'')+(it.km!==null?' · '+br(it.km,1)+' km':'')+'</span></a>';}
-  if(priv)for(var j=0;j<r.itens.length;j++)r.itens[j].priv=true;$('m-res').innerHTML=h||'<div class="sub" style="padding:10px 4px">nada encontrado em SP</div>';$('m-res')._itens=r.itens;
+  if(priv)for(var j=0;j<r.itens.length;j++)AG_NOMES.push(r.itens[j].nome);$('m-res').innerHTML=h||'<div class="sub" style="padding:10px 4px">nada encontrado em SP</div>';$('m-res')._itens=r.itens;
  });
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function escolhe(it){
- lg('nav',it.priv?'escolhido: local da agenda':'escolhido: '+(it.nome||'?')+(it.info?' ('+it.info+')':''));
+ lg('nav','escolhido: '+(it.nome||'?')+(it.info?' ('+it.info+')':''));
  if(FAV_PEDIDO&&NAV){var F_=lerLS('favoritos',{});F_[FAV_PEDIDO]={lat:it.lat,lon:it.lon,nome:it.nome};salvaLS('favoritos',F_);toast('Salvo como '+(FAV_PEDIDO==='casa'?'Casa':'Trabalho'));FAV_PEDIDO=null;mapaNav(null);render();return;}
  var fim=destAtivo();
  if(fim&&!FAV_PEDIDO&&!it.direto){
@@ -1345,7 +1349,7 @@ function escolhe(it){
  if(!c){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">sem posição do GPS do carro</div>';return;}
  get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+it.lat+'&lon2='+it.lon+'&esc='+(mapaEscuro()?1:0),function(r){
   if(!r||!r.ok){$('m-res').innerHTML='<div class="sub" style="padding:10px 4px">'+(r&&r.erro||'sem conexão com o homelab')+'</div>';return;}
-  var pd={lat:it.lat,lon:it.lon,nome:it.nome,priv:it.priv};ALTS=[r].concat(r.alternativas||[]);for(var k=0;k<ALTS.length;k++){ALTS[k].ok=true;}guardaRota(r,pd);limpaDepois();if(COP_INICIA&&Date.now()-COP_INICIA<25000){COP_INICIA=0;setTimeout(function(){try{$('m-iniciar').onclick({preventDefault:function(){}});lg('cop','navegação iniciada pelo Bino');}catch(e){}},600);}$('m-res').innerHTML='';$('m-q').value='';seguir=false;MT.enquadra(ROTA.pontos,0,1,420);MT.lon=x2lon(lon2x(MT.lon,MT.z)-180,MT.z);mostraRota();desenhaMapaTab();
+  var pd={lat:it.lat,lon:it.lon,nome:it.nome};ALTS=[r].concat(r.alternativas||[]);for(var k=0;k<ALTS.length;k++){ALTS[k].ok=true;}guardaRota(r,pd);limpaDepois();if(COP_INICIA&&Date.now()-COP_INICIA<25000){COP_INICIA=0;setTimeout(function(){try{$('m-iniciar').onclick({preventDefault:function(){}});lg('cop','navegação iniciada pelo Bino');}catch(e){}},600);}$('m-res').innerHTML='';$('m-q').value='';seguir=false;MT.enquadra(ROTA.pontos,0,1,420);MT.lon=x2lon(lon2x(MT.lon,MT.z)-180,MT.z);mostraRota();desenhaMapaTab();
  });
 }
 function mostraAlts(){var el=$('m-alts');if(NAV&&MAPA_NAV==='rotas'){listaOutras();return;}if(!ALTS||ALTS.length<2||NAV){el.innerHTML='';return;}var h='',r0=ALTS[0];
@@ -1537,7 +1541,7 @@ function micCop(){var A=window.EtiosApp,b=$('cop-mic');
  if(A.microfone&&A.microfone()!=='ok'){try{A.pedeMicrofone();}catch(e){}toast('Permita o microfone na central e toque de novo.');return;}
  var r='';try{r=A.gravar();}catch(e){r='erro';}if(r!=='ok'){toast('Não consegui ligar o microfone ('+r+').');return;}
  copGuarda();COP_OUVE=1;copMic('ouve');$('cop-w').style.display='none';$('cop-ri').innerHTML=copIco('ia',22);$('cop-rt').textContent='Ouvindo… fale a pergunta';$('cop-rr').textContent='';$('cop-r').style.display='block';COP_T=setTimeout(function(){if(COP_OUVE)micCop();},9000);}
-window.copResp=function(s){var r={};try{r=JSON.parse(s);}catch(e){r={ok:false,erro:'resposta inválida'};}lg('cop',r.ok?('ouviu: "'+String(r.texto||'').slice(0,160)+'" | respondeu: "'+String(r.resposta||'').slice(0,200)+'" | voz '+(r.audio?Math.round(r.audio.length*0.75/1024)+' kB':'sem áudio')+(r.tempos?' | tempos '+JSON.stringify(r.tempos).slice(0,120):'')):('falhou: '+(r.erro||'erro')),r.ok?'i':'w');copMic(r.ok?'fala':'pronto');
+window.copResp=function(s){var r={};try{r=JSON.parse(s);}catch(e){r={ok:false,erro:'resposta inválida'};}lg('cop',r.ok&&r.pessoal?'pergunta sobre assunto pessoal (texto não registrado)':r.ok?('ouviu: "'+String(r.texto||'').slice(0,160)+'" | respondeu: "'+String(r.resposta||'').slice(0,200)+'" | voz '+(r.audio?Math.round(r.audio.length*0.75/1024)+' kB':'sem áudio')+(r.tempos?' | tempos '+JSON.stringify(r.tempos).slice(0,120):'')):('falhou: '+(r.erro||'erro')),r.ok?'i':'w');copMic(r.ok?'fala':'pronto');
  copMostra(r.texto?'Você: '+r.texto:'Resposta',r.ok?r.resposta:('Não deu: '+(r.erro||'erro')),copIcoTexto((r.texto||'')+' '+(r.resposta||'')));
  if(r.ok&&r.acao){try{copAcao(r.acao,r);}catch(e){lg('cop','ferramenta falhou: '+e.message,'e');}}
  if(r.ok&&r.audio){try{tocaFala(r.resposta||null,'data:audio/mpeg;base64,'+r.audio);}catch(e){}}else if(r.ok&&r.resposta)fala(r.resposta,true,'pedido');else if(r.ok)copMic('pronto');};
@@ -1564,7 +1568,7 @@ function copConfBotoes(liga,txt,escolha){var w=$('cop-w');if(!liga){w.style.disp
 function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '+a.cmd:'')+(a.modo?' '+a.modo:''));
  if(a.f==='navegar'){COP_INICIA=Date.now();var F=lerLS('favoritos',{});if(a.fav){if(F[a.fav])abreDestino({d:F[a.fav],modo:a.modo});else{abreDestino({fav:a.fav});fala((a.fav==='casa'?'Casa':'Trabalho')+' ainda não foi salvo. Busque o endereço e salve.',true,'pedido');}return;}
   var c=posCarro()||[MT.lat,MT.lon];var priv=daAgenda(a.destino);get(BASE+'/v3/busca?q='+encodeURIComponent(a.destino)+'&lat='+c[0]+'&lon='+c[1]+(priv?'&priv=1':''),function(r){var it=r&&r.itens&&r.itens[0];if(!it){lg('nav','Bino: não achei o destino pedido','w');fala('Não achei '+a.destino+'.',true,'pedido');irPara(a.destino);return;}
-   it.priv=priv;if(/número não mapeado|não confirmei/.test(it.info||'')){COP_INICIA=0;lg('nav','Bino: ponto incerto, espera Iniciar'+(priv?'':': '+it.nome+' ('+it.info+')'),'w');fala('Não achei o endereço exato. Confira o ponto antes de tocar em Iniciar.',true,'pedido');}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
+   if(priv&&it.nome)AG_NOMES.push(it.nome);if(/número não mapeado|não confirmei/.test(it.info||'')){COP_INICIA=0;lg('nav','Bino: ponto incerto, espera Iniciar: '+it.nome+' ('+it.info+')','w');fala('Não achei o endereço exato. Confira o ponto antes de tocar em Iniciar.',true,'pedido');}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
  if(a.f==='outras_rotas'){outrasRotas();return;}
  if(a.f==='tirar_parada'){tiraParada();return;}
  if(a.f==='cancelar_rota'){if(NAV||ROTA){$('a-sair').onclick({preventDefault:function(){}});toast('Rota encerrada');}else toast('Não há rota ativa');return;}

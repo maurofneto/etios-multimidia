@@ -41,7 +41,8 @@ for r in ("Já coloquei a rota.", "Já ajustei o destino.", "Certo, navegando at
 ag = [{"titulo": "Terapia Exemplo", "local": "Rua Privada 10"}]
 assert app.assunto_pessoal("proximo horario marcado", "") and app.assunto_pessoal("o que temos amanha", "")
 assert app.assunto_pessoal("e depois", "Terapia Exemplo, em Rua Privada 10.", ag) and not app.assunto_pessoal("quanto falta", "6 km", ag)
-assert app.rota_sem_segredo("/tok/v3/mapa/15/12143/18612.png") == "/v3/mapa"
+for k in ("mapa", "mapa-escuro"):
+    assert app.rota_sem_segredo("/tok/v3/%s/15/12143/18612.png" % k) == "/v3/mapa"
 
 # diário: fica no disco, sem token, e a página de registro escapa o texto
 app.diario("busca", "<b>x</b> " + os.environ["CARRO_TOKEN"])

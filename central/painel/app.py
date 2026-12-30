@@ -69,7 +69,7 @@ def rota_sem_segredo(caminho):
         return "/"
     if p[0] in ("parear", "chave", "agenda", "central", "torque", "health"):
         return "/" + p[0]
-    if p[1:3] == ["v3", "mapa"]:
+    if p[1:2] == ["v3"] and len(p) > 2 and p[2].startswith("mapa"):
         return "/v3/mapa"   # o número do ladrilho diz onde o carro está
     return "/" + "/".join(x if re.fullmatch(r"[a-z0-9_.-]{1,16}", x) else "*" for x in p[1:])
 
@@ -2616,6 +2616,9 @@ def local_da_agenda(texto):
     except Exception:
         return False
 
+def nome_no_registro(nome):
+    return "[local da agenda]" if local_da_agenda(nome) else repr(nome)
+
 def assunto_pessoal(tq, resposta, agenda=()):
     """Agenda, email, lembretes e afins ficam fora do registro. Olha a pergunta e também o que a resposta citou da agenda."""
     if PESSOAL.search(tq) or re.search(r"\b(agenda|compromisso|reuniao|evento|e-?mail|lembr|horario|marcad)|o que (eu )?(tenho|temos|tem) ", tq):
@@ -2732,7 +2735,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         if cel is not None:
             fo = "ferramenta" if fonte.startswith("ferramenta") else "ia" if fonte.startswith("falhou") or fonte == "barrada" else fonte
             return {"ok": True, "texto": texto, "resposta": resp, "fonte": fo, "acao": acao, "site": site, "audio": None}
-        return {"ok": True, "texto": texto, "resposta": resp, "fonte": fonte, "tempos": T, "mem": mem, "audio": b64, "acao": acao}
+        return {"ok": True, "texto": texto, "resposta": resp, "fonte": fonte, "tempos": T, "mem": mem, "audio": b64, "acao": acao, "pessoal": bool(pessoal)}
     finally:
         COP_LOCK.release()
 
@@ -3499,7 +3502,7 @@ class H(BaseHTTPRequestHandler):
                 while len(ped) > 100:
                     ped.pop(next(iter(ped)))
                 grava_dest(D)
-            diario("destino", "%s enviou %r modo=%s" % (cel.get("nome") or cid, env[cid]["nome"], modo))
+            diario("destino", "%s enviou %s modo=%s" % (cel.get("nome") or cid, nome_no_registro(env[cid]["nome"]), modo))
             return J(200, envio_publico(env[cid]))
         if partes[1:] == ["v3", "comandos"]:
             if not cel.get("cmd"):
@@ -3746,7 +3749,7 @@ class H(BaseHTTPRequestHandler):
                             e = D.setdefault("envios", {}).get(p["cel"])
                             if e and e.get("id") == p["id"]:
                                 e["estado"] = est
-                            diario("destino", "central: %r %s" % (p.get("nome"), est))
+                            diario("destino", "central: %s %s" % (nome_no_registro(p.get("nome")), est))
                             if est != "mostrado":
                                 D["pendente"] = None
                             grava_dest(D)
