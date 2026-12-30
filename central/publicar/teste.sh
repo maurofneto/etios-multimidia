@@ -8,6 +8,7 @@ git config --global user.name t; git config --global user.email t@t; git config 
 touch "$T/chaves/debug.keystore"
 cat > "$T/bin/docker" <<'D'
 #!/usr/bin/env bash
+if [[ "$*" == *" exec "* ]]; then cat > "$NO_AR/../publicacao.json"; exit; fi
 if [ "$1" = run ]; then
   if [[ "$*" == */a.apk* ]]; then
     f="$(printf '%s\n' "$@" | sed -n 's/:\/a.apk:ro$//p')"; cat "$f"
@@ -54,13 +55,13 @@ roda; quer "sem --iniciar não publica" '[ $COD = 1 ]'
 roda --iniciar "$S1"; roda; quer "sem novidade não faz nada" '[ $COD = 0 ] && [ ! -s "$T/saida" ]'
 echo v2 > "$T/r/central/painel/app.py"; grava v2 > /dev/null
 echo '{"check_runs":[]}' > "$T/api/testes"; roda; quer "espera o teste" '[ $COD = 0 ] && grep -q v1 "$T/no-ar/app.py"'
-verde; roda; quer "publica o painel" 'grep -q v2 "$T/no-ar/app.py" && grep -q "\"0.1\"" "$T/no-ar/notas-versoes.json" && grep -q segredo "$T/no-ar/.env"'
+verde; roda; quer "publica o painel" 'grep -q v2 "$T/no-ar/app.py" && grep -q "\"0.1\"" "$T/no-ar/notas-versoes.json" && grep -q segredo "$T/no-ar/.env" && grep -q "\"ok\": true.*\"app\": \"0.1\"" "$T/publicacao.json"'
 app 2; grava app2 > /dev/null; roda; quer "publica o app com o pacote de produção" 'grep -q "br.teste.app.*2" "$T/no-ar/etios.apk" && grep -q "\"0.2\"" "$T/no-ar/notas-versoes.json"'
-echo x >> "$T/r/central/app/build.sh"; grava igual > /dev/null; roda; quer "recusa app sem número novo" '[ $COD = 1 ] && grep -q "não instala" "$T/saida"'
+echo x >> "$T/r/central/app/build.sh"; grava igual > /dev/null; roda; quer "recusa app sem número novo" '[ $COD = 1 ] && grep -q "\"ok\": false" "$T/publicacao.json" && grep -q "não instala" "$T/saida"'
 app 3; echo QUEBRADO > "$T/r/central/painel/app.py"; grava quebra > /dev/null; roda; quer "volta atrás se o painel não sobe" '[ $COD = 1 ] && grep -q v2 "$T/no-ar/app.py" && grep -q "\"0.2\"" "$T/no-ar/notas-versoes.json"'
 roda; quer "não insiste na versão recusada" '[ $COD = 0 ] && [ ! -s "$T/saida" ]'
 echo v3 > "$T/r/central/painel/app.py"; grava v3 > /dev/null; echo '[]' > "$T/api/pr"; roda; quer "recusa commit sem pull request" '[ $COD = 1 ] && grep -q v2 "$T/no-ar/app.py"'
 com_pr; rm "$T/estado/recusado"; roda; quer "publica depois de corrigir" 'grep -q v3 "$T/no-ar/app.py"'
-roda --voltar; quer "volta para a anterior quando pedido" 'grep -q v2 "$T/no-ar/app.py"'
+roda --voltar; quer "volta para a anterior quando pedido" 'grep -q "\"voltou\": true" "$T/publicacao.json" && grep -q v2 "$T/no-ar/app.py"'
 roda; quer "não republica a versão da qual saiu" 'grep -q v2 "$T/no-ar/app.py"'
 echo "publicação: ok"
