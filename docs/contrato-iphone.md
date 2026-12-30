@@ -164,7 +164,7 @@ A mesma busca da central. O app usa `itens`, com `nome`, `lat` e `lon`. Mostra n
 
 ## Bino com IA e ferramentas
 
-A IA é o Claude Haiku 5.5 (`claude-haiku-5-5`). A chave fica só no servidor. O iPhone conduz a conversa e executa as ferramentas; o servidor repassa cada chamada, confere limites e não guarda nem registra o conteúdo.
+A IA é o Claude Haiku 5.5 (`claude-haiku-5-5`). A chave fica só no servidor. O iPhone conduz a conversa e executa as ferramentas; o servidor repassa cada chamada e confere limites. Para diagnóstico, registra a pergunta, a resposta e o nome das ferramentas pedidas (ver "Registro do servidor"); nunca o que as ferramentas devolveram, nem o texto quando o assunto é pessoal.
 
 ### GET /TOKEN/v3/bino
 

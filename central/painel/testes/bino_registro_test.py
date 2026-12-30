@@ -32,6 +32,17 @@ class H:
 r = app.cop_pergunta(H(), "p1", texto="conta uma coisa sobre o caminho", com_voz=False)
 assert r["resposta"] == app.NAO_FIZ and r["fonte"] == "barrada" and not r["acao"], r
 
+for frase in ("o destino é longe?", "manda pra Ana que estou chegando", "quero chegar em 20 minutos", "vou a 80 por hora, está bom?", "não me leva para casa", "não quero ir para o shopping"):
+    assert not (app.cop_ferramenta(frase, {}) or (None, None))[1], frase
+for r in ("A rota atual foi calculada para 6 km.", "Os postos estão abrindo às 6.", "O preço do etanol está mudando bastante.", "Eu não mudei a rota."):
+    assert not app.AFIRMA_ACAO.search(app._sem_acento(r.lower())), r
+for r in ("Já coloquei a rota.", "Já ajustei o destino.", "Certo, navegando até lá.", "Vou te guiar até lá.", "Mensagem enviada."):
+    assert app.AFIRMA_ACAO.search(app._sem_acento(r.lower())), r
+ag = [{"titulo": "Terapia Exemplo", "local": "Rua Privada 10"}]
+assert app.assunto_pessoal("proximo horario marcado", "") and app.assunto_pessoal("o que temos amanha", "")
+assert app.assunto_pessoal("e depois", "Terapia Exemplo, em Rua Privada 10.", ag) and not app.assunto_pessoal("quanto falta", "6 km", ag)
+assert app.rota_sem_segredo("/tok/v3/mapa/15/12143/18612.png") == "/v3/mapa"
+
 # diário: fica no disco, sem token, e a página de registro escapa o texto
 app.diario("busca", "<b>x</b> " + os.environ["CARRO_TOKEN"])
 configuracao.A = app

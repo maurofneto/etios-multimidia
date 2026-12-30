@@ -69,6 +69,8 @@ def rota_sem_segredo(caminho):
         return "/"
     if p[0] in ("parear", "chave", "agenda", "central", "torque", "health"):
         return "/" + p[0]
+    if p[1:3] == ["v3", "mapa"]:
+        return "/v3/mapa"   # o número do ladrilho diz onde o carro está
     return "/" + "/".join(x if re.fullmatch(r"[a-z0-9_.-]{1,16}", x) else "*" for x in p[1:])
 
 def db():
@@ -1340,18 +1342,21 @@ def cop_ferramenta(texto, f):
     m = re.search(r"\b(abre|abra|abrir|mostra|mostre|mostrar|coloca|coloque|poe|vai para|vai pra|ir para|volta para|volta pra|tela|aba)( a| o)?( tela| aba)?( de| do| da)? (inicio|mapa|viagens|viagem|carro|midia|musica|ajustes|configuracoes|configuracao)\b", t)
     if m:
         return "", {"f": "abrir_tela", "tela": TELAS[m.group(5)]}
-    corte = re.match(r"^(?:(?:acho|parece) que )?(?:(?:eu )?(?:estou|to|estamos|a gente (?:esta|ta)) [^.!?]*?errad[oa]\b[.,;!]? +)?(?:(?:nao|na verdade|mas|entao|bino)[,.]? +)*", t).end()
+    corte = re.match(r"^(?:(?:acho|parece) que )?(?:(?:eu )?(?:estou|to|estamos|a gente (?:esta|ta)) [^.!?]*?errad[oa]\b[.,;!]? +)?(?:(?:nao[,.]|na verdade[,.]?|mas|entao[,.]?|bino[,.]?) +)*", t).end()
     if corte and len(_sem_acento(texto).strip(" .,!?")) == len(texto.strip(" .,!?")):
         t, texto = t[corte:], texto.strip(" .,!?")[corte:]
     if re.fullmatch(r"(?:(?:eu )?(?:tenho (?:que|de)|preciso|quero) ir|me (?:leva|leve|manda|mande)|o (?:destino|endereco)(?: certo)? e)(?: para| pra| pro| ate| ao| a)?", t):
         return "Para onde? Diga o endereço inteiro.", None
-    m = re.search(r"^(?:por favor |copiloto )?(?:me |nos )?(?:manda|mande|mandar|(?:eu )?tenho (?:que|de) ir|preciso chegar|quero chegar|vou|leva|leve|levar|levar-me|leve-me|me leve|me leva|vai|va|vamos|ir|navega|navegar|navegue|tra[cç]a(?:r)? (?:a |uma )?rota|rota|quero ir|preciso ir|bora|partiu|como (?:eu )?chego)(?: me| nos)? (?:para|pra|pro|ate|ao|a|na|no|em|pros|pras) (.+)$", t) \
+    m = re.search(r"^(?:por favor |copiloto )?(?:me |nos )?(?:(?<=me )(?:manda|mande|mandar)|(?:eu )?tenho (?:que|de) ir|preciso chegar|quero chegar|vou|leva|leve|levar|levar-me|leve-me|me leve|me leva|vai|va|vamos|ir|navega|navegar|navegue|tra[cç]a(?:r)? (?:a |uma )?rota|rota|quero ir|preciso ir|bora|partiu|como (?:eu )?chego)(?: me| nos)? (?:para|pra|pro|ate|ao|a|na|no|em|pros|pras) (.+)$", t) \
         or re.search(r"^o (?:destino|endereco)(?: certo)? e (.+)$", t)
     if m:
         ini = len(texto) - len(texto.lstrip())
         dest = texto.strip(" .,!?")
         # usa o trecho original (com acentos) correspondente ao destino
         dest = dest[len(dest) - len(m.group(1)):] if len(dest) >= len(m.group(1)) else m.group(1)
+        d_ = _sem_acento(m.group(1)).lower()
+        if re.match(r"(longe|perto|qual|onde|quanto|como)\b|\d+\s*(min|minutos?|horas?|h|por hora|km)\b", d_):
+            return None
         a, r = _com_rota(*_acao_destino(dest, f), f)
         return r, a
     return None
@@ -1382,9 +1387,11 @@ def cop_classifica(texto):
     return None
 
 # a IA de conversa não executa nada: se a resposta afirma uma ação, ela é trocada antes de chegar à pessoa
-AFIRMA_ACAO = re.compile(r"\brota\b[^.?!]{0,90}\b(sendo |foi )?(calculad|tracad|alterad|definid|iniciad|atualizad)|\b(alterando|mudando|trocando|calculando|tracando|iniciando|definindo|enviando|abrindo|adicionando)\b"
-                         r"|\bvou (te |lhe )?(levar|mudar|alterar|trocar|tracar|calcular|iniciar|enviar|abrir|adicionar|tocar)\b|\b(destino|rota) (foi )?(alterad|mudad|atualizad|definid)"
-                         r"|\b(mudei|alterei|troquei|enviei|tracei|iniciei|adicionei)\b")
+AFIRMA_ACAO = re.compile(r"(?:^|[.!?,:]\s*|\bestou |\bja )(alterando|mudando|trocando|calculando|tracando|iniciando|definindo|enviando|abrindo|adicionando|navegando|colocando|ajustando)\b"
+                         r"|\brota\b[^?!]{0,120}\b(sendo|esta) +(calculad|tracad|alterad|iniciad|atualizad)"
+                         r"|\bvou (te |lhe )?(levar|guiar|mudar|alterar|trocar|tracar|calcular|iniciar|enviar|abrir|adicionar|colocar|ajustar|tocar)\b"
+                         r"|\b(destino|rota) (foi )?(alterad|mudad|atualizad|definid)|\bmensagem enviada\b"
+                         r"|(?<!nao )\b(mudei|alterei|troquei|enviei|tracei|iniciei|adicionei|coloquei|ajustei)\b")
 NAO_FIZ = "Não consegui fazer isso, e nada mudou. Para ir a um lugar, diga “me leva para” e o endereço."
 
 def cop_ia(texto, f, timeout=45):
@@ -2602,6 +2609,20 @@ def pergunta_de_internet(tq):
         and not re.search(r"\b(carro|etios|motor|tanque|bateria|rota|viagem|viagens|combustivel|gasolina|etanol|autonomia|consumo|velocidade|temperatura|manutencao|gastei|gasto|gastos|oleo|pneu|pneus|luz|painel|central|falta|faltam|chego|chegar|chegada|destino|transito|voce|bino|seu|sua|tocando)\b", tq) \
         and not PESSOAL.search(tq)
 
+def local_da_agenda(texto):
+    t = sem_acento(texto or "").strip()
+    try:
+        return len(t) > 3 and any(t in sem_acento(str(e.get("local") or "")) for d in ler_ag_iphone().values() for e in (d.get("eventos") or []))
+    except Exception:
+        return False
+
+def assunto_pessoal(tq, resposta, agenda=()):
+    """Agenda, email, lembretes e afins ficam fora do registro. Olha a pergunta e também o que a resposta citou da agenda."""
+    if PESSOAL.search(tq) or re.search(r"\b(agenda|compromisso|reuniao|evento|e-?mail|lembr|horario|marcad)|o que (eu )?(tenho|temos|tem) ", tq):
+        return True
+    r = _sem_acento(str(resposta or "").lower())
+    return any(len(str(e.get(k) or "")) > 2 and _sem_acento(str(e[k]).lower()) in r for e in agenda for k in ("titulo", "local"))
+
 def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=True, cel=None):
     """Pipeline completo. Devolve dict com texto, resposta, fonte e tempos (s)."""
     agora = time.time()
@@ -2633,6 +2654,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         if rt:
             fr_.update({"destino": rt["destino"] or "o destino de agora", "parada": rt.get("parada")})
         T["contexto"] = round(time.time() - t, 2)
+        f_agenda = f.get("agenda") if isinstance(f.get("agenda"), list) else []
         if cel is not None:
             f.pop("agenda", None)   # agenda pelo celular: só com cartão próprio
         t = time.time(); acao = None; fonte = "regra"
@@ -2678,7 +2700,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
                 resp = ""; fonte = "falhou:" + type(e).__name__
                 diario("bino", "IA local falhou: %s %s" % (type(e).__name__, str(e)[:120]), "e")
             if resp and AFIRMA_ACAO.search(_sem_acento(resp.lower())):
-                diario("bino", "resposta barrada, dizia ter feito uma ação: " + resp, "w")
+                diario("bino", "resposta barrada, dizia ter feito uma ação: " + ("[assunto pessoal]" if assunto_pessoal(tq, resp, f_agenda) else resp), "w")
                 resp, fonte = NAO_FIZ, "barrada"
             if not resp:
                 resp = "Não consegui responder agora."
@@ -2702,7 +2724,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         print(f"copiloto: fonte={fonte} tempos={T} mem={mem}", flush=True)
         if acao:
             print("copiloto: acao=" + str(acao.get("f")), flush=True)
-        pessoal = PESSOAL.search(tq) or re.search(r"\b(agenda|compromisso|reuniao|evento|e-?mail|lembr)", tq)
+        pessoal = assunto_pessoal(tq, resp, f_agenda)
         diario("bino", "%s (perfil %s): %s → %s [fonte=%s acao=%s %.1f s]" % (
             "celular " + str(cel.get("nome") or cel.get("id")) if cel is not None else "central", perfil,
             "[assunto pessoal]" if pessoal else repr(texto), "[assunto pessoal]" if pessoal else repr(resp),
@@ -3924,7 +3946,7 @@ class H(BaseHTTPRequestHandler):
             return self.tile(resto[1], resto[2], resto[3], resto[0] == "mapa-escuro")
         q = dict(parse_qsl(urlparse(self.path).query))
         if resto == ["busca"]:
-            return self.send(200, json.dumps(self.busca(q.get("q", ""), num(q.get("lat")), num(q.get("lon")))), "application/json")
+            return self.send(200, json.dumps(self.busca(q.get("q", ""), num(q.get("lat")), num(q.get("lon")), q.get("priv") == "1")), "application/json")
         if resto == ["ferramentas"]:
             ok = chave_internet()[0]
             L = [dict(x, status="ativo") if x["nome"] == "internet" and ok else x for x in FERRAMENTAS]
@@ -3996,10 +4018,13 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def busca(self, texto, lat=None, lon=None):
+    def busca(self, texto, lat=None, lon=None, privada=False):
         """Busca de endereço/lugar pela porta de busca (BUSCA=local: índice do OSM no homelab)."""
         marca_uso("busca")
         r = BUSCADOR.busca(texto, lat, lon)
+        if privada or local_da_agenda(texto):
+            diario("busca", "[local da agenda] → %d" % len(r.get("itens") or []))
+            return r
         diario("busca", "%r → %d: %s" % (texto[:80], len(r.get("itens") or []), "; ".join("%s (%s)" % (i.get("nome"), i.get("info")) for i in (r.get("itens") or [])[:3])))
         return r
 

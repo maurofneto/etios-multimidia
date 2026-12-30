@@ -246,8 +246,9 @@ def le_registro(filtro="", limite=300):
     except OSError:
         return []
     for nome in dias:
-        with open(os.path.join(A.pasta_logs(), nome), encoding="utf-8") as f:
-            for l in f:
+        with open(os.path.join(A.pasta_logs(), nome), "rb") as f:   # só o fim: o arquivo do dia chega a 40 MB
+            f.seek(max(0, os.path.getsize(f.name) - 1_500_000))
+            for l in f.read().decode("utf-8", "ignore").split("\n"):
                 try:
                     x = json.loads(l)
                 except ValueError:
