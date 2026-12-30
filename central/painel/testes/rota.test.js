@@ -9,7 +9,7 @@ function roda(arq,acc,desvia){
  // reta de 2 km com pontos só a cada 500 m, vira à direita e segue 1 km
  const pts=[[0,0],[0,500],[0,1000],[0,1500],[0,2000],[500,2000],[1000,2000]].map(p=>g(...p));
  const rota=()=>({ok:true,km:3,min:4,pontos:pts,passos:[{tipo:'depart',lat:pts[0][0],lon:pts[0][1],m:2000},{tipo:'turn',lado:'right',rua:'B',lat:pts[4][0],lon:pts[4][1],m:1000},{tipo:'arrive',lat:pts[6][0],lon:pts[6][1],m:0}]});
- let now=1e9,rec=[],falas=0;const env=`var RUMO_CONF=true,RUMO_ALVO=0,NAV=true,ROTA=null,ALTS=null,PASSAG_ATE=0,ANUNCIOS={},BASE='',U={dados:{}};var localStorage={setItem(){},removeItem(){}};function n(v){return v===undefined||v===null?null:+v}function vel(){return 50}function passageiro(){return false}function lerLS(a,b){return b}function salvaLS(){}function lg(){}function mapaEscuro(){return 0}function fala(){}
+ let now=1e9,rec=[],falas=0;const env=`var RUMO_CONF=true,RUMO_ALVO=0,NAV=true,ROTA_DEPOIS=null,ROTA=null,ALTS=null,PASSAG_ATE=0,ANUNCIOS={},BASE='',U={dados:{}};var localStorage={setItem(){},removeItem(){}};function n(v){return v===undefined||v===null?null:+v}function vel(){return 50}function passageiro(){return false}function lerLS(a,b){return b}function salvaLS(){}function lg(){}function mapaEscuro(){return 0}function fala(){}
  function get(u,cb){REC(u);cb(null)}\n`;
  const f=new Function('REC','Date',env+code+`;return {ini(r){guardaRota(r,{lat:r.pontos[6][0],lon:r.pontos[6][1]})},passo(p,a){U.dados={kff1006:p[0],kff1005:p[1],kff1239:a};var c=posCarro(),x=proxPasso(c);confereRota(c,x);return x},km:kmRestante}`)(u=>rec.push(u),{now:()=>now});
  f.ini(rota());let cedo=0,fora=0,kmErr=0,i=0;

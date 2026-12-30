@@ -991,7 +991,7 @@ def cop_contexto(h, perfil, ctx):
             f["mes"] = {"gasto_reais": round(mm[0]["gasto"], 2), "litros": round(mm[0].get("litros") or 0, 1), "km": round(mm[0].get("km") or 0)}
     except Exception:
         pass
-    for k in ("destino", "min_restantes", "km_restantes", "chegada", "autonomia_km", "tanque"):
+    for k in ("destino", "parada", "min_restantes", "km_restantes", "chegada", "autonomia_km", "tanque"):
         if isinstance(ctx, dict) and ctx.get(k) not in (None, ""):
             f[k] = ctx[k] if not isinstance(ctx[k], str) else ctx[k][:60]
     return f
@@ -1030,7 +1030,7 @@ def cop_regras(texto, f):
     if re.search(r"falta|cheg|destino|quanto tempo|demora", t):
         if f.get("min_restantes") is None:
             return "Não há rota ativa agora."
-        return f"Faltam uns {f['min_restantes']} minutos e {_br(float(f.get('km_restantes') or 0), 1)} quilômetros" + (f", chegada às {f['chegada']}." if f.get("chegada") else ".")
+        return f"Faltam uns {f['min_restantes']} minutos e {_br(float(f.get('km_restantes') or 0), 1)} quilômetros" + (f", chegada às {f['chegada']}" if f.get("chegada") else "") + (f", contando o caminho pela parada em {f['parada']}." if f.get("parada") else ".")
     if re.search(r"como (esta|ta) o carro|tudo (bem|certo) com o carro|situacao do carro|status do carro", t):
         p = []
         if f.get("motor_c") is not None:
@@ -1056,7 +1056,8 @@ FERRAMENTAS = [
     {"nome": "carro", "desc": "tanque, autonomia, motor, bateria, manutenção, gastos, agenda, quanto falta", "args": "", "risco": "ler", "status": "ativo"},
     {"nome": "volume", "desc": "volume da mídia e da voz, mudo", "args": "", "risco": "reversivel", "status": "em breve (ponte do app)"},
     {"nome": "abastecimento", "desc": "registrar abastecimento por voz", "args": "litros, preço", "risco": "confirmar", "status": "ativo"},
-    {"nome": "parada", "desc": "adicionar parada no caminho (posto, restaurante)", "args": "tipo", "risco": "confirmar", "status": "em breve"},
+    {"nome": "parada", "desc": "adicionar ou tirar uma parada no caminho, ou trocar o destino", "args": "destino, modo=parada/trocar", "risco": "confirmar", "status": "ativo"},
+    {"nome": "outras_rotas", "desc": "mostrar outras rotas até o destino", "args": "", "risco": "ler", "status": "ativo"},
     {"nome": "estacionei", "desc": "onde o carro foi desligado", "args": "", "risco": "ler", "status": "em breve"},
     {"nome": "notas", "desc": "lembretes e notas por voz", "args": "texto, hora", "risco": "reversivel", "status": "ativo"},
     {"nome": "internet", "desc": "pesquisar na internet", "args": "consulta", "risco": "ler", "status": "ativo com a chave do Firecrawl (Ajustes, Conexões)"},
@@ -1089,6 +1090,46 @@ def _acao_destino(dest, f):
         return {"f": "abrir_tela", "tela": TELAS[d]}, ""
     nome = re.sub(r"^(o|a|os|as)\s+", "", dest.strip(" .,!?"), flags=re.I)[:80]
     return {"f": "navegar", "destino": nome, "nome": nome}, f"Levar para {nome}?"
+
+def _com_rota(a, r, f, modo=None):
+    """Com rota em andamento, um destino novo vira parada ou troca: a pessoa escolhe. Sem rota, é só ir."""
+    if not a or a.get("f") != "navegar":
+        return a, r
+    a["confirmar"] = True
+    if modo:
+        a["modo"] = modo
+    atual, nome = f.get("destino"), a.get("nome") or a.get("destino")
+    if not atual or _sem_acento(str(atual)) == _sem_acento(str(nome)):
+        return a, r
+    if modo:
+        return a, (f"Adicionar parada em {nome}, antes de {atual}?" if modo == "parada" else f"Trocar o destino para {nome}?")
+    a["escolha"] = True
+    return a, f"Você está indo para {atual}. {nome} entra como parada ou no lugar do destino?"
+
+def cop_rota(texto, t, f):
+    """Paradas, troca de destino e outras rotas. t: sem acento, do mesmo tamanho do texto quando possível."""
+    if re.fullmatch(r"(como |e |uma |a |quero |adiciona(r)? |adicionar )*parada", t):
+        return "", {"f": "confirmar", "modo": "parada"}
+    if re.fullmatch(r"(quero )?(troca|trocar|troque|muda|mudar)( o)?( destino)?|no lugar( do destino)?|(novo|outro) destino", t):
+        return "", {"f": "confirmar", "modo": "trocar"}
+    if re.search(r"\b(tira|tirar|tire|remove|remover|cancela|cancelar|esquece|pula|pular)( a| essa| minha)? parada\b", t):
+        return ("Tirando a parada." if f.get("parada") else ""), {"f": "tirar_parada"}
+    if re.search(r"\b(outra|outras|nova) rotas?\b|\b(outro|outros) caminhos?\b|\brotas? alternativas?\b|\bcaminhos? alternativos?\b|\b(muda|mudar|troca|trocar) (de |a |o )?(rota|caminho)$", t):
+        return ("Estas são as outras rotas." if f.get("destino") else "Não há rota ativa agora."), ({"f": "outras_rotas"} if f.get("destino") else None)
+    lugar = r"(?: em| no| na| nos| nas| para| pra| pro| ao| a| de| do| da| pelo| pela)* (.+)$"
+    ant = r"(?: antes| no caminho| primeiro)"
+    bruto = texto.strip(" .,!?")
+    for modo, rx in (("trocar", r"^(?:quero )?(?:troca|trocar|troque|muda|mudar|mude|altera|alterar) (?:o |a |de )?(?:destino|rota)" + lugar),
+                     ("parada", r"^(?:quero )?(?:adiciona|adicionar|adicione|coloca|colocar|coloque|faz|fazer|faca|inclui|incluir|bota|poe)(?: uma)? parada" + lugar),
+                     ("parada", r"^(?:quero |vou |preciso )?(?:passa|passar|passe|para|parar|pare)(?:" + ant + r")?(?: em| no| na| nos| nas| pelo| pela) (.+?)" + ant + r"$"),
+                     ("parada", r"^(?:quero |vou |preciso )?(?:passa|passar|passe|para|parar|pare)" + ant + r"(?: em| no| na| nos| nas| pelo| pela) (.+)$")):
+        m = re.search(rx, t)
+        if m:
+            dest = bruto[m.start(1):m.end(1)] if len(bruto) == len(t) else m.group(1)
+            a, r = _acao_destino(re.sub(r"\s+(antes|no caminho|primeiro)$", "", dest, flags=re.I), f)
+            a, r = _com_rota(a, r, f, modo)
+            return r, a
+    return None
 
 def _hm(ts):
     try:
@@ -1212,8 +1253,9 @@ def cop_ferramenta(texto, f):
         return "Lembretes: " + "; ".join(_hm(x["quando"]) + ", " + x["texto"] for x in L[:5]) + ".", {"f": "nada"}
     if re.search(r"\b(adiciona|coloca|faz|inclui)\w* (uma )?parada\b.*\bposto", t):
         return "Mostrei os postos no caminho; toque em um para ir até ele.", {"f": "postos"}
-    if re.search(r"\b(adiciona|coloca|faz|inclui)\w* (uma )?parada\b", t):
-        return "Ainda não junto paradas na rota; por enquanto consigo mostrar os postos no caminho.", None
+    cr = cop_rota(texto, t, f)
+    if cr is not None:
+        return cr
     if re.search(r"\b(que horas|horas agora|que hora)\b", t):
         return "São " + _agora_sp().strftime("%H:%M") + ".", {"f": "nada"}
     if re.search(r"\b(que dia (e )?hoje|data de hoje|hoje e que dia)\b", t):
@@ -1250,9 +1292,7 @@ def cop_ferramenta(texto, f):
         dest = texto.strip(" .,!?")
         # usa o trecho original (com acentos) correspondente ao destino
         dest = dest[len(dest) - len(m.group(1)):] if len(dest) >= len(m.group(1)) else m.group(1)
-        a, r = _acao_destino(dest, f)
-        if a and a.get("f") == "navegar":
-            a["confirmar"] = True
+        a, r = _com_rota(*_acao_destino(dest, f), f)
         return r, a
     return None
 
@@ -2276,7 +2316,7 @@ CENTRO_MAPA = (-23.55, -46.63)
 CMDS_OK = {"midia_alternar": "Tocar ou pausar a música", "midia_proxima": "Próxima música", "midia_anterior": "Música anterior",
            "voz_normal": "Voz do mapa normal", "voz_menos": "Voz do mapa falando menos", "voz_alertas": "Voz do mapa só com alertas",
            "voz_mudo": "Voz do mapa muda", "tema_claro": "Tela clara", "tema_escuro": "Tela escura", "tema_auto": "Tela automática",
-           "cancelar_rota": "Encerrar a rota"}
+           "cancelar_rota": "Encerrar a rota", "tirar_parada": "Tirar a parada", "outras_rotas": "Mostrar outras rotas no carro"}
 
 def janela(tipo, cid, n, seg=3600):
     agora = time.time()
@@ -2379,6 +2419,7 @@ def recebe_agora(q):
     rota = None
     if isinstance(r, dict) and pf not in ("manob", "conv"):
         rota = {"destino": _txt_ag(r.get("destino"), 80) or "Destino",
+                "parada": _txt_ag(r.get("parada"), 80) or None,
                 "km_total": _num_ag(r.get("km_total"), 0, 5000), "km_faltam": _num_ag(r.get("km_faltam"), 0, 5000),
                 "chegada": (lambda c: int(c) if c else None)(_num_ag(r.get("chegada"), time.time() - 3600, time.time() + 3 * 86400))}
     musica = None
@@ -2400,7 +2441,7 @@ def agora_para(cel):
         return {"agora": agora, "lido": lido, "rota": None, "musica": None}
     rota = a["rota"]
     if rota and not pode_local(cel):   # sem a permissão de localização: só o nome do destino sai
-        rota = dict(rota, destino=None)
+        rota = dict(rota, destino=None, parada=None)
     return {"agora": agora, "lido": lido, "rota": rota, "musica": a["musica"]}
 
 def pode_local(cel):
@@ -2422,10 +2463,11 @@ def cop_filtro_celular(resp, acao, cel):
         return ("Preenchi o abastecimento: " + txt + ". Confira e toque em Salvar.") if txt else resp, \
             {"f": "abastecimento", "litros": acao.get("litros"), "preco_litro": acao.get("preco_litro"), "combustivel": acao.get("combustivel")}, None
     if f == "navegar":
+        extra = {"modo": acao["modo"]} if acao.get("modo") in ("parada", "trocar") else {}
         if acao.get("fav") in ("casa", "trab"):
-            return "Quer enviar " + ("Casa" if acao["fav"] == "casa" else "Trabalho") + " para a central?", {"f": "destino", "fav": acao["fav"]}, None
+            return "Quer enviar " + ("Casa" if acao["fav"] == "casa" else "Trabalho") + " para a central?", {"f": "destino", "fav": acao["fav"], **extra}, None
         if acao.get("destino"):
-            return "Quer enviar " + str(acao.get("nome") or acao["destino"])[:80] + " para a central?", {"f": "destino", "texto": str(acao["destino"])[:80]}, None
+            return "Quer enviar " + str(acao.get("nome") or acao["destino"])[:80] + " para a central?", {"f": "destino", "texto": str(acao["destino"])[:80], **extra}, None
         return resp, None, None
     if f == "tocar":
         return re.sub(r" (Quer que eu toque\?|Vou tocar\.)$", " Para tocar, peça ao Bino no carro.", resp) if resp.startswith("É ") else "Para tocar uma música pelo nome, peça ao Bino no carro.", None, None
@@ -2440,8 +2482,8 @@ def cop_filtro_celular(resp, acao, cel):
         cmd = "voz_" + acao["modo"]
     elif f == "tema" and acao.get("modo") in ("claro", "escuro", "auto"):
         cmd = "tema_" + acao["modo"]
-    elif f == "cancelar_rota":
-        cmd = "cancelar_rota"
+    elif f in ("cancelar_rota", "tirar_parada", "outras_rotas"):
+        cmd = f
     if cmd:
         if not cel.get("cmd"):
             return "Este celular não tem permissão para mandar comandos à central. Dá para ligar em Ajustes, no carro.", None, None
@@ -2502,7 +2544,12 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         texto = (texto or "").strip()[:300]
         if not texto:
             return {"ok": False, "erro": "não ouvi nada", "tempos": T}
-        t = time.time(); f = cop_contexto(h, perfil, ctx or {}); T["contexto"] = round(time.time() - t, 2)
+        t = time.time(); f = cop_contexto(h, perfil, ctx or {})
+        fr_ = dict(f)   # só para as regras: a rota vista pelo celular não vai para a IA
+        rt = agora_para(cel)["rota"] if cel else None
+        if rt:
+            fr_.update({"destino": rt["destino"] or "o destino de agora", "parada": rt.get("parada")})
+        T["contexto"] = round(time.time() - t, 2)
         if cel is not None:
             f.pop("agenda", None)   # agenda pelo celular: só com cartão próprio
         t = time.time(); acao = None; fonte = "regra"
@@ -2516,7 +2563,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
             fr = (r0[0].replace(" O lugar fica guardado no homelab.", "") + (" Veja no mapa do app." if pode_local(cel) and "parado desde" in r0[0] else ""),
                   {"f": "abrir_tela", "tela": "inicio"} if pode_local(cel) and "parado desde" in r0[0] else None)
         else:
-            fr = cop_ferramenta(texto, f)
+            fr = cop_ferramenta(texto, fr_)
         if fr is not None:
             resp, acao = fr; fonte = "ferramenta"
         else:
@@ -2532,9 +2579,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
             except Exception:
                 c = None
             if isinstance(c, str):
-                acao, resp = _acao_destino(c, f)
-                if acao and acao.get("f") == "navegar":
-                    acao["confirmar"] = True
+                acao, resp = _com_rota(*_acao_destino(c, f), fr_)
                 fonte = "ferramenta-ia"
             elif c:
                 acao = c; resp = {"cancelar_rota": "Encerrar a rota?", "postos": "Vou procurar postos."}.get(c["f"], "")
@@ -3305,6 +3350,9 @@ class H(BaseHTTPRequestHandler):
                         return J(400, {"erro": "nome vazio"})
                     if not na_area(la, lo):
                         return J(400, {"erro": "fora da área do mapa"})
+                modo = q.get("modo")
+                if modo not in (None, "parada", "trocar"):
+                    return J(400, {"erro": "modo inválido"})
                 if not janela("dest", cid, cfgi("LIM_DEST_H", 6)):
                     return J(429, {"erro": "limite de 6 envios por hora"})
                 agora = int(time.time())
@@ -3314,7 +3362,7 @@ class H(BaseHTTPRequestHandler):
                     if e and e.get("id") == ant.get("id"):
                         e["estado"] = "vencido"
                 eid = "e%d" % int(time.time() * 1000)
-                D["pendente"] = {"id": eid, "cel": cid, "cel_nome": cel.get("nome") or "celular", "nome": nome, "lat": la, "lon": lo, "fav": fav, "t": agora}
+                D["pendente"] = {"id": eid, "cel": cid, "cel_nome": cel.get("nome") or "celular", "nome": nome, "lat": la, "lon": lo, "fav": fav, "modo": modo, "t": agora}
                 env[cid] = {"id": eid, "nome": nome, "t": agora, "estado": "aguardando"}
                 ped[pedido] = eid
                 while len(ped) > 100:
