@@ -236,11 +236,44 @@ def form(csrf, acao, dentro, botao, cls=""):
             "<button" + (" class='" + cls + "'" if cls else "") + ">" + botao + "</button></form>")
 
 
+FILTROS = [("", "Tudo"), ("bino", "Bino"), ("busca", "Busca"), ("rota", "Rota"), ("destino", "Destinos"), ("cop", "Bino na central"), ("nav", "Navegação"), ("erros", "Só erros")]
+
+def le_registro(filtro="", limite=300):
+    """As linhas mais novas do diário (servidor e central), dos dois últimos dias com registro."""
+    ev = []
+    try:
+        dias = sorted(n for n in os.listdir(A.pasta_logs()) if n.endswith(".jsonl"))[-2:]
+    except OSError:
+        return []
+    for nome in dias:
+        with open(os.path.join(A.pasta_logs(), nome), encoding="utf-8") as f:
+            for l in f:
+                try:
+                    x = json.loads(l)
+                except ValueError:
+                    continue
+                if not filtro or (x.get("n") in ("w", "e") if filtro == "erros" else x.get("c") == filtro):
+                    ev.append(x)
+    ev.sort(key=lambda x: x.get("t", 0), reverse=True)
+    return ev[:limite]
+
+def tela_registro(q):
+    e = html.escape
+    f = q.get("c", "")
+    h = ["<h1>Registro</h1><div class='s'><a href='/'>Voltar</a> · mais novo primeiro · guardado por 14 dias</div><div class='s' style='margin:12px 0'>"
+         + " · ".join(("<b>" + nome + "</b>") if k == f else "<a href='/registro?c=" + k + "'>" + nome + "</a>" for k, nome in FILTROS) + "</div><div class='b'>"]
+    for x in le_registro(f):
+        cor = {"e": "#ff453a", "w": "#ff9f0a"}.get(x.get("n"), "#a1a1a6")
+        h.append("<div class='l'><div class='f' style='word-break:break-word'><span style='color:" + cor + "'>"
+                 + time.strftime("%d/%m %H:%M:%S", time.localtime(x.get("t", 0) / 1000)) + " · " + e(str(x.get("c"))) + "</span><div>" + e(str(x.get("m"))) + "</div></div></div>")
+    h.append("</div>")
+    return pagina("Registro do Bino", "".join(h))
+
 def tela_principal(sess, msg=None, erro=None):
     e = html.escape
     cs = sess["csrf"]
     v = valores()
-    h = ["<h1>Servidor do Bino</h1><div class='s'>Só pela Tailscale · sessão de 15 min · <a href='/sair'>Sair</a></div>"]
+    h = ["<h1>Servidor do Bino</h1><div class='s'>Só pela Tailscale · sessão de 15 min · <a href='/registro'>Registro</a> · <a href='/sair'>Sair</a></div>"]
     if msg:
         h.append("<p class='ok'>" + e(msg) + "</p>")
     if erro:
@@ -488,6 +521,10 @@ class Admin(BaseHTTPRequestHandler):
             if ck:
                 SESS.pop(ck.group(1), None)
             return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
+        if u.path == "/registro":
+            if not tem_senha() or not self.sessao():
+                return self.volta()
+            return self.manda(200, tela_registro(dict(parse_qsl(u.query))))
         if u.path != "/":
             return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
         q = dict(parse_qsl(u.query))

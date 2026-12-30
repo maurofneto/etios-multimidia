@@ -166,6 +166,12 @@ class LocalSqliteBusca(Busca):
             return {"itens": [], "pronto": os.path.exists(self.db)}
         numero = next((int(t) for t in reversed(termos) if t.isdigit() and 0 < int(t) < 100000), None)
         palavras = [t for t in termos if not t.isdigit()]
+        dica = []   # o que vem depois do número é bairro ou cidade: não faz parte do nome da rua
+        if numero is not None:
+            i = len(termos) - 1 - termos[::-1].index(str(numero)) if str(numero) in termos else len(termos)
+            antes = [t for t in termos[:i] if not t.isdigit()]
+            if antes:
+                palavras, dica = antes, [t for t in termos[i + 1:] if not t.isdigit()]
         try:
             c = sqlite3.connect(f"file:{self.db}?mode=ro", uri=True, timeout=2)
             try:
@@ -195,10 +201,14 @@ class LocalSqliteBusca(Busca):
             elif tipo == "endereco" and info.startswith(("no meio", "aproximado", "exato")):
                 info = info + " · " + self.regiao(la, lo)
             itens.append({"nome": nome, "tipo": tipo, "info": info, "lat": la, "lon": lo, "km": None if dist is None else round(dist, 1),
-                          "_r": rank + (math.log1p(dist) if dist is not None else 0)})
-        itens.sort(key=lambda i: i["_r"])
+                          "_r": rank + (math.log1p(dist) if dist is not None else 0),
+                          "_d": all(t in sem_acento(f"{nome} {info}") for t in dica)})
+        itens.sort(key=lambda i: (not i["_d"], i["_r"]))
+        if dica and itens and not itens[0]["_d"]:
+            for i in itens:
+                i["info"] = (i["info"] + " · " if i["info"] else "") + "não confirmei “%s”" % " ".join(dica)
         for i in itens:
-            del i["_r"]
+            del i["_r"], i["_d"]
         return {"itens": itens[:12], "pronto": True}
 
     def regiao(self, la, lo):
@@ -212,14 +222,16 @@ class LocalSqliteBusca(Busca):
                     c.close()
             except sqlite3.Error:
                 self.regioes = []
-        melhor, md = "", 1e9
+        melhor, md, cidade, mc = "", 1e9, "", 1e9
         for nome, tipo, rla, rlo in self.regioes:
             d = (rla - la) ** 2 + ((rlo - lo) * 0.92) ** 2
             if tipo in ("place:town", "place:city"):
+                if d < mc:
+                    cidade, mc = nome, d
                 d *= 9  # bairro perto ganha da cidade
             if d < md:
                 melhor, md = nome, d
-        return melhor
+        return f"{melhor}, {cidade}" if cidade and cidade != melhor else melhor
 
     @staticmethod
     def estima_numero(ruas, ends, numero):

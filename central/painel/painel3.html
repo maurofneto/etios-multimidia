@@ -610,7 +610,7 @@ if (typeof module !== 'undefined') module.exports = Car3D;
 var $=function(i){return document.getElementById(i);};
 var BASE=location.pathname.replace(/\/v3\/?$/,'');
 var NOMES={kd:['Velocidade OBD','km/h'],kc:['RPM','rpm'],k5:['Temp. motor','°C'],k2f:['Combustível','%'],k4:['Carga motor','%'],kf:['Temp. admissão','°C'],kb:['Pressão coletor','kPa'],k11:['Acelerador','%'],kff1238:['Tensão','V'],kff1001:['Velocidade GPS','km/h'],kff1006:['Latitude',''],kff1005:['Longitude',''],kff1010:['Altitude GPS','m'],kff1239:['Precisão GPS','m'],kff1203:['Consumo médio','km/l'],kff1271:['Combustível usado','l'],k10:['Fluxo de ar','g/s'],k42:['Tensão','V'],k52:['Etanol no combustível','%'],k6:['Ajuste mistura curto','%'],k7:['Ajuste mistura longo','%'],kff123b:['Inclinação',''],kff125c:['Consumo instantâneo','l/h'],kff126b:['Consumo','l/100km']};
-var VERSAO_PAINEL='etapa 8.77 · 29/12';
+var VERSAO_PAINEL='etapa 8.78 · 30/12';
 var DONO=(function(){try{return JSON.parse(localStorage.getItem('dono')||'null')||'p1';}catch(e){return 'p1';}})();
 var VERDE,AMBAR,VERM,CINZA;function coresTema(){VERDE=TC(TC('#30d158'));AMBAR=TC(TC('#ff9f0a'));VERM=TC(TC('#ff453a'));CINZA=TC(TC('#636366'));}coresTema();
 
@@ -1288,7 +1288,7 @@ $('a-busca').onclick=function(e){e.preventDefault();mapaNav('busca');render();};
  $('m-volta').onclick=function(e){e.preventDefault();mapaNav(null);render();};
  $('m-seguir').onclick=function(e){e.preventDefault();RETOMA_T=0;retomaDestino();};
  $('s-mapa').addEventListener('touchstart',function(){MAPA_NAV_T=Date.now();},true);
- $('a-sair').onclick=function(e){e.preventDefault();NAV=false;PASSOU=false;PROX_DEST=null;salvaProx();limpaDepois();$('postos-p').style.display='none';guardaRota(null);$('m-rota').style.display='none';render();};
+ $('a-sair').onclick=function(e){e.preventDefault();lg('nav','rota encerrada');NAV=false;PASSOU=false;PROX_DEST=null;salvaProx();limpaDepois();$('postos-p').style.display='none';guardaRota(null);$('m-rota').style.display='none';render();};
 }
 ligaGerais();
 function iniciaMapa(){
@@ -1312,11 +1312,11 @@ function iniciaMapa(){
  $('m-iniciar').onclick=function(e){e.preventDefault();if(!ROTA)return;liberaAudio();
   /* rota guardada de outro lugar: refaz a partir de onde o carro está, para o tempo e os km saírem certos */
   var c=posCarro(),P0=ROTA.pontos&&ROTA.pontos[0],para=ROTA.para;
-  function vai(){NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
+  function vai(){lg('nav','iniciou: '+((para&&para.nome)||'rota'));NAV=true;ANUNCIOS={};PASSOU=false;DEST_MIN=1e9;ETA_M=null;kitOffline(ROTA);tab='mapa';PROX_DEST=null;salvaProx();if(ROTA.para)post(BASE+'/v3/destino',ROTA_DEPOIS||ROTA.para,function(){});render();}
   if(c&&P0&&para&&distM(c[0],c[1],P0[0],P0[1])>300){toast('Atualizando a rota a partir de onde você está…');
    get(BASE+'/v3/rota?lat1='+c[0]+'&lon1='+c[1]+'&lat2='+para.lat+'&lon2='+para.lon+'&esc='+(mapaEscuro()?1:0),function(r){if(r&&r.ok)guardaRota(r,para);vai();});}
   else vai();};
- $('m-limpa').onclick=function(e){e.preventDefault();NAV=false;limpaDepois();guardaRota(null);$('m-rota').style.display='none';desenhaMapaTab();};
+ $('m-limpa').onclick=function(e){e.preventDefault();lg('nav','rota apagada');NAV=false;limpaDepois();guardaRota(null);$('m-rota').style.display='none';desenhaMapaTab();};
  $('m-q').oninput=function(){clearTimeout(buscaT);buscaT=setTimeout(busca,500);};
  var c=posCarro();if(c){MT.lat=c[0];MT.lon=c[1];}
  if(ROTA)mostraRota();
@@ -1333,6 +1333,7 @@ function busca(){
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function escolhe(it){
+ lg('nav','escolhido: '+(it.nome||'?')+(it.info?' ('+it.info+')':''));
  if(FAV_PEDIDO&&NAV){var F_=lerLS('favoritos',{});F_[FAV_PEDIDO]={lat:it.lat,lon:it.lon,nome:it.nome};salvaLS('favoritos',F_);toast('Salvo como '+(FAV_PEDIDO==='casa'?'Casa':'Trabalho'));FAV_PEDIDO=null;mapaNav(null);render();return;}
  var fim=destAtivo();
  if(fim&&!FAV_PEDIDO&&!it.direto){
@@ -1561,7 +1562,8 @@ function copConfBotoes(liga,txt,escolha){var w=$('cop-w');if(!liga){w.style.disp
  w.style.display='block';clearTimeout(copConfBotoes._t);copConfBotoes._t=setTimeout(function(){if(COP_PEND&&Date.now()>=COP_PEND.ate){COP_PEND=null;copConfBotoes(false);}},20500);}
 function copExec(a){lg('cop','executando '+a.f+(a.tela?' '+a.tela:'')+(a.cmd?' '+a.cmd:'')+(a.modo?' '+a.modo:''));
  if(a.f==='navegar'){COP_INICIA=Date.now();var F=lerLS('favoritos',{});if(a.fav){if(F[a.fav])abreDestino({d:F[a.fav],modo:a.modo});else{abreDestino({fav:a.fav});fala((a.fav==='casa'?'Casa':'Trabalho')+' ainda não foi salvo. Busque o endereço e salve.',true,'pedido');}return;}
-  var c=posCarro()||[MT.lat,MT.lon];get(BASE+'/v3/busca?q='+encodeURIComponent(a.destino)+'&lat='+c[0]+'&lon='+c[1],function(r){var it=r&&r.itens&&r.itens[0];if(!it){fala('Não achei '+a.destino+'.',true,'pedido');irPara(a.destino);return;}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
+  var c=posCarro()||[MT.lat,MT.lon];get(BASE+'/v3/busca?q='+encodeURIComponent(a.destino)+'&lat='+c[0]+'&lon='+c[1],function(r){var it=r&&r.itens&&r.itens[0];if(!it){lg('nav','Bino: não achei o destino pedido','w');fala('Não achei '+a.destino+'.',true,'pedido');irPara(a.destino);return;}
+   if(/número não mapeado|não confirmei/.test(it.info||'')){COP_INICIA=0;lg('nav','Bino: ponto incerto, espera Iniciar: '+it.nome+' ('+it.info+')','w');fala('Não achei o endereço exato. Confira o ponto antes de tocar em Iniciar.',true,'pedido');}tab='mapa';render();it.modo=a.modo;escolhe(it);});return;}
  if(a.f==='outras_rotas'){outrasRotas();return;}
  if(a.f==='tirar_parada'){tiraParada();return;}
  if(a.f==='cancelar_rota'){if(NAV||ROTA){$('a-sair').onclick({preventDefault:function(){}});toast('Rota encerrada');}else toast('Não há rota ativa');return;}
@@ -2189,7 +2191,7 @@ function desenhaAndando(){
  if(dDest<80&&vel()<5){if(!PARADO_PERTO)PARADO_PERTO=agD;}else PARADO_PERTO=0;
  if(ROTA&&ROTA.para&&(dDest<40||(PARADO_PERTO&&agD-PARADO_PERTO>10000))){NAV=false;guardaRota(null);ROTA_FALHA=false;PASSOU=false;DEST_MIN=1e9;PARADO_PERTO=0;
   if(ROTA_DEPOIS){PROX_DEST=ROTA_DEPOIS;limpaDepois();salvaProx();}else if(PROX_DEST){PROX_DEST=null;salvaProx();}
-  fala(PROX_DEST?'Você chegou à parada. Quando sair, sigo para '+(PROX_DEST.nome||'o destino')+'.':'Você chegou ao seu destino.',true,'alerta');$('a-man').style.background=TC('#30d158');$('a-man').innerHTML='<div style="font-size:26px;font-weight:700">Você chegou</div>';
+  lg('nav',PROX_DEST?'chegou à parada':'chegou ao destino');fala(PROX_DEST?'Você chegou à parada. Quando sair, sigo para '+(PROX_DEST.nome||'o destino')+'.':'Você chegou ao seu destino.',true,'alerta');$('a-man').style.background=TC('#30d158');$('a-man').innerHTML='<div style="font-size:26px;font-weight:700">Você chegou</div>';
   setTimeout(function(){if(PROX_DEST){$('m-rota').style.display='none';tab='mapa';render();return;}tab='viagem';carregaViagens(true);render();},2500);return;}
  /* passou do destino e está se afastando: não manda dar a volta, só avisa */
  if(dDest<DEST_MIN)DEST_MIN=dDest;PASSOU=ROTA&&DEST_MIN<250&&dDest>DEST_MIN+60;

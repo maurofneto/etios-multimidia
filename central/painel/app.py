@@ -17,6 +17,60 @@ NOMES = {  # PIDs mais comuns do Torque
     "kff1203": ("Consumo médio", "km/l"), "kff1271": ("Combustível usado", "l"),
 }
 
+# ---------- diário do servidor: o que aconteceu, num arquivo por dia junto dos registros da central (14 dias). Fica na pasta de dados,
+# então sobrevive à publicação (o registro do Docker some a cada versão). Sem token, sem posição do carro e sem agenda ou email. ----------
+DIARIO_LOCK = threading.Lock()
+
+def pasta_logs():
+    return os.path.join(os.path.dirname(DB), "logs")
+
+def limpa_logs():
+    global LOG_LIMPO
+    if time.time() - LOG_LIMPO > 3600:
+        LOG_LIMPO = time.time()
+        for nome in os.listdir(pasta_logs()):
+            p = os.path.join(pasta_logs(), nome)
+            if nome.endswith(".jsonl") and time.time() - os.path.getmtime(p) > 14 * 86400:
+                os.remove(p)
+
+def diario(c, m, n="i"):
+    """Uma linha do servidor. Nunca derruba quem chamou."""
+    try:
+        m = re.sub(r"https?://\S+", "[url]", str(m).replace(TOKEN, "TOKEN"))[:900]
+        with DIARIO_LOCK:
+            os.makedirs(pasta_logs(), exist_ok=True)
+            arq = os.path.join(pasta_logs(), time.strftime("%Y-%m-%d") + ".jsonl")
+            if os.path.exists(arq) and os.path.getsize(arq) > 40_000_000:
+                return
+            with open(arq, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": int(time.time() * 1000), "c": c[:10], "n": n, "m": m, "v": "", "app": "srv"}, ensure_ascii=False) + "\n")
+            limpa_logs()
+    except Exception:
+        pass
+
+class Espelho:
+    """Copia para o diário tudo que o servidor imprime, inclusive erros com o caminho no código."""
+    def __init__(self, saida, nivel):
+        self.saida, self.nivel, self.resto = saida, nivel, ""
+    def write(self, t):
+        self.saida.write(t)
+        *linhas, self.resto = (self.resto + t).split("\n")
+        for l in linhas:
+            if l.strip():
+                diario("srv", l, self.nivel)
+        return len(t)
+    def flush(self):
+        self.saida.flush()
+
+def rota_sem_segredo(caminho):
+    """Caminho de um pedido, sem o token do começo e sem códigos de convite."""
+    p = [x for x in urlparse(caminho).path.split("/") if x]
+    if not p:
+        return "/"
+    if p[0] in ("parear", "chave", "agenda", "central", "torque", "health"):
+        return "/" + p[0]
+    return "/" + "/".join(x if re.fullmatch(r"[a-z0-9_.-]{1,16}", x) else "*" for x in p[1:])
+
 def db():
     c = sqlite3.connect(DB, timeout=10)
     c.execute("CREATE TABLE IF NOT EXISTS leituras (id INTEGER PRIMARY KEY, recebido REAL, sessao TEXT, dados TEXT)")
@@ -1286,7 +1340,13 @@ def cop_ferramenta(texto, f):
     m = re.search(r"\b(abre|abra|abrir|mostra|mostre|mostrar|coloca|coloque|poe|vai para|vai pra|ir para|volta para|volta pra|tela|aba)( a| o)?( tela| aba)?( de| do| da)? (inicio|mapa|viagens|viagem|carro|midia|musica|ajustes|configuracoes|configuracao)\b", t)
     if m:
         return "", {"f": "abrir_tela", "tela": TELAS[m.group(5)]}
-    m = re.search(r"^(?:por favor |copiloto )?(?:me |nos )?(?:leva|leve|levar|levar-me|leve-me|me leve|me leva|vai|va|vamos|ir|navega|navegar|navegue|tra[cç]a(?:r)? (?:a |uma )?rota|rota|quero ir|preciso ir|bora|partiu|como (?:eu )?chego)(?: me| nos)? (?:para|pra|pro|ate|ao|a|na|no|em|pros|pras) (.+)$", t)
+    corte = re.match(r"^(?:(?:acho|parece) que )?(?:(?:eu )?(?:estou|to|estamos|a gente (?:esta|ta)) [^.!?]*?errad[oa]\b[.,;!]? +)?(?:(?:nao|na verdade|mas|entao|bino)[,.]? +)*", t).end()
+    if corte and len(_sem_acento(texto).strip(" .,!?")) == len(texto.strip(" .,!?")):
+        t, texto = t[corte:], texto.strip(" .,!?")[corte:]
+    if re.fullmatch(r"(?:(?:eu )?(?:tenho (?:que|de)|preciso|quero) ir|me (?:leva|leve|manda|mande)|o (?:destino|endereco)(?: certo)? e)(?: para| pra| pro| ate| ao| a)?", t):
+        return "Para onde? Diga o endereço inteiro.", None
+    m = re.search(r"^(?:por favor |copiloto )?(?:me |nos )?(?:manda|mande|mandar|(?:eu )?tenho (?:que|de) ir|preciso chegar|quero chegar|vou|leva|leve|levar|levar-me|leve-me|me leve|me leva|vai|va|vamos|ir|navega|navegar|navegue|tra[cç]a(?:r)? (?:a |uma )?rota|rota|quero ir|preciso ir|bora|partiu|como (?:eu )?chego)(?: me| nos)? (?:para|pra|pro|ate|ao|a|na|no|em|pros|pras) (.+)$", t) \
+        or re.search(r"^o (?:destino|endereco)(?: certo)? e (.+)$", t)
     if m:
         ini = len(texto) - len(texto.lstrip())
         dest = texto.strip(" .,!?")
@@ -1321,11 +1381,18 @@ def cop_classifica(texto):
         return {"f": "voz_mapa", "modo": j["modo"]}
     return None
 
+# a IA de conversa não executa nada: se a resposta afirma uma ação, ela é trocada antes de chegar à pessoa
+AFIRMA_ACAO = re.compile(r"\brota\b[^.?!]{0,90}\b(sendo |foi )?(calculad|tracad|alterad|definid|iniciad|atualizad)|\b(alterando|mudando|trocando|calculando|tracando|iniciando|definindo|enviando|abrindo|adicionando)\b"
+                         r"|\bvou (te |lhe )?(levar|mudar|alterar|trocar|tracar|calcular|iniciar|enviar|abrir|adicionar|tocar)\b|\b(destino|rota) (foi )?(alterad|mudad|atualizad|definid)"
+                         r"|\b(mudei|alterei|troquei|enviei|tracei|iniciei|adicionei)\b")
+NAO_FIZ = "Não consegui fazer isso, e nada mudou. Para ir a um lugar, diga “me leva para” e o endereço."
+
 def cop_ia(texto, f, timeout=45):
     sistema = ("Você é o Bino, o copiloto do Toyota Etios, falando em português do Brasil, dentro do carro. "
                "Responda em 1 ou 2 frases curtas, faladas, sem listas nem emojis. Use só os fatos abaixo quando falar do carro, rota, agenda ou gastos; "
-               "se o fato não estiver lá, diga que não sabe. Não invente números. Você não muda rota nem manda mensagens. "
-               "Fatos agora: " + json.dumps(f, ensure_ascii=False))
+               "se o fato não estiver lá, diga que não sabe. Não invente números. Você não consegue fazer nada: não muda rota, não abre telas "
+               "nem manda mensagens, e nunca diz que fez, está fazendo ou vai fazer. "
+               "Fatos agora: " + json.dumps({("tanque_em_porcentagem_nao_litros" if k == "tanque" else k): v for k, v in f.items()}, ensure_ascii=False))
     txt = ia_local().chat(sistema, texto[:300], max_tokens=70, temperatura=0.3, timeout=timeout)
     txt = re.sub(r"[*#_`]", "", txt or "").strip()
     return re.sub(r"\s+", " ", txt)[:400]
@@ -1685,6 +1752,21 @@ def _ia_valida(q):
                 or not isinstance(f.get("description", ""), str) or len(f.get("description", "")) > 1000 or not isinstance(f.get("input_schema"), dict):
             return None, None, "ferramenta inválida (só name, description e input_schema)"
     return msgs, fer, None
+
+def resumo_ia(msgs, r):
+    """Pergunta, ferramentas pedidas e resposta. Nunca o que as ferramentas devolveram; com agenda, email ou listas, só os nomes."""
+    try:
+        blocos = lambda c: c if isinstance(c, list) else [{"type": "text", "text": c}]
+        usadas = [b.get("name") for m in msgs for b in blocos(m.get("content")) if isinstance(b, dict) and b.get("type") == "tool_use"]
+        pedidas = [b.get("name") for b in r.get("content") or [] if b.get("type") == "tool_use"]
+        pergunta = next((b.get("text", "") for m in reversed(msgs) if m.get("role") == "user" for b in blocos(m.get("content")) if isinstance(b, dict) and b.get("type") == "text"), "")
+        pergunta = pergunta.split("\n\n", 1)[-1][:300]
+        resposta = "".join(b.get("text", "") for b in r.get("content") or [] if b.get("type") == "text")[:400]
+        if any(re.search(r"agenda|email|lista|lembr|compromisso|mcp|servico", str(n)) for n in usadas + pedidas) or PESSOAL.search(_sem_acento(pergunta.lower())):
+            pergunta = resposta = "[assunto pessoal]"
+        return "%r → %r ferramentas=%s fim=%s" % (pergunta, resposta, ",".join(map(str, pedidas)) or "-", r.get("stop_reason"))
+    except Exception as e:
+        return "sem resumo (%s)" % type(e).__name__
 
 def _ia_pergunta_nova(msgs):
     """Pergunta nova = a última mensagem do usuário é texto (não é resultado de ferramenta)."""
@@ -2538,6 +2620,7 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
             try:
                 texto = cop_stt(audio, ctype)
             except Exception as e:
+                diario("bino", "não entendeu o áudio: %s %s" % (type(e).__name__, str(e)[:120]), "e")
                 return {"ok": False, "erro": "não consegui entender o áudio (" + type(e).__name__ + ")", "tempos": {"stt": round(time.time() - t, 2)}}
             T["stt"] = round(time.time() - t, 2)
             COP_AQUECIDO["t"] = time.time()
@@ -2576,8 +2659,9 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         if resp is None and re.match(r"^(por favor |copiloto )?(me |nos )?(leva|leve|abre|abra|muda|mude|coloca|coloque|toca|toque|procura|procure|pausa|pule|mostra|mostre|vai|va|quero ir|preciso ir|deixa|desliga|liga|volta|encerra|cancela)\b", _sem_acento(texto)):
             try:
                 c = cop_classifica(texto)
-            except Exception:
+            except Exception as e:
                 c = None
+                diario("bino", "classificação falhou: %s %s" % (type(e).__name__, str(e)[:120]), "e")
             if isinstance(c, str):
                 acao, resp = _com_rota(*_acao_destino(c, f), fr_)
                 fonte = "ferramenta-ia"
@@ -2592,6 +2676,10 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
                 resp = cop_ia(texto, f)
             except Exception as e:
                 resp = ""; fonte = "falhou:" + type(e).__name__
+                diario("bino", "IA local falhou: %s %s" % (type(e).__name__, str(e)[:120]), "e")
+            if resp and AFIRMA_ACAO.search(_sem_acento(resp.lower())):
+                diario("bino", "resposta barrada, dizia ter feito uma ação: " + resp, "w")
+                resp, fonte = NAO_FIZ, "barrada"
             if not resp:
                 resp = "Não consegui responder agora."
         T["resposta"] = round(time.time() - t, 2)
@@ -2614,8 +2702,13 @@ def cop_pergunta(h, perfil, texto=None, audio=None, ctype="", ctx=None, com_voz=
         print(f"copiloto: fonte={fonte} tempos={T} mem={mem}", flush=True)
         if acao:
             print("copiloto: acao=" + str(acao.get("f")), flush=True)
+        pessoal = PESSOAL.search(tq) or re.search(r"\b(agenda|compromisso|reuniao|evento|e-?mail|lembr)", tq)
+        diario("bino", "%s (perfil %s): %s → %s [fonte=%s acao=%s %.1f s]" % (
+            "celular " + str(cel.get("nome") or cel.get("id")) if cel is not None else "central", perfil,
+            "[assunto pessoal]" if pessoal else repr(texto), "[assunto pessoal]" if pessoal else repr(resp),
+            fonte, json.dumps(acao, ensure_ascii=False) if acao and not pessoal else (acao or {}).get("f"), T["total"]), "w" if fonte == "barrada" or fonte.startswith("falhou") else "i")
         if cel is not None:
-            fo = "ferramenta" if fonte.startswith("ferramenta") else "ia" if fonte.startswith("falhou") else fonte
+            fo = "ferramenta" if fonte.startswith("ferramenta") else "ia" if fonte.startswith("falhou") or fonte == "barrada" else fonte
             return {"ok": True, "texto": texto, "resposta": resp, "fonte": fo, "acao": acao, "site": site, "audio": None}
         return {"ok": True, "texto": texto, "resposta": resp, "fonte": fonte, "tempos": T, "mem": mem, "audio": b64, "acao": acao}
     finally:
@@ -2792,6 +2885,13 @@ def _vnum(v):
     m = re.match(r"(\d+)\.(\d+)", v or "")
     return int(m.group(1)) * 1000 + int(m.group(2)) if m else 0
 
+def versao_painel():
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "painel3.html"), encoding="utf-8") as f:
+            return "painel " + re.search(r"VERSAO_PAINEL='(?:etapa )?([\d.]+)", f.read()).group(1)
+    except Exception:
+        return "painel ?"
+
 def ultima_publicacao():
     """Resultado da última publicação automática, gravado pelo publicar.sh do servidor na pasta de dados."""
     try:
@@ -2856,7 +2956,15 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a):  # não loga o token
         pass
 
+    def parse_request(self):
+        self._t0 = time.time()
+        return super().parse_request()
+
     def send(self, code, body, ctype="text/plain; charset=utf-8"):
+        ms = (time.time() - getattr(self, "_t0", time.time())) * 1000
+        if code >= 400 or ms > 3000:
+            erro = re.search(r'"erro": ?"([^"]{0,120})', body) if isinstance(body, str) else None
+            diario("http", "%s %s → %d em %d ms %s" % (self.command, rota_sem_segredo(self.path), code, ms, erro.group(1) if erro else ""), "e" if code >= 500 else "w")
         if getattr(self, "_sem_pos", False) and ctype == "application/json":
             try:
                 body = json.dumps(sem_posicao(json.loads(body)), ensure_ascii=False)
@@ -3282,6 +3390,7 @@ class H(BaseHTTPRequestHandler):
                 _IA_USO["tokens"] += r["entrada"] + r["saida"]
                 resta = max(0, cfgi("IA_PERGUNTAS_DIA", 100) - _IA_USO["perg"].get(cid, 0))
                 _ia_grava()
+            diario("bino", "IA do celular %s: %s" % (cel.get("nome") or cid, resumo_ia(msgs, r)))
             print("bino-ia: rodada %s, %d+%d tokens (hoje %d)" % (r["stop_reason"], r["entrada"], r["saida"], _IA_USO["tokens"]), flush=True)
             return J(200, {"ok": True, "stop_reason": r["stop_reason"], "content": r["content"], "restantes_hoje": resta})
         if partes[1:] == ["v3", "bino", "pergunta"]:
@@ -3368,7 +3477,7 @@ class H(BaseHTTPRequestHandler):
                 while len(ped) > 100:
                     ped.pop(next(iter(ped)))
                 grava_dest(D)
-            print("destino: pedido de um celular", flush=True)
+            diario("destino", "%s enviou %r modo=%s" % (cel.get("nome") or cid, env[cid]["nome"], modo))
             return J(200, envio_publico(env[cid]))
         if partes[1:] == ["v3", "comandos"]:
             if not cel.get("cmd"):
@@ -3615,6 +3724,7 @@ class H(BaseHTTPRequestHandler):
                             e = D.setdefault("envios", {}).get(p["cel"])
                             if e and e.get("id") == p["id"]:
                                 e["estado"] = est
+                            diario("destino", "central: %r %s" % (p.get("nome"), est))
                             if est != "mostrado":
                                 D["pendente"] = None
                             grava_dest(D)
@@ -3622,6 +3732,7 @@ class H(BaseHTTPRequestHandler):
                     c = CMDS.get(str(q.get("id")))
                     if c and c["estado"] == "aguardando":
                         c["estado"] = est
+                        diario("destino", "central: comando %s %s" % (c.get("cmd"), est))
                 return self.send(200, json.dumps({"ok": True}), "application/json")
             return self.send(404, "não encontrado")
         if partes[2:] == ["lembretes", "feito"] and partes[1] == "v3" and ok_token(partes[0]):
@@ -3888,17 +3999,23 @@ class H(BaseHTTPRequestHandler):
     def busca(self, texto, lat=None, lon=None):
         """Busca de endereço/lugar pela porta de busca (BUSCA=local: índice do OSM no homelab)."""
         marca_uso("busca")
-        return BUSCADOR.busca(texto, lat, lon)
+        r = BUSCADOR.busca(texto, lat, lon)
+        diario("busca", "%r → %d: %s" % (texto[:80], len(r.get("itens") or []), "; ".join("%s (%s)" % (i.get("nome"), i.get("info")) for i in (r.get("itens") or [])[:3])))
+        return r
 
     def rota(self, lat1, lon1, lat2, lon2, leve=False, rumo=None):
         """Rota de carro pela porta de roteamento (ROTEAMENTO=osrm: OSRM do homelab, sem trânsito).
         leve=True: consulta de fundo (tempo até Casa/Trabalho) que não conta como uso dos mapas."""
         if not leve:
             marca_uso("rota")
+        t = time.time()
         try:
-            return ROTEADOR.rota(lat1, lon1, lat2, lon2, rumo)
+            r = ROTEADOR.rota(lat1, lon1, lat2, lon2, rumo)
         except P.Desligado:
-            return {"ok": False, "erro": "roteamento desligado"}
+            r = {"ok": False, "erro": "roteamento desligado"}
+        if not leve:
+            diario("rota", "calculada: ok=%s km=%s min=%s erro=%s %d ms" % (r.get("ok"), r.get("km"), r.get("min"), r.get("erro"), (time.time() - t) * 1000), "i" if r.get("ok") else "e")
+        return r
 
     def postos(self, lat, lon, raio=4000):
         """Postos de combustível do índice de busca (OSM) perto de um ponto."""
@@ -3983,13 +4100,7 @@ class H(BaseHTTPRequestHandler):
             if linhas:
                 with open(arq, "a", encoding="utf-8") as f:
                     f.write("\n".join(linhas) + "\n")
-            global LOG_LIMPO
-            if time.time() - LOG_LIMPO > 3600:
-                LOG_LIMPO = time.time()
-                for nome in os.listdir(pasta):
-                    p = os.path.join(pasta, nome)
-                    if nome.endswith(".jsonl") and time.time() - os.path.getmtime(p) > 14 * 86400:
-                        os.remove(p)
+            limpa_logs()
         except Exception as e:
             print("log: falhou " + type(e).__name__, flush=True)
             return self.send(500, json.dumps({"ok": False}), "application/json")
@@ -4213,6 +4324,8 @@ h1{{font-size:20px;margin:0 0 8px}} .m{{color:#999;margin:0 0 12px}}
 </style></head><body><h1>Etios 2018</h1>{corpo}</body></html>"""
 
 if __name__ == "__main__":
+    sys.stdout, sys.stderr = Espelho(sys.stdout, "i"), Espelho(sys.stderr, "e")
+    diario("srv", "servidor no ar · %s · app %s" % (versao_painel(), notas_versoes().get("publicada")))
     db().close()
     if os.environ.get("CONFIG_PORTA", "8091") != "0":
         # página de configuração do servidor: o compose publica esta porta só no IP da Tailscale (nunca pelo túnel)

@@ -276,3 +276,7 @@ O painel envia o andamento ao servidor de tempos em tempos (a cada 15 s com rota
 ## Compromisso no Início
 
 Km e minutos são calculados no próprio iPhone pelo Mapas da Apple. A partida é a posição do carro, se o celular puder vê-la; senão, a do iPhone, com a permissão do sistema. Sem local ou sem resultado, o cartão mostra só título e hora. "Ir" abre Enviar destino preenchido, e nada muda no carro sem o toque de confirmação.
+
+## Registro do servidor (diagnóstico)
+
+O servidor guarda por 14 dias, na pasta de dados, o que aconteceu: pergunta e resposta do Bino (com o nome do celular e o perfil), busca de endereço, rota calculada (km e minutos), destino enviado e a resposta da central, comandos, erros e pedidos lentos. Só o administrador do servidor vê, na página de configuração (rede de casa, com senha). Não entram: tokens, códigos, posição do carro, o conteúdo de `/v3/agora`, resultados das ferramentas do iPhone e o texto de perguntas sobre agenda, email, lembretes ou assuntos pessoais.
