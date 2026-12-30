@@ -3,7 +3,7 @@
 O app da central se chamava Etios até a 0.19; a partir da 0.20 se chama Bino. O carro continua sendo um Toyota Etios 2018.
 
 ## 0.29
-- Só registro, o som não muda: ao falar, ao conferir o som e no "Reiniciar áudio" o app anota o volume máximo da central, qual app de música está tocando e o estado dele. Cada fala da navegação também é anotada, do pedido ao fim.
+- Só registro, o som não muda: ao falar, ao conferir o som e no "Reiniciar áudio" o app anota o volume máximo da central, qual app de música está tocando e o estado dele. Cada fala da navegação também é anotada, do pedido ao fim. Guarda ainda mudanças de foco, saída de áudio, tempos da voz e falas que o painel decidiu não dizer. Nunca o texto da fala nem o nome da música.
 
 ## 0.28
 - Corrige a música que ficava sem volume depois do microfone: a central zera a música enquanto grava, e agora o app lê o volume antes e o repõe ao fechar o microfone.

@@ -2300,8 +2300,8 @@ function tocaWeb(t,src){
  var falhou=function(){if(a._falhou)return;a._falhou=1;solta();AUD=null;vozAlt(t,'canal da música também falhou');};a._falhou=0;a.onerror=falhou;
  a.src=src||urlFala(t);var pr=a.play();if(pr&&pr.catch)pr.catch(falhou);}
 function fala(t,sempre,tipo){
- if(!vozDeixa(tipo||'info')||vozVol()<=0||(vel()<5&&!sempre))return;
- var m=vozLocal();
+ if(!vozDeixa(tipo||'info')||vozVol()<=0||(vel()<5&&!sempre)){lg('voz','fala calada: tipo '+(tipo||'info')+', modo '+vozModo()+', volume '+vozVol()+(vel()<5&&!sempre?', parado':''));return;}
+ var m=vozLocal();lg('voz','fala: tipo '+(tipo||'info')+', via '+(m||'homelab')+', '+String(t).length+' letras, vel '+Math.round(vel())+(NAV?', navegando':''));
  if(m==='app'){try{EtiosApp.fala(t,vozVol());}catch(e){}return;}
  if(m==='nav'){try{var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.volume=vozVol();window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}catch(e){}return;}
  try{tocaFala(t);}catch(e){}

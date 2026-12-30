@@ -28,7 +28,7 @@ jobs:
           xcodebuild -version
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl list devices available | grep "$id"
-          xcodebuild test -project apple/Bino.xcodeproj -scheme Bino -destination "id=$id" CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee /tmp/xcodebuild.log
+          xcodebuild test -project apple/Bino.xcodeproj -scheme Bino -destination "id=$id" -quiet 2>&1 | tee /tmp/xcodebuild.log
       - name: Erros
         if: failure()
         run: grep -E "error:|failed" /tmp/xcodebuild.log | sort -u | head -60 || true
