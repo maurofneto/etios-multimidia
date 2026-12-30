@@ -466,8 +466,9 @@ public class PainelActivity extends Activity {
     private final Runnable confereSom = new Runnable() { public void run() {
         if (focoTem || grav != null || vozMp != null || (voz != null && voz.isSpeaking())) return;
         try {
-            am().abandonAudioFocus(focoL);
-            int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC), alvo = volMus.aoConferir(v);
+            boolean soAnota = conferidas >= 2;   // a terceira passada, aos 15 s, só registra
+            if (!soAnota) am().abandonAudioFocus(focoL);
+            int v = am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC), alvo = soAnota ? -1 : volMus.aoConferir(v);
             if (alvo >= 0) am().setStreamVolume(android.media.AudioManager.STREAM_MUSIC, alvo, 0);
             aud("conferi o som: vol=" + v + (am().isMusicActive() ? " tocando" : " parada") + " " + comoEsta() + (alvo >= 0 ? ", voltei para " + alvo : ""));
             if (++conferidas < 3) h.postDelayed(this, conferidas == 1 ? 3500 : 10000);
