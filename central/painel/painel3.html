@@ -2311,7 +2311,9 @@ function frases(p){var acao=textoPasso(p.p),rua=p.rua?' na '+p.rua:'';
  if(p.p.tipo==='arrive')return ['Em 300 metros, você chega ao destino.',null];
  if(acao==='siga em frente'||acao==='continue')return [null,null];
  return ['Em 300 metros, '+acao+rua+'.',acao.charAt(0).toUpperCase()+acao.slice(1)+' agora.'];}
+var ANUN_LOG=0;
 function anuncia(p){
+ if(NAV&&p&&Date.now()-ANUN_LOG>60000){ANUN_LOG=Date.now();lg('voz','próxima manobra em '+Math.round(p.m)+' m'+(p.fora?', fora da rota':'')+(RECALC?', recalculando':''));}
  if(!NAV||!p||p.fora||RECALC||PASSOU)return;
  var k=p.idx,f=frases(p);
  var lv_=/levemente|mantenha|continue|siga/.test(textoPasso(p.p)),t0_=p.p.tipo==='arrive'?'man':'pre',t1_=p.p.tipo==='arrive'?'alerta':lv_?'leve':'man';

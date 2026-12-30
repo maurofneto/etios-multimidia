@@ -346,6 +346,7 @@ public class PainelActivity extends Activity {
     protected void onResume() {
         super.onResume();
         aud("app na frente " + comoEsta());
+        h.removeCallbacks(observaSom); h.post(observaSom);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         h.post(vigia);
         Bolha.esconde(this);
@@ -450,6 +451,13 @@ public class PainelActivity extends Activity {
                     + " falante=" + (a.isSpeakerphoneOn() ? 1 : 0) + " " + quemToca() + "]";
         } catch (Exception e) { return "[sem estado: " + e.getClass().getSimpleName() + "]"; }
     }
+    /** 0.29: a cada 2 s anota o que mudou (volume, música ativa, player), inclusive um pausar e tocar feito à mão. */
+    private String vigiado = "";
+    private final Runnable observaSom = new Runnable() { public void run() {
+        String agora = comoEsta();
+        if (!agora.equals(vigiado)) { aud("som mudou " + agora); vigiado = agora; }
+        h.postDelayed(this, 2000);
+    } };
     private volatile boolean focoTem = false;
     private volatile long focoDesde = 0, gravDesde = 0;
     private final VolumeMusica volMus = new VolumeMusica();
@@ -478,7 +486,7 @@ public class PainelActivity extends Activity {
     }
     String audioDiagJson() {
         org.json.JSONArray a = new org.json.JSONArray();
-        synchronized (audLog) { for (String s : audLog) { String[] x = s.split("\\|", 2); try { a.put(new org.json.JSONObject().put("t", Long.parseLong(x[0]) / 1000).put("e", x[1])); } catch (Exception ignorado) { } } }
+        synchronized (audLog) { for (String s : audLog) { String[] x = s.split("\\|", 2); try { a.put(new org.json.JSONObject().put("t", Long.parseLong(x[0]) / 1000.0).put("e", x[1])); } catch (Exception ignorado) { } } }
         try {
             return new org.json.JSONObject().put("foco", focoTem).put("voz", vozMp != null).put("mic", grav != null)
                     .put("musica", am().getStreamVolume(android.media.AudioManager.STREAM_MUSIC)).put("musicaMax", am().getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC))
@@ -652,6 +660,7 @@ public class PainelActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        h.removeCallbacks(observaSom);
         if (voz != null) voz.shutdown();
         super.onDestroy();
     }
