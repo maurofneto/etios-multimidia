@@ -8,6 +8,29 @@ os.environ["RESEND_API_KEY"] = "chave-de-teste"
 os.environ["ADMIN_EMAIL"] = "dono@exemplo.com"
 import app, configuracao as C
 
+# envio pelo serviço de mensagens: manda só o apelido, e só "enviada" conta como sucesso
+import http.server, json, threading
+recebidos, estado = [], ["enviada"]
+class Servico(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        recebidos.append((self.path, self.headers["Authorization"], json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+        self.send_response(200 if estado[0] == "enviada" else 202); self.end_headers()
+        self.wfile.write(json.dumps({"status": estado[0]}).encode())
+    def log_message(self, *a): pass
+sv = http.server.HTTPServer(("127.0.0.1", 0), Servico)
+threading.Thread(target=sv.serve_forever, daemon=True).start()
+os.environ.update(MENSAGEIRO_URL="http://127.0.0.1:%d/" % sv.server_address[1], MENSAGEIRO_CHAVE="chave-do-servico")
+assert C.por_email() and C.manda_email("123456")
+cam, aut, corpo = recebidos[0]
+assert cam == "/v1/mensagens" and aut == "Bearer chave-do-servico" and "123456" in corpo["texto"]
+assert (corpo["canal"], corpo["para"]) == ("email", "@dono") and "dono@exemplo.com" not in json.dumps(corpo)
+estado[0] = "pendente"
+assert not C.manda_email("123456")
+sv.shutdown(); sv.server_close()
+assert not C.manda_email("123456")          # serviço fora do ar não derruba a página
+del os.environ["MENSAGEIRO_URL"], os.environ["MENSAGEIRO_CHAVE"]
+assert C.por_email()                        # sem o serviço, segue o Resend direto
+
 caixa, falha = [], []
 C.manda_email = lambda c: (caixa.append(c), not falha)[1]
 srv = C.iniciar(app, 0)

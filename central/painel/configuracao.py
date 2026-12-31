@@ -5,7 +5,7 @@ então esta página nunca aparece pelo domínio. Mesmo assim ela exige senha de 
   - primeiro acesso: código de uso único (10 min) gravado em /data/admin-codigo.txt (600), lido no servidor com
     `docker exec carro-receptor cat /data/admin-codigo.txt`. Com ele o dono define a própria senha (nada passa pelo chat);
   - senha guardada só como hash scrypt em admin.json (600); 5 erros bloqueiam por 15 min;
-  - com RESEND_API_KEY e ADMIN_EMAIL no .env, entra-se por código enviado ao email (10 min, uso único, 5 erros, preso
+  - com MENSAGEIRO_URL e MENSAGEIRO_CHAVE (ou RESEND_API_KEY e ADMIN_EMAIL) no .env, entra-se por código enviado ao email (10 min, uso único, 5 erros, preso
     ao navegador que pediu) e a sessão dura 7 dias, guardada em sessoes.json só pelo resumo do cookie; se o email
     falhar, o código fica em /data/admin-codigo.txt;
   - sem isso, senha e sessão de 15 min em memória, cookie HttpOnly + SameSite=Strict, CSRF em todo POST.
@@ -179,9 +179,13 @@ def gasta_codigo(c):
     return ok
 
 
+def por_mensageiro():
+    return bool(os.environ.get("MENSAGEIRO_URL") and os.environ.get("MENSAGEIRO_CHAVE"))
+
+
 def por_email():
-    """Com a chave de envio e o email no .env do servidor, entrar é por código no email; sem eles, por senha como antes."""
-    return bool(os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"))
+    """Com o serviço de mensagens (ou a chave do Resend e o email) no .env, entrar é por código no email; senão, por senha."""
+    return por_mensageiro() or bool(os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"))
 
 
 ENVIOS = []                    # quando saiu cada email (no máximo MAX_ENVIOS por hora)
@@ -190,15 +194,22 @@ PEDIDO = {"c": None, "nav": None, "exp": 0, "erros": 0}
 
 
 def manda_email(codigo):
-    """True se o Resend aceitou. O erro nunca carrega a chave nem o código."""
-    corpo = json.dumps({"from": os.environ.get("EMAIL_REMETENTE") or "Bino <onboarding@resend.dev>",
-                        "to": [os.environ["ADMIN_EMAIL"]], "subject": "Código do servidor do Bino",
-                        "text": "Seu código é " + codigo + ". Vale 10 minutos, uma vez. Se não foi você, ignore."}).encode()
-    req = urllib.request.Request("https://api.resend.com/emails", data=corpo, headers={
-        "Authorization": "Bearer " + os.environ["RESEND_API_KEY"].strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
+    """True se o email foi aceito para envio. O erro nunca carrega a chave nem o código."""
+    assunto = "Código do servidor do Bino"
+    texto = "Seu código é " + codigo + ". Vale 10 minutos, uma vez. Se não foi você, ignore."
+    if por_mensageiro():        # o serviço conhece o email do dono; aqui só vai o apelido
+        url = os.environ["MENSAGEIRO_URL"].strip().rstrip("/") + "/v1/mensagens"
+        chave = os.environ["MENSAGEIRO_CHAVE"]
+        corpo = {"canal": "email", "para": "@dono", "assunto": assunto, "texto": texto, "validadeMinutos": 10, "aguardar": True}
+    else:
+        url, chave = "https://api.resend.com/emails", os.environ["RESEND_API_KEY"]
+        corpo = {"from": os.environ.get("EMAIL_REMETENTE") or "Bino <onboarding@resend.dev>",
+                 "to": [os.environ["ADMIN_EMAIL"]], "subject": assunto, "text": texto}
+    req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers={
+        "Authorization": "Bearer " + chave.strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return 200 <= r.status < 300
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r).get("status") == "enviada" if por_mensageiro() else 200 <= r.status < 300
     except Exception as e:      # o motivo ajuda no diagnóstico; só o tipo e o status, sem cabeçalhos
         print("email do código falhou:", type(e).__name__, getattr(e, "code", ""), flush=True)
         return False
