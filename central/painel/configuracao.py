@@ -161,6 +161,8 @@ def senha_temporaria(usuario):
     """Cria (ou refaz) o login com uma senha temporária, que precisa ser trocada no primeiro acesso. Rodar no servidor:
     docker exec carro-receptor python3 -c "import configuracao as C; print(C.senha_temporaria('nome'))" """
     global DADOS
+    if not por_email():
+        raise RuntimeError("o login com senha temporária exige RESEND_API_KEY e ADMIN_EMAIL no .env")
     if DADOS == "." and os.environ.get("CARRO_DB"):
         DADOS = os.path.dirname(os.environ["CARRO_DB"]) or "."
     senha = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
@@ -781,7 +783,7 @@ class Admin(BaseHTTPRequestHandler):
         if not hmac.compare_digest(f.get("csrf") or "", s["csrf"]):
             return self.manda(403, pagina("Recusado", "<p>Formulário vencido. <a href='/'>Recarregue</a>.</p>"))
         ip = self.ip()
-        if le_admin().get("trocar"):
+        if por_email() and le_admin().get("trocar"):
             # com senha temporária, a única coisa liberada é trocar
             if acao != "trocar":
                 return self.volta()
@@ -859,7 +861,6 @@ class Admin(BaseHTTPRequestHandler):
             if bloqueado():
                 return self.volta(erro="muitas tentativas, espere 15 minutos")
             if not confere_senha(f.get("atual") or ""):
-                falhou()
                 falhou()
                 return self.volta(erro="senha atual errada")
             if len(f.get("nova") or "") < 10:
