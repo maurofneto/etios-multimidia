@@ -165,13 +165,16 @@ def senha_temporaria(usuario):
         DADOS = os.path.dirname(os.environ["CARRO_DB"]) or "."
     senha = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
     define_usuario(usuario, senha)
-    grava_600("admin.json", {**le_admin(), "trocar": True})
+    grava_600("admin.json", {**le_admin(), "trocar": True, "vence": int(time.time()) + 86400, "g": secrets.token_hex(8)})
     return senha
 
 
 def confere_login(usuario, senha):
     senha_ok = confere_senha(senha)      # sempre calculada: o tempo não diz se o usuário existe
-    return hmac.compare_digest(usuario.strip().lower().encode(), (le_admin().get("usuario") or "").encode()) and senha_ok
+    d = le_admin()
+    if d.get("trocar") and time.time() > d.get("vence", 0):
+        return False
+    return hmac.compare_digest(usuario.strip().lower().encode(), (d.get("usuario") or "").encode()) and senha_ok
 
 
 def le_admin():
@@ -527,8 +530,8 @@ def tela_email(erro=None, digitar=False):
                   "<form method='post' action='/codigo'" + ESTILO_FORM + "><input name='codigo' inputmode='numeric' autocomplete='one-time-code' placeholder='6 números' autofocus>"
                   "<button>Confirmar</button></form><p><a href='/sair'>Começar de novo</a></p>")
     elif tem_usuario():
-        corpo += ("<p class='s'>Entre com usuário e senha. Depois chega um código no email.</p>"
-                  "<form method='post' action='/entrar'" + ESTILO_FORM + "><input name='usuario' autocomplete='username' autocapitalize='none' placeholder='usuário'>"
+        corpo += ("<p class='s'>Entre com email e senha. Depois chega um código no email.</p>"
+                  "<form method='post' action='/entrar'" + ESTILO_FORM + "><input name='usuario' type='email' autocomplete='username' autocapitalize='off' placeholder='seu email'>"
                   "<input name='senha' type='password' autocomplete='current-password' placeholder='senha'><button>Entrar</button></form>")
     else:
         corpo += "<p class='s'>Nenhum usuário criado ainda.</p>"
@@ -664,7 +667,7 @@ class Admin(BaseHTTPRequestHandler):
         if not m:
             return None
         s = SESS.get(chave_sessao(m.group(1)))
-        if not s or s["exp"] < time.time():
+        if not s or s["exp"] < time.time() or s.get("g") != le_admin().get("g"):
             SESS.pop(chave_sessao(m.group(1)), None)
             return None
         if not por_email():
@@ -675,7 +678,7 @@ class Admin(BaseHTTPRequestHandler):
         for k in [k for k, v in SESS.items() if v["exp"] < time.time()]:
             SESS.pop(k, None)
         sid = secrets.token_urlsafe(32)
-        SESS[chave_sessao(sid)] = {"exp": time.time() + duracao(), "v": 2, "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
+        SESS[chave_sessao(sid)] = {"exp": time.time() + duracao(), "v": 2, "g": le_admin().get("g"), "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
         grava_sessoes()
         return [("Set-Cookie", "bino_adm=" + sid + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + str(duracao()))]
 
@@ -689,7 +692,7 @@ class Admin(BaseHTTPRequestHandler):
             return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"),
                                      ("Set-Cookie", "bino_pedido=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
         if u.path == "/registro":
-            if not (tem_usuario() and not le_admin().get("trocar") if por_email() else tem_senha()) or not self.sessao():
+            if not (tem_usuario() if por_email() else tem_senha()) or not self.sessao() or le_admin().get("trocar"):
                 return self.volta()
             return self.manda(200, tela_registro(dict(parse_qsl(u.query))))
         if u.path != "/":
@@ -778,7 +781,7 @@ class Admin(BaseHTTPRequestHandler):
         if not hmac.compare_digest(f.get("csrf") or "", s["csrf"]):
             return self.manda(403, pagina("Recusado", "<p>Formulário vencido. <a href='/'>Recarregue</a>.</p>"))
         ip = self.ip()
-        if por_email() and le_admin().get("trocar"):
+        if le_admin().get("trocar"):
             # com senha temporária, a única coisa liberada é trocar
             if acao != "trocar":
                 return self.volta()
@@ -853,7 +856,10 @@ class Admin(BaseHTTPRequestHandler):
             audita(ip, "desfeito: " + o)
             return self.volta("Desfeito: " + o)
         if acao == "senha":
+            if bloqueado():
+                return self.volta(erro="muitas tentativas, espere 15 minutos")
             if not confere_senha(f.get("atual") or ""):
+                falhou()
                 falhou()
                 return self.volta(erro="senha atual errada")
             if len(f.get("nova") or "") < 10:
@@ -862,6 +868,7 @@ class Admin(BaseHTTPRequestHandler):
             for k in list(SESS):
                 if SESS[k] is not s:
                     SESS.pop(k, None)
+            grava_sessoes()
             audita(ip, "senha de admin trocada")
             return self.volta("Senha trocada")
         return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))

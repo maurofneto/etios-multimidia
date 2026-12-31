@@ -50,12 +50,31 @@ assert "errados" in entra(temp)[1]
 
 def envia():
     return entra("senha-de-teste-1")
+
+def loga(senha):
+    _, _, p = entra(senha)
+    return pede("/codigo", {"codigo": caixa[-1]}, p)[2]
+# trocar a senha derruba o outro aparelho, mesmo depois de publicar
+outro = loga("senha-de-teste-1")
+csrf = C.SESS[C.chave_sessao(ck.split("=")[1])]["csrf"]
+assert pede("/senha", {"csrf": csrf, "atual": "senha-de-teste-1", "nova": "senha-de-teste-2", "nova2": "senha-de-teste-2"}, ck)[0] == 303
+C.SESS.clear(); C.le_sessoes()
+assert pede("/registro", cookie=outro)[0] == 303 and pede("/registro", cookie=ck)[0] == 200
+# refazer a temporária derruba todas as sessões, e ela vence em 24 h
+temp = C.senha_temporaria("Fulano")
+assert "email e senha" in pede("/", cookie=ck)[1]
+C.grava_600("admin.json", {**C.le_admin(), "vence": 1})
+assert "errados" in entra(temp)[1]
+C.ENVIOS.clear()
+C.senha_temporaria("Fulano"); C.define_senha("senha-de-teste-1"); C.grava_600("admin.json", {**C.le_admin(), "trocar": False})
+ck = loga("senha-de-teste-1")
+C.ENVIOS.clear(); caixa.clear()
 # a sessão sobrevive à publicação e o arquivo não guarda o cookie
 assert ck.split("=")[1] not in open(C.caminho("sessoes.json")).read()
 C.SESS.clear(); C.le_sessoes()
 assert "7 dias" in pede("/", cookie=ck)[1]
 csrf = list(C.SESS.values())[0]["csrf"]
-assert pede("/sair-de-todos", {"csrf": csrf}, ck)[0] == 303 and "usuário e senha" in pede("/", cookie=ck)[1]
+assert pede("/sair-de-todos", {"csrf": csrf}, ck)[0] == 303 and "email e senha" in pede("/", cookie=ck)[1]
 # 5 erros matam o código
 _, _, pedido = envia()
 for _i in range(5):
@@ -67,6 +86,6 @@ _, t, pedido = envia()
 assert "no servidor" in t and open(C.caminho("admin-codigo.txt")).read().strip() == caixa[-1]
 assert pede("/codigo", {"codigo": caixa[-1]}, pedido)[0] == 303 and not os.path.exists(C.caminho("admin-codigo.txt"))
 # no máximo 5 emails por hora
-envia(); envia()
+envia(); envia(); envia()
 assert envia()[0] == 429 and len(caixa) == C.MAX_ENVIOS
 print("login: ok")
