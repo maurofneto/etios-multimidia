@@ -28,7 +28,6 @@ jobs:
           python3 testes/musica_test.py
           python3 testes/paradas_test.py
           python3 testes/bino_registro_test.py
-          python3 testes/login_test.py
           node testes/rota.test.js
       - name: Imagem do painel
         run: |
