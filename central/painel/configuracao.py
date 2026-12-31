@@ -40,6 +40,8 @@ NOMES_OK = {n.strip().lower() for n in os.environ.get("CONFIG_NOMES", "localhost
 
 CAMPOS = [
     # (grupo, chave, rótulo, tipo, opções ou (mín, máx), padrão, explicação)
+    ("Login", "LOGIN_CANAL", "Por onde chega o código", "opcao", ("telegram", "email", "sms"), "telegram",
+     "Se não sair por ele, tenta Telegram e email. SMS precisa do celular ligado no serviço de mensagens."),
     ("IA", "IA", "IA do Bino na central", "opcao", ("ollama", "litellm"), "ollama", "Sempre no homelab. LiteLLM só com modelo local e chave virtual salva."),
     ("IA", "LITELLM_MODELO_LOCAL", "Modelo da central no LiteLLM", "texto", None, "gemma3", "Apelido no LiteLLM; tem de ser um modelo local (gemma3, qwen3)."),
     ("IA", "IA_CELULAR", "Bino com IA no celular", "opcao", ("desligado", "anthropic", "litellm"), "desligado", "Desligado: nada sai do homelab. Anthropic: Claude Haiku 5.5 direto (precisa da chave). LiteLLM: pelo gateway."),
@@ -233,9 +235,20 @@ def por_email():
     return por_mensageiro() or bool(os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"))
 
 
+ONDE = {"telegram": "no Telegram", "email": "no email", "sms": "por SMS"}
+
+
+def canais_do_codigo():
+    """O canal escolhido na página e, como reserva, Telegram e email. SMS custa e nunca entra como reserva."""
+    escolhido = valores()["LOGIN_CANAL"]
+    if escolhido not in ONDE:
+        escolhido = "telegram"
+    return [escolhido] + [c for c in ("telegram", "email") if c != escolhido]
+
+
 def onde():
     """Onde a tela manda a pessoa procurar o código."""
-    return "no Telegram ou no email" if por_mensageiro() else "no email"
+    return " ou ".join(ONDE[c] for c in canais_do_codigo()[:2]) if por_mensageiro() else "no email"
 
 
 ENVIOS = []                    # quando saiu cada email (no máximo MAX_ENVIOS por hora)
@@ -243,23 +256,43 @@ MAX_ENVIOS = 5
 PEDIDO = {"c": None, "nav": None, "exp": 0, "erros": 0}
 
 
+def pelo_mensageiro(canal, assunto, texto):
+    """True só se o serviço disser que o provedor aceitou. O serviço conhece o destino do dono; aqui só vai o apelido."""
+    url = os.environ["MENSAGEIRO_URL"].strip().rstrip("/") + "/v1/mensagens"
+    corpo = {"canal": canal, "para": "@dono", "assunto": assunto, "texto": texto, "validadeMinutos": 10, "aguardar": True}
+    r = _envia(url, os.environ["MENSAGEIRO_CHAVE"], corpo, canal)
+    return r is not None and r.get("status") == "enviada"
+
+
 def manda_email(codigo):
-    """Manda o código: pelo serviço da casa, no Telegram e, se não sair, no email; sem o serviço, direto no Resend.
+    """Manda o código: pelo serviço da casa, no canal escolhido e nas reservas; sem o serviço, direto no Resend.
     True se algum caminho aceitou o envio. O erro nunca carrega a chave nem o código."""
     assunto = "Código do servidor do Bino"
     texto = "Seu código é " + codigo + ". Vale 10 minutos, uma vez. Se não foi você, ignore."
-    if por_mensageiro():        # o serviço conhece o chat e o email do dono; aqui só vai o apelido
-        url = os.environ["MENSAGEIRO_URL"].strip().rstrip("/") + "/v1/mensagens"
-        for canal in ("telegram", "email"):
-            corpo = {"canal": canal, "para": "@dono", "assunto": assunto, "texto": texto, "validadeMinutos": 10, "aguardar": True}
-            r = _envia(url, os.environ["MENSAGEIRO_CHAVE"], corpo, canal)
-            if r is not None and r.get("status") == "enviada":
-                return True
+    if por_mensageiro() and any(pelo_mensageiro(c, assunto, texto) for c in canais_do_codigo()):
+        return True
     if os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"):
         corpo = {"from": os.environ.get("EMAIL_REMETENTE") or "Bino <onboarding@resend.dev>",
                  "to": [os.environ["ADMIN_EMAIL"]], "subject": assunto, "text": texto}
         return _envia("https://api.resend.com/emails", os.environ["RESEND_API_KEY"], corpo, "resend") is not None
     return False
+
+
+TESTES = []                    # quando saiu cada teste de canal (mesmo limite por hora dos códigos)
+
+
+def testa_canal():
+    """Manda um aviso pelo canal salvo, sem reserva. Devolve o erro ou None."""
+    if not por_mensageiro():
+        return "o serviço de mensagens não está configurado"
+    agora = time.time()
+    TESTES[:] = [t for t in TESTES if t > agora - 3600]
+    if len(TESTES) >= MAX_ENVIOS:
+        return "muitos testes, espere um pouco"
+    TESTES.append(agora)
+    if pelo_mensageiro(canais_do_codigo()[0], "Teste do Bino", "Este é um teste do canal de código do servidor do Bino."):
+        return None
+    return "o teste não saiu por esse canal"
 
 
 def _envia(url, chave, corpo, caminho_usado):
@@ -463,7 +496,7 @@ def tela_principal(sess, msg=None, erro=None):
         h.append("<div class='l'><div class='f s'>Nenhum pedido agora. Na central, toque em Mostrar código e <a href='/'>atualize esta página</a>.</div></div>")
     h.append("</div>")
     grupo = None
-    for g, k, rot, tipo, op, pad, exp in CAMPOS:
+    for g, k, rot, tipo, op, pad, exp in [x for x in CAMPOS if x[1] != "LOGIN_CANAL" or por_mensageiro()]:
         if g != grupo:
             if grupo:
                 h.append("</div>")
@@ -476,7 +509,8 @@ def tela_principal(sess, msg=None, erro=None):
         else:
             ctl = "<input name='v' value='" + e(str(v[k])) + "' maxlength='60'>"
         h.append("<div class='l'><div class='f'>" + e(rot) + ("<div class='t'>" + e(exp) + "</div>" if exp else "") + "</div>"
-                 + form(cs, "campo", "<input type='hidden' name='k' value='" + k + "'>" + ctl, "Salvar", "x") + "</div>")
+                 + form(cs, "campo", "<input type='hidden' name='k' value='" + k + "'>" + ctl, "Salvar", "x")
+                 + (form(cs, "testar-canal", "", "Testar", "x") if k == "LOGIN_CANAL" else "") + "</div>")
     h.append("</div>")
     # estado de uso
     try:
@@ -834,6 +868,12 @@ class Admin(BaseHTTPRequestHandler):
                 return self.volta(erro=err)
             audita(ip, "configuração " + f["k"])
             return self.volta("Salvo")
+        if acao == "testar-canal":
+            err = testa_canal()
+            if err:
+                return self.volta(erro=err)
+            audita(ip, "teste do canal do código")
+            return self.volta("Teste enviado")
         if acao == "chave":
             sv = f.get("s")
             if sv not in CHAVES:

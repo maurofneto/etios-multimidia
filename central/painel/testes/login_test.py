@@ -7,6 +7,7 @@ os.environ["CONFIG_NOMES"] = "homelab:8091"
 os.environ["RESEND_API_KEY"] = "chave-de-teste"
 os.environ["ADMIN_EMAIL"] = "dono@exemplo.com"
 import app, configuracao as C
+C.A, C.DADOS = app, os.path.dirname(os.environ["CARRO_DB"])   # em produção, iniciar() faz isso
 
 # envio pelo serviço de mensagens: Telegram primeiro, email de reserva, só o apelido, e só "enviada" conta
 import http.server, json, threading
@@ -32,6 +33,21 @@ recebidos.clear()
 assert C.manda_email("123456") and [r[2]["canal"] for r in recebidos] == ["telegram", "email"]
 saem = set()
 assert not C.manda_email("123456")
+# canal escolhido na página: vai primeiro; SMS nunca é reserva; o teste não usa reserva
+assert C.muda_campo("LOGIN_CANAL", "pombo") and not C.muda_campo("LOGIN_CANAL", "sms")
+assert C.canais_do_codigo() == ["sms", "telegram", "email"] and C.onde() == "por SMS ou no Telegram"
+saem = {"email"}
+recebidos.clear()
+assert C.manda_email("123456") and [r[2]["canal"] for r in recebidos] == ["sms", "telegram", "email"]
+recebidos.clear()
+assert C.testa_canal() and [r[2]["canal"] for r in recebidos] == ["sms"]
+assert not C.muda_campo("LOGIN_CANAL", "email") and C.canais_do_codigo() == ["email", "telegram"]
+assert C.testa_canal() is None
+for _ in range(C.MAX_ENVIOS):
+    C.testa_canal()
+assert "muitos" in C.testa_canal()
+C.muda_campo("LOGIN_CANAL", "telegram")
+saem = set()
 sv.shutdown(); sv.server_close()
 assert not C.manda_email("123456")          # serviço fora do ar não derruba a página
 del os.environ["MENSAGEIRO_URL"], os.environ["MENSAGEIRO_CHAVE"]
