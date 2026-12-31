@@ -45,9 +45,13 @@ for k in ("mapa", "mapa-escuro"):
     assert app.rota_sem_segredo("/tok/v3/%s/15/12143/18612.png" % k) == "/v3/mapa"
 
 # diário: fica no disco, sem token, e a página de registro escapa o texto
+import io
+esp = app.Espelho(io.StringIO(), "i")
+esp.write("torque: 8 sensores\noutra linha qualquer\n")
 app.diario("busca", "<b>x</b> " + os.environ["CARRO_TOKEN"])
 configuracao.A = app
 todos = configuracao.le_registro()
+assert any(x["m"] == "outra linha qualquer" for x in todos) and not any(x["m"].startswith("torque:") for x in todos)
 assert any(x["c"] == "bino" and "barrada" in x["m"] for x in todos), todos
 assert not any(os.environ["CARRO_TOKEN"] in x["m"] for x in todos)
 pag = configuracao.tela_registro({"c": "busca"}).decode()

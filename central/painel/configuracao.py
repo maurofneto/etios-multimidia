@@ -258,6 +258,10 @@ def le_registro(filtro="", limite=300):
     ev.sort(key=lambda x: x.get("t", 0), reverse=True)
     return ev[:limite]
 
+def sp(t):
+    """Hora de São Paulo (sem horário de verão desde 2019): o contêiner roda em UTC."""
+    return time.gmtime(t - 3 * 3600)
+
 def tela_registro(q):
     e = html.escape
     f = q.get("c", "")
@@ -266,7 +270,7 @@ def tela_registro(q):
     for x in le_registro(f):
         cor = {"e": "#ff453a", "w": "#ff9f0a"}.get(x.get("n"), "#a1a1a6")
         h.append("<div class='l'><div class='f' style='word-break:break-word'><span style='color:" + cor + "'>"
-                 + time.strftime("%d/%m %H:%M:%S", time.localtime(x.get("t", 0) / 1000)) + " · " + e(str(x.get("c"))) + "</span><div>" + e(str(x.get("m"))) + "</div></div></div>")
+                 + time.strftime("%d/%m %H:%M:%S", sp(x.get("t", 0) / 1000)) + " · " + e(str(x.get("c"))) + "</span><div>" + e(str(x.get("m"))) + "</div></div></div>")
     h.append("</div>")
     return pagina("Registro do Bino", "".join(h))
 
@@ -281,7 +285,7 @@ def tela_principal(sess, msg=None, erro=None):
         h.append("<p class='e'>" + e(erro) + "</p>")
     try:
         d = json.load(open(caminho("config-desfazer.json"), encoding="utf-8"))
-        h.append("<div class='b'><div class='l'><div class='f'>Última mudança: " + e(d.get("o_que", "")) + " · " + time.strftime("%d/%m %H:%M", time.localtime(d.get("t", 0))) + "</div>"
+        h.append("<div class='b'><div class='l'><div class='f'>Última mudança: " + e(d.get("o_que", "")) + " · " + time.strftime("%d/%m %H:%M", sp(d.get("t", 0))) + "</div>"
                  + form(cs, "desfazer", "", "Desfazer", "x") + "</div></div>")
     except (OSError, ValueError):
         pass
@@ -344,7 +348,7 @@ def tela_principal(sess, msg=None, erro=None):
             bts += form(cs, "perm", "<input type='hidden' name='id' value='" + e(c["id"]) + "'><input type='hidden' name='p' value='" + p + "'><input type='hidden' name='v' value='" + ("0" if ligado else "1") + "'>",
                         rot + ": " + ("sim" if ligado else "não"), "" if ligado else "x")
         h.append("<div class='l' style='flex-wrap:wrap'><div class='f' style='min-width:100%'>" + e(c.get("nome", "")) + (" · " + e(c["perfil_nome"]) if c.get("perfil_nome") else "")
-                 + " <span class='t'>desde " + time.strftime("%d/%m/%Y", time.localtime(c.get("desde", 0))) + "</span></div>"
+                 + " <span class='t'>desde " + time.strftime("%d/%m/%Y", sp(c.get("desde", 0))) + "</span></div>"
                  + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + bts + form(cs, "cel_remover", "<input type='hidden' name='id' value='" + e(c["id"]) + "'>", "Remover", "r") + "</div></div>")
     h.append("</div>")
     # só leitura
@@ -376,7 +380,7 @@ def tela_principal(sess, msg=None, erro=None):
     h.append("<h2>Informações</h2><div class='b'>" + "".join("<div class='l'><div class='f'>" + e(a) + "<div class='t'>" + e(b) + "</div></div></div>" for a, b in info) + "</div>")
     au = ultimas_auditorias()
     if au:
-        h.append("<h2>Últimas mudanças</h2><div class='b'>" + "".join("<div class='l'><div class='f t'>" + time.strftime("%d/%m %H:%M", time.localtime(x["t"])) + " · " + e(x["o_que"]) + " · " + e(x.get("ip", "")) + "</div></div>" for x in au) + "</div>")
+        h.append("<h2>Últimas mudanças</h2><div class='b'>" + "".join("<div class='l'><div class='f t'>" + time.strftime("%d/%m %H:%M", sp(x["t"])) + " · " + e(x["o_que"]) + " · " + e(x.get("ip", "")) + "</div></div>" for x in au) + "</div>")
     h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Trocar a senha de admin</div>"
              + form(cs, "senha", "<input name='atual' type='password' placeholder='atual' autocomplete='current-password'><input name='nova' type='password' placeholder='nova (10+)' autocomplete='new-password'>", "Trocar", "x") + "</div></div>")
     return pagina("Servidor do Bino", "".join(h))
