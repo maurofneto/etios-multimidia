@@ -297,9 +297,9 @@ def testa_canal():
 
 def _envia(url, chave, corpo, caminho_usado):
     """Resposta do envio (dicionário) ou None se falhou."""
-    req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers={
-        "Authorization": "Bearer " + chave.strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
-    try:
+    try:                        # endereço errado no .env também cai aqui, e a reserva segue
+        req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers={
+            "Authorization": "Bearer " + chave.strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.load(r) if 200 <= r.status < 300 else None
     except Exception as e:      # o motivo ajuda no diagnóstico; só o tipo e o status, sem cabeçalhos
