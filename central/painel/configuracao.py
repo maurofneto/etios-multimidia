@@ -195,11 +195,12 @@ def manda_email(codigo):
                         "to": [os.environ["ADMIN_EMAIL"]], "subject": "Código do servidor do Bino",
                         "text": "Seu código é " + codigo + ". Vale 10 minutos, uma vez. Se não foi você, ignore."}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=corpo, headers={
-        "Authorization": "Bearer " + os.environ["RESEND_API_KEY"], "Content-Type": "application/json", "User-Agent": "bino-servidor"})
+        "Authorization": "Bearer " + os.environ["RESEND_API_KEY"].strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return 200 <= r.status < 300
-    except OSError:
+    except Exception as e:      # o motivo ajuda no diagnóstico; só o tipo e o status, sem cabeçalhos
+        print("email do código falhou:", type(e).__name__, getattr(e, "code", ""), flush=True)
         return False
 
 
@@ -642,7 +643,8 @@ class Admin(BaseHTTPRequestHandler):
         q = dict(parse_qsl(u.query))
         if por_email():
             if not self.sessao():
-                return self.manda(200, tela_email())
+                # recarregou enquanto lia o email: o campo do código continua ali
+                return self.manda(200, tela_email(digitar="bino_pedido=" in (self.headers.get("Cookie") or "")))
         elif not tem_senha():
             if not COD["c"] or time.time() >= COD["exp"]:
                 novo_codigo()
@@ -787,7 +789,8 @@ def iniciar(modulo, porta=8091):
     A = modulo
     DADOS = os.path.dirname(A.DB) or "."
     SESS.clear()
-    le_sessoes()
+    if por_email():
+        le_sessoes()
     srv = ThreadingHTTPServer(("0.0.0.0", porta), Admin)
     import threading
     threading.Thread(target=srv.serve_forever, daemon=True).start()
