@@ -56,7 +56,7 @@ class Espelho:
         self.saida.write(t)
         *linhas, self.resto = (self.resto + t).split("\n")
         for l in linhas:
-            if l.strip():
+            if l.strip() and not l.startswith("torque:"):   # uma linha a cada leitura dos sensores afogaria o resto
                 diario("srv", l, self.nivel)
         return len(t)
     def flush(self):

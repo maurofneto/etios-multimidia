@@ -266,7 +266,7 @@ def tela_registro(q):
     for x in le_registro(f):
         cor = {"e": "#ff453a", "w": "#ff9f0a"}.get(x.get("n"), "#a1a1a6")
         h.append("<div class='l'><div class='f' style='word-break:break-word'><span style='color:" + cor + "'>"
-                 + time.strftime("%d/%m %H:%M:%S", time.localtime(x.get("t", 0) / 1000)) + " · " + e(str(x.get("c"))) + "</span><div>" + e(str(x.get("m"))) + "</div></div></div>")
+                 + time.strftime("%d/%m %H:%M:%S", time.gmtime(x.get("t", 0) / 1000 - 3 * 3600)) + " · " + e(str(x.get("c"))) + "</span><div>" + e(str(x.get("m"))) + "</div></div></div>")
     h.append("</div>")
     return pagina("Registro do Bino", "".join(h))
 
