@@ -7,6 +7,52 @@ os.environ["CONFIG_NOMES"] = "homelab:8091"
 os.environ["RESEND_API_KEY"] = "chave-de-teste"
 os.environ["ADMIN_EMAIL"] = "dono@exemplo.com"
 import app, configuracao as C
+C.A, C.DADOS = app, os.path.dirname(os.environ["CARRO_DB"])   # em produção, iniciar() faz isso
+
+# envio pelo serviço de mensagens: Telegram primeiro, email de reserva, só o apelido, e só "enviada" conta
+import http.server, json, threading
+recebidos, saem = [], {"telegram"}
+class Servico(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        corpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        recebidos.append((self.path, self.headers["Authorization"], corpo))
+        ok = corpo["canal"] in saem
+        self.send_response(200 if ok else 202); self.end_headers()
+        self.wfile.write(json.dumps({"status": "enviada" if ok else "pendente"}).encode())
+    def log_message(self, *a): pass
+sv = http.server.HTTPServer(("127.0.0.1", 0), Servico)
+threading.Thread(target=sv.serve_forever, daemon=True).start()
+os.environ.update(MENSAGEIRO_URL="http://127.0.0.1:%d/" % sv.server_address[1], MENSAGEIRO_CHAVE="chave-do-servico")
+direto = os.environ.pop("RESEND_API_KEY")    # sem o Resend direto, para nada sair para a internet
+assert C.por_email() and C.manda_email("123456") and len(recebidos) == 1
+cam, aut, corpo = recebidos[0]
+assert cam == "/v1/mensagens" and aut == "Bearer chave-do-servico" and "123456" in corpo["texto"]
+assert (corpo["canal"], corpo["para"]) == ("telegram", "@dono") and "dono@exemplo.com" not in json.dumps(corpo)
+saem = {"email"}
+recebidos.clear()
+assert C.manda_email("123456") and [r[2]["canal"] for r in recebidos] == ["telegram", "email"]
+saem = set()
+assert not C.manda_email("123456")
+# canal escolhido na página: vai primeiro; SMS nunca é reserva; o teste não usa reserva
+assert C.muda_campo("LOGIN_CANAL", "pombo") and not C.muda_campo("LOGIN_CANAL", "sms")
+assert C.canais_do_codigo() == ["sms", "telegram", "email"] and C.onde() == "por SMS ou no Telegram"
+saem = {"email"}
+recebidos.clear()
+assert C.manda_email("123456") and [r[2]["canal"] for r in recebidos] == ["sms", "telegram", "email"]
+recebidos.clear()
+assert C.testa_canal() and [r[2]["canal"] for r in recebidos] == ["sms"]
+assert not C.muda_campo("LOGIN_CANAL", "email") and C.canais_do_codigo() == ["email", "telegram"]
+assert C.testa_canal() is None
+for _ in range(C.MAX_ENVIOS):
+    C.testa_canal()
+assert "muitos" in C.testa_canal()
+C.muda_campo("LOGIN_CANAL", "telegram")
+saem = set()
+sv.shutdown(); sv.server_close()
+assert not C.manda_email("123456")          # serviço fora do ar não derruba a página
+del os.environ["MENSAGEIRO_URL"], os.environ["MENSAGEIRO_CHAVE"]
+os.environ["RESEND_API_KEY"] = direto
+assert C.por_email()                        # sem o serviço, segue o Resend direto
 
 caixa, falha = [], []
 C.manda_email = lambda c: (caixa.append(c), not falha)[1]
