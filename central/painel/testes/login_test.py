@@ -23,28 +23,39 @@ def pede(caminho, dados=None, cookie=""):
             return x.status, x.read().decode(), (x.headers.get("Set-Cookie") or "").split(";")[0]
     except urllib.error.HTTPError as x:
         return x.code, x.read().decode(), (x.headers.get("Set-Cookie") or "").split(";")[0]
-def envia():
-    return pede("/codigo-enviar", {"x": 1})
+def entra(senha, usuario="fulano"):
+    return pede("/entrar", {"usuario": usuario, "senha": senha})
 
 _, t, _ = pede("/")
-assert "Enviar código" in t and "senha" not in t and "dono@" not in t
-assert pede("/registro")[0] == 303
-# senha e criação de senha ficam desligadas
+assert "Nenhum usuário" in t and "dono@" not in t and pede("/registro")[0] == 303
 assert pede("/primeiro", {"nova": "1234567890ab", "nova2": "1234567890ab"})[0] == 303 and not C.tem_senha()
-_, t, pedido = envia()
-assert pedido.startswith("bino_pedido=") and caixa[-1] not in t
+assert pede("/codigo-enviar", {"x": 1})[0] == 303 and not caixa          # sem senha nenhum email sai
+temp = C.senha_temporaria("Fulano")
+assert "errados" in entra("errada-errada")[1] and "errados" in entra(temp, "outro")[1] and not caixa
+_, t, pedido = entra(temp, "FULANO")
+assert pedido.startswith("bino_pedido=") and "Digite o código" in t and caixa[-1] not in t
 cod = caixa[-1]
 assert "errado" in pede("/codigo", {"codigo": cod}, "bino_pedido=outro-navegador")[1]     # código certo, navegador errado
 st, _, ck = pede("/codigo", {"codigo": cod}, pedido)
 assert st == 303 and ck.startswith("bino_adm=")
 assert "errado" in pede("/codigo", {"codigo": cod}, pedido)[1]                              # uso único
-assert "7 dias" in pede("/", cookie=ck)[1] and pede("/registro", cookie=ck)[0] == 200
+# com a temporária, só dá para trocar
+assert "Troque a senha" in pede("/", cookie=ck)[1] and pede("/registro", cookie=ck)[0] == 303
+csrf = list(C.SESS.values())[0]["csrf"]
+assert pede("/sair-de-todos", {"csrf": csrf}, ck)[0] == 303 and C.SESS
+assert "diferente" in pede("/trocar", {"csrf": csrf, "nova": temp, "nova2": temp}, ck)[1]
+st, _, ck = pede("/trocar", {"csrf": csrf, "nova": "senha-de-teste-1", "nova2": "senha-de-teste-1"}, ck)
+assert st == 303 and "7 dias" in pede("/", cookie=ck)[1] and pede("/registro", cookie=ck)[0] == 200
+assert "errados" in entra(temp)[1]
+
+def envia():
+    return entra("senha-de-teste-1")
 # a sessão sobrevive à publicação e o arquivo não guarda o cookie
 assert ck.split("=")[1] not in open(C.caminho("sessoes.json")).read()
 C.SESS.clear(); C.le_sessoes()
 assert "7 dias" in pede("/", cookie=ck)[1]
 csrf = list(C.SESS.values())[0]["csrf"]
-assert pede("/sair-de-todos", {"csrf": csrf}, ck)[0] == 303 and "Enviar código" in pede("/", cookie=ck)[1]
+assert pede("/sair-de-todos", {"csrf": csrf}, ck)[0] == 303 and "usuário e senha" in pede("/", cookie=ck)[1]
 # 5 erros matam o código
 _, _, pedido = envia()
 for _i in range(5):
