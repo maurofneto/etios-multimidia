@@ -5,7 +5,9 @@ então esta página nunca aparece pelo domínio. Mesmo assim ela exige senha de 
   - primeiro acesso: código de uso único (10 min) gravado em /data/admin-codigo.txt (600), lido no servidor com
     `docker exec carro-receptor cat /data/admin-codigo.txt`. Com ele o dono define a própria senha (nada passa pelo chat);
   - senha guardada só como hash scrypt em admin.json (600); 5 erros bloqueiam por 15 min;
-  - com MENSAGEIRO_URL e MENSAGEIRO_CHAVE (ou RESEND_API_KEY e ADMIN_EMAIL) no .env, entra-se por código enviado ao email (10 min, uso único, 5 erros, preso
+  - com MENSAGEIRO_URL e MENSAGEIRO_CHAVE (o código chega no Telegram, com o email de reserva) ou com
+    RESEND_API_KEY e ADMIN_EMAIL no .env, entra-se com usuário e senha e depois um código (o
+    login nasce com senha temporária, de senha_temporaria(), trocada no primeiro acesso) (10 min, uso único, 5 erros, preso
     ao navegador que pediu) e a sessão dura 7 dias, guardada em sessoes.json só pelo resumo do cookie; se o email
     falhar, o código fica em /data/admin-codigo.txt;
   - sem isso, senha e sessão de 15 min em memória, cookie HttpOnly + SameSite=Strict, CSRF em todo POST.
@@ -144,6 +146,49 @@ def tem_senha():
         return False
 
 
+def tem_usuario():
+    d = le_admin()
+    return bool(d.get("usuario") and d.get("hash"))
+
+
+def define_usuario(usuario, senha):
+    define_senha(senha)
+    d = le_admin()
+    d["usuario"] = usuario.strip().lower()
+    grava_600("admin.json", d)
+
+
+def senha_temporaria(usuario):
+    """Cria (ou refaz) o login com uma senha temporária, que precisa ser trocada no primeiro acesso. Rodar no servidor:
+    docker exec carro-receptor python3 -c "import configuracao as C; print(C.senha_temporaria('nome'))" """
+    global DADOS
+    if not por_email():
+        raise RuntimeError("o login com senha temporária exige o serviço de mensagens ou RESEND_API_KEY e ADMIN_EMAIL no .env")
+    if DADOS == "." and os.environ.get("CARRO_DB"):
+        DADOS = os.path.dirname(os.environ["CARRO_DB"]) or "."
+    senha = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
+    define_usuario(usuario, senha)
+    grava_600("admin.json", {**le_admin(), "trocar": True, "vence": int(time.time()) + 86400, "g": secrets.token_hex(8)})
+    return senha
+
+
+def confere_login(usuario, senha):
+    senha_ok = confere_senha(senha)      # sempre calculada: o tempo não diz se o usuário existe
+    d = le_admin()
+    if d.get("trocar") and time.time() > d.get("vence", 0):
+        return False
+    return hmac.compare_digest(usuario.strip().lower().encode(), (d.get("usuario") or "").encode()) and senha_ok
+
+
+def le_admin():
+    try:
+        with open(caminho("admin.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def confere_senha(senha):
     try:
         with open(caminho("admin.json"), encoding="utf-8") as fh:
@@ -155,7 +200,7 @@ def confere_senha(senha):
 
 def define_senha(senha):
     sal = secrets.token_hex(16)
-    grava_600("admin.json", {"sal": sal, "hash": _hash(senha, sal), "t": int(time.time())})
+    grava_600("admin.json", {**le_admin(), "sal": sal, "hash": _hash(senha, sal), "t": int(time.time())})
 
 
 def novo_codigo():
@@ -188,31 +233,45 @@ def por_email():
     return por_mensageiro() or bool(os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"))
 
 
+def onde():
+    """Onde a tela manda a pessoa procurar o código."""
+    return "no Telegram ou no email" if por_mensageiro() else "no email"
+
+
 ENVIOS = []                    # quando saiu cada email (no máximo MAX_ENVIOS por hora)
 MAX_ENVIOS = 5
 PEDIDO = {"c": None, "nav": None, "exp": 0, "erros": 0}
 
 
 def manda_email(codigo):
-    """True se o email foi aceito para envio. O erro nunca carrega a chave nem o código."""
+    """Manda o código: pelo serviço da casa, no Telegram e, se não sair, no email; sem o serviço, direto no Resend.
+    True se algum caminho aceitou o envio. O erro nunca carrega a chave nem o código."""
     assunto = "Código do servidor do Bino"
     texto = "Seu código é " + codigo + ". Vale 10 minutos, uma vez. Se não foi você, ignore."
-    if por_mensageiro():        # o serviço conhece o email do dono; aqui só vai o apelido
+    if por_mensageiro():        # o serviço conhece o chat e o email do dono; aqui só vai o apelido
         url = os.environ["MENSAGEIRO_URL"].strip().rstrip("/") + "/v1/mensagens"
-        chave = os.environ["MENSAGEIRO_CHAVE"]
-        corpo = {"canal": "email", "para": "@dono", "assunto": assunto, "texto": texto, "validadeMinutos": 10, "aguardar": True}
-    else:
-        url, chave = "https://api.resend.com/emails", os.environ["RESEND_API_KEY"]
+        for canal in ("telegram", "email"):
+            corpo = {"canal": canal, "para": "@dono", "assunto": assunto, "texto": texto, "validadeMinutos": 10, "aguardar": True}
+            r = _envia(url, os.environ["MENSAGEIRO_CHAVE"], corpo, canal)
+            if r is not None and r.get("status") == "enviada":
+                return True
+    if os.environ.get("RESEND_API_KEY") and os.environ.get("ADMIN_EMAIL"):
         corpo = {"from": os.environ.get("EMAIL_REMETENTE") or "Bino <onboarding@resend.dev>",
                  "to": [os.environ["ADMIN_EMAIL"]], "subject": assunto, "text": texto}
+        return _envia("https://api.resend.com/emails", os.environ["RESEND_API_KEY"], corpo, "resend") is not None
+    return False
+
+
+def _envia(url, chave, corpo, caminho_usado):
+    """Resposta do envio (dicionário) ou None se falhou."""
     req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers={
         "Authorization": "Bearer " + chave.strip(), "Content-Type": "application/json", "User-Agent": "bino-servidor"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return json.load(r).get("status") == "enviada" if por_mensageiro() else 200 <= r.status < 300
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r) if 200 <= r.status < 300 else None
     except Exception as e:      # o motivo ajuda no diagnóstico; só o tipo e o status, sem cabeçalhos
-        print("email do código falhou:", type(e).__name__, getattr(e, "code", ""), flush=True)
-        return False
+        print("envio do código falhou:", caminho_usado, type(e).__name__, getattr(e, "code", ""), flush=True)
+        return None
 
 
 def pede_codigo():
@@ -231,7 +290,7 @@ def pede_codigo():
     fd = os.open(caminho("admin-codigo.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as fh:
         fh.write(c + "\n")
-    return nav, "O email não saiu. Tente de novo ou leia o código no servidor."
+    return nav, "O código não saiu. Tente de novo ou leia o código no servidor."
 
 
 def usa_codigo(c, nav):
@@ -265,7 +324,7 @@ def le_sessoes():
     try:
         with open(caminho("sessoes.json"), encoding="utf-8") as fh:
             d = json.load(fh)
-        SESS.update({k: v for k, v in d.items() if v.get("exp", 0) > time.time() and v.get("csrf")})
+        SESS.update({k: v for k, v in d.items() if v.get("exp", 0) > time.time() and v.get("csrf") and v.get("v") == 2})
     except (OSError, ValueError, AttributeError):
         pass
 
@@ -482,24 +541,38 @@ def tela_principal(sess, msg=None, erro=None):
     if au:
         h.append("<h2>Últimas mudanças</h2><div class='b'>" + "".join("<div class='l'><div class='f t'>" + time.strftime("%d/%m %H:%M", sp(x["t"])) + " · " + e(x["o_que"]) + " · " + e(x.get("ip", "")) + "</div></div>" for x in au) + "</div>")
     if por_email():
-        h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Aparelhos liberados por email</div>" + form(cs, "sair-de-todos", "", "Sair de todos", "r") + "</div></div>")
-    else:
-        h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Trocar a senha de admin</div>"
-                 + form(cs, "senha", "<input name='atual' type='password' placeholder='atual' autocomplete='current-password'><input name='nova' type='password' placeholder='nova (10+)' autocomplete='new-password'>", "Trocar", "x") + "</div></div>")
+        h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Aparelhos liberados</div>" + form(cs, "sair-de-todos", "", "Sair de todos", "r") + "</div></div>")
+    h.append("<div class='b' style='margin-top:20px'><div class='l'><div class='f'>Trocar a senha de admin</div>"
+             + form(cs, "senha", "<input name='atual' type='password' placeholder='atual' autocomplete='current-password'><input name='nova' type='password' placeholder='nova (10+)' autocomplete='new-password'>", "Trocar", "x") + "</div></div>")
     return pagina("Servidor do Bino", "".join(h))
 
 
+ESTILO_FORM = " style='display:grid;gap:10px;max-width:320px'"
+
+
 def tela_email(erro=None, digitar=False):
-    """Entrada por código. O endereço de email nunca aparece na página."""
-    enviar = "<form method='post' action='/codigo-enviar'><button>Enviar código por email</button></form>"
+    """Passos do login por email. O endereço de email nunca aparece na página."""
     corpo = "<h1>Servidor do Bino</h1>" + ("<p class='e'>" + html.escape(erro) + "</p>" if erro else "")
     if digitar:
-        corpo += ("<p class='s'>Digite o código que chegou no email. Vale 10 minutos.</p>"
-                  "<form method='post' action='/codigo' style='display:grid;gap:10px;max-width:320px'><input name='codigo' inputmode='numeric' autocomplete='one-time-code' placeholder='6 números' autofocus>"
-                  "<button>Entrar</button></form><div style='margin-top:14px'>" + enviar + "</div>")
+        corpo += ("<p class='s'>Digite o código que chegou " + onde() + ". Vale 10 minutos.</p>"
+                  "<form method='post' action='/codigo'" + ESTILO_FORM + "><input name='codigo' inputmode='numeric' autocomplete='one-time-code' placeholder='6 números' autofocus>"
+                  "<button>Confirmar</button></form><p><a href='/sair'>Começar de novo</a></p>")
+    elif tem_usuario():
+        corpo += ("<p class='s'>Entre com email e senha. Depois chega um código " + onde() + ".</p>"
+                  "<form method='post' action='/entrar'" + ESTILO_FORM + "><input name='usuario' type='email' autocomplete='username' autocapitalize='off' placeholder='seu email'>"
+                  "<input name='senha' type='password' autocomplete='current-password' placeholder='senha'><button>Entrar</button></form>")
     else:
-        corpo += "<p class='s'>Este aparelho fica liberado por " + str(DIAS_SESSAO) + " dias.</p>" + enviar
+        corpo += "<p class='s'>Nenhum usuário criado ainda.</p>"
     return pagina("Servidor do Bino", corpo)
+
+
+def tela_trocar(csrf, erro=None):
+    return pagina("Servidor do Bino", "<h1>Servidor do Bino</h1><p class='s'>Troque a senha temporária pela sua (10 caracteres ou mais).</p>"
+                  + ("<p class='e'>" + html.escape(erro) + "</p>" if erro else "")
+                  + "<form method='post' action='/trocar'" + ESTILO_FORM + "><input type='hidden' name='csrf' value='" + csrf + "'>"
+                  "<input name='usuario' autocomplete='username' value='" + html.escape(le_admin().get("usuario") or "", quote=True) + "' readonly>"
+                  "<input name='nova' type='password' autocomplete='new-password' placeholder='nova senha'>"
+                  "<input name='nova2' type='password' autocomplete='new-password' placeholder='repita a senha'><button>Trocar e entrar</button></form>")
 
 
 def tela_login(erro=None, primeiro=False):
@@ -622,7 +695,7 @@ class Admin(BaseHTTPRequestHandler):
         if not m:
             return None
         s = SESS.get(chave_sessao(m.group(1)))
-        if not s or s["exp"] < time.time():
+        if not s or s["exp"] < time.time() or s.get("g") != le_admin().get("g"):
             SESS.pop(chave_sessao(m.group(1)), None)
             return None
         if not por_email():
@@ -633,7 +706,7 @@ class Admin(BaseHTTPRequestHandler):
         for k in [k for k, v in SESS.items() if v["exp"] < time.time()]:
             SESS.pop(k, None)
         sid = secrets.token_urlsafe(32)
-        SESS[chave_sessao(sid)] = {"exp": time.time() + duracao(), "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
+        SESS[chave_sessao(sid)] = {"exp": time.time() + duracao(), "v": 2, "g": le_admin().get("g"), "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
         grava_sessoes()
         return [("Set-Cookie", "bino_adm=" + sid + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + str(duracao()))]
 
@@ -644,18 +717,22 @@ class Admin(BaseHTTPRequestHandler):
             if ck:
                 SESS.pop(chave_sessao(ck.group(1)), None)
                 grava_sessoes()
-            return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
+            return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"),
+                                     ("Set-Cookie", "bino_pedido=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
         if u.path == "/registro":
-            if not (por_email() or tem_senha()) or not self.sessao():
+            if not (tem_usuario() if por_email() else tem_senha()) or not self.sessao() or le_admin().get("trocar"):
                 return self.volta()
             return self.manda(200, tela_registro(dict(parse_qsl(u.query))))
         if u.path != "/":
             return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
         q = dict(parse_qsl(u.query))
         if por_email():
-            if not self.sessao():
+            s = self.sessao()
+            if not s:
                 # recarregou enquanto lia o email: o campo do código continua ali
                 return self.manda(200, tela_email(digitar="bino_pedido=" in (self.headers.get("Cookie") or "")))
+            if le_admin().get("trocar"):
+                return self.manda(200, tela_trocar(s["csrf"]))
         elif not tem_senha():
             if not COD["c"] or time.time() >= COD["exp"]:
                 novo_codigo()
@@ -676,9 +753,19 @@ class Admin(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").lower()
         if host not in NOMES_OK or (orig and urlparse(orig).netloc.lower() != host):
             return self.manda(403, pagina("Recusado", "<p>Origem recusada. Abra esta página por um dos endereços configurados.</p>"))
-        if por_email() and acao in ("primeiro", "entrar"):
+        if por_email() and acao == "primeiro":
             return self.volta()
-        if por_email() and acao == "codigo-enviar":
+        # o código só sai depois da senha certa
+        envia = False
+        if por_email() and acao == "entrar":
+            if bloqueado():
+                return self.manda(429, tela_email("Muitas tentativas. Espere 15 minutos."))
+            if not tem_usuario() or not confere_login(f.get("usuario") or "", f.get("senha") or ""):
+                falhou()
+                return self.manda(200, tela_email("Muitas tentativas. Espere 15 minutos." if bloqueado() else "Usuário ou senha errados."))
+            FALHAS.clear()
+            envia = True
+        if envia:
             nav, erro = pede_codigo()
             if not nav:
                 return self.manda(429, tela_email(erro, digitar=True))
@@ -690,6 +777,8 @@ class Admin(BaseHTTPRequestHandler):
                 return self.manda(200, tela_email("Código errado ou vencido.", digitar=True))
             audita(self.ip(), "entrada por código no email")
             return self.volta(extra=self.nova_sessao())
+        if por_email() and acao == "codigo-enviar":
+            return self.volta()
         if acao == "primeiro":
             if tem_senha():
                 return self.volta()
@@ -720,6 +809,20 @@ class Admin(BaseHTTPRequestHandler):
         if not hmac.compare_digest(f.get("csrf") or "", s["csrf"]):
             return self.manda(403, pagina("Recusado", "<p>Formulário vencido. <a href='/'>Recarregue</a>.</p>"))
         ip = self.ip()
+        if por_email() and le_admin().get("trocar"):
+            # com senha temporária, a única coisa liberada é trocar
+            if acao != "trocar":
+                return self.volta()
+            nova = f.get("nova") or ""
+            if len(nova) < 10 or nova != f.get("nova2"):
+                return self.manda(200, tela_trocar(s["csrf"], "A senha precisa de 10 caracteres ou mais, igual nas duas caixas."))
+            if confere_senha(nova):
+                return self.manda(200, tela_trocar(s["csrf"], "Escolha uma senha diferente da temporária."))
+            define_senha(nova)
+            grava_600("admin.json", {**le_admin(), "trocar": False})
+            audita(ip, "senha temporária trocada")
+            SESS.clear()
+            return self.volta("Senha trocada", extra=self.nova_sessao())
         if acao == "sair-de-todos":
             SESS.clear()
             grava_sessoes()
@@ -781,6 +884,8 @@ class Admin(BaseHTTPRequestHandler):
             audita(ip, "desfeito: " + o)
             return self.volta("Desfeito: " + o)
         if acao == "senha":
+            if bloqueado():
+                return self.volta(erro="muitas tentativas, espere 15 minutos")
             if not confere_senha(f.get("atual") or ""):
                 falhou()
                 return self.volta(erro="senha atual errada")
@@ -790,6 +895,7 @@ class Admin(BaseHTTPRequestHandler):
             for k in list(SESS):
                 if SESS[k] is not s:
                     SESS.pop(k, None)
+            grava_sessoes()
             audita(ip, "senha de admin trocada")
             return self.volta("Senha trocada")
         return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
