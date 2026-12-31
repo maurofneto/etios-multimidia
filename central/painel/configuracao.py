@@ -5,6 +5,8 @@ então esta página nunca aparece pelo domínio. Mesmo assim ela exige senha de 
   - primeiro acesso: código de uso único (10 min) gravado em /data/admin-codigo.txt (600), lido no servidor com
     `docker exec carro-receptor cat /data/admin-codigo.txt`. Com ele o dono define a própria senha (nada passa pelo chat);
   - senha guardada só como hash scrypt em admin.json (600); 5 erros bloqueiam por 15 min;
+  - pelo Tailscale Serve (HTTPS), sem senha: só o aparelho escolhido no primeiro toque entra. O Serve encaminha para
+    /s-<segredo de /data/serve-segredo.txt>, e só por esse caminho os cabeçalhos de identidade do Tailscale valem;
   - sessão de 15 min em memória, cookie HttpOnly + SameSite=Strict, CSRF em todo POST.
 Chaves: trocar e remover; a tela mostra só "configurada ···abcd"; gravadas em arquivos 600; nunca em log.
 Toda mudança guarda o estado anterior (botão Desfazer) e uma linha de auditoria sem valores.
@@ -150,7 +152,7 @@ def confere_senha(senha):
 
 def define_senha(senha):
     sal = secrets.token_hex(16)
-    grava_600("admin.json", {"sal": sal, "hash": _hash(senha, sal), "t": int(time.time())})
+    grava_600("admin.json", {**le_admin(), "sal": sal, "hash": _hash(senha, sal), "t": int(time.time())})
 
 
 def novo_codigo():
@@ -172,6 +174,32 @@ def gasta_codigo(c):
         except OSError:
             pass
     return ok
+
+
+def segredo_do_atalho():
+    """Trecho secreto do endereço para onde o Tailscale Serve encaminha. Só ele passa por esse trecho, então só nele os
+    cabeçalhos de identidade valem (quem chega direto na porta 8091 pode inventar cabeçalhos, mas não sabe o trecho)."""
+    try:
+        with open(caminho("serve-segredo.txt"), encoding="utf-8") as fh:
+            v = fh.read().strip()
+        if len(v) >= 32:
+            return v
+    except OSError:
+        pass
+    v = secrets.token_hex(24)
+    fd = os.open(caminho("serve-segredo.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(v + "\n")
+    return v
+
+
+def le_admin():
+    try:
+        with open(caminho("admin.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def bloqueado():
@@ -386,6 +414,12 @@ def tela_principal(sess, msg=None, erro=None):
     return pagina("Servidor do Bino", "".join(h))
 
 
+def tela_aparelho(quem):
+    e = html.escape
+    return pagina("Servidor do Bino", "<h1>Servidor do Bino</h1><p class='s'>Conta " + e(quem[0]) + ", aparelho " + e(quem[1])
+                  + ". Ao confirmar, só este aparelho entra, sem senha.</p><form method='post' action='/este-aparelho'><button>Usar este aparelho</button></form>")
+
+
 def tela_login(erro=None, primeiro=False):
     e = html.escape
     if primeiro:
@@ -519,7 +553,34 @@ class Admin(BaseHTTPRequestHandler):
         SESS[sid] = {"exp": time.time() + MIN_SESSAO, "csrf": secrets.token_urlsafe(24), "ip": self.ip()}
         return [("Set-Cookie", "bino_adm=" + sid + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + str(MIN_SESSAO))]
 
+    def atalho(self):
+        """Tira o trecho secreto do caminho e diz quem o Tailscale autenticou: (login, endereço do aparelho) ou None."""
+        m = re.match(r"^/s-([0-9a-f]+)(/.*|\?.*|)$", self.path)
+        if not m or not hmac.compare_digest(m.group(1), segredo_do_atalho()):
+            return None
+        self.path = "/" + m.group(2).lstrip("/")
+        login = (self.headers.get("Tailscale-User-Login") or "").strip().lower()
+        ip = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
+        return (login, ip) if login and ip else None
+
+    def entrada_pelo_aparelho(self, quem):
+        """Sem senha: o aparelho escolhido entra direto. Devolve False se já respondeu."""
+        dono = le_admin().get("aparelho")
+        if not dono:
+            self.manda(200, tela_aparelho(quem))
+        elif dono != list(quem):
+            self.manda(403, pagina("Recusado", "<h1>Este aparelho não entra</h1><p>O acesso está preso a outro aparelho.</p>"))
+        elif not self.sessao():
+            # a sessão nasce aqui e a página é pedida de novo já com o cookie
+            self.volta(extra=self.nova_sessao())
+        else:
+            return True
+        return False
+
     def do_GET(self):
+        quem = self.atalho()
+        if quem and not self.entrada_pelo_aparelho(quem):
+            return
         u = urlparse(self.path)
         if u.path == "/sair":
             ck = re.search(r"bino_adm=([A-Za-z0-9_-]+)", self.headers.get("Cookie") or "")
@@ -527,13 +588,13 @@ class Admin(BaseHTTPRequestHandler):
                 SESS.pop(ck.group(1), None)
             return self.volta(extra=[("Set-Cookie", "bino_adm=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")])
         if u.path == "/registro":
-            if not tem_senha() or not self.sessao():
+            if not (quem or tem_senha()) or not self.sessao():
                 return self.volta()
             return self.manda(200, tela_registro(dict(parse_qsl(u.query))))
         if u.path != "/":
             return self.manda(404, pagina("Não encontrado", "<p>Não encontrado.</p>"))
         q = dict(parse_qsl(u.query))
-        if not tem_senha():
+        if not quem and not tem_senha():
             if not COD["c"] or time.time() >= COD["exp"]:
                 novo_codigo()
             return self.manda(200, tela_login(primeiro=True))
@@ -543,6 +604,7 @@ class Admin(BaseHTTPRequestHandler):
         return self.manda(200, tela_principal(s, q.get("ok"), q.get("erro")))
 
     def do_POST(self):
+        quem = self.atalho()
         acao = urlparse(self.path).path.strip("/")
         try:
             n = min(int(self.headers.get("Content-Length", 0) or 0), 8192)
@@ -551,7 +613,21 @@ class Admin(BaseHTTPRequestHandler):
             f = {}
         orig = self.headers.get("Origin")
         host = (self.headers.get("Host") or "").lower()
-        if host not in NOMES_OK or (orig and urlparse(orig).netloc.lower() != host):
+        if quem:
+            # pelo Tailscale Serve o nome é o da tailnet; o formulário tem de vir da própria página
+            host = (self.headers.get("X-Forwarded-Host") or host).lower()
+            if not orig or urlparse(orig).netloc.lower() != host:
+                return self.manda(403, pagina("Recusado", "<p>Origem recusada.</p>"))
+            dono = le_admin().get("aparelho")
+            if acao == "este-aparelho":
+                if dono:
+                    return self.volta()
+                grava_600("admin.json", {**le_admin(), "aparelho": list(quem)})
+                audita(quem[1], "acesso preso a um aparelho")
+                return self.volta("Aparelho salvo", extra=self.nova_sessao())
+            if dono != list(quem):
+                return self.manda(403, pagina("Recusado", "<p>Este aparelho não entra.</p>"))
+        elif host not in NOMES_OK or (orig and urlparse(orig).netloc.lower() != host):
             return self.manda(403, pagina("Recusado", "<p>Origem recusada. Abra esta página por um dos endereços configurados.</p>"))
         if acao == "primeiro":
             if tem_senha():
@@ -657,6 +733,7 @@ def iniciar(modulo, porta=8091):
     global A, DADOS
     A = modulo
     DADOS = os.path.dirname(A.DB) or "."
+    segredo_do_atalho()   # já fica no volume para montar o atalho do Tailscale
     srv = ThreadingHTTPServer(("0.0.0.0", porta), Admin)
     import threading
     threading.Thread(target=srv.serve_forever, daemon=True).start()

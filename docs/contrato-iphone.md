@@ -251,7 +251,7 @@ Token do celular. O perfil é o do token, nunca vem no corpo. A lista substitui 
 
 ## Chaves da IA e da pesquisa
 
-O app não envia chaves. A IA do Bino (Anthropic) e a pesquisa na internet (Firecrawl) se conectam só na página de configuração do servidor (porta 8091, com senha, pela Tailscale). A central deixa de ter essas conexões em Ajustes. A permissão "Bino com IA" de cada celular continua no painel, em Ajustes > Conexões > Celulares.
+O app não envia chaves. A IA do Bino (Anthropic) e a pesquisa na internet (Firecrawl) se conectam só na página de configuração do servidor (porta 8091 pela Tailscale: sem senha no aparelho escolhido, via Tailscale Serve, ou com senha no acesso direto). A central deixa de ter essas conexões em Ajustes. A permissão "Bino com IA" de cada celular continua no painel, em Ajustes > Conexões > Celulares.
 
 ## O que está acontecendo agora (rota e música)
 
@@ -279,4 +279,4 @@ Km e minutos são calculados no próprio iPhone pelo Mapas da Apple. A partida �
 
 ## Registro do servidor (diagnóstico)
 
-O servidor guarda por 14 dias, na pasta de dados, o que aconteceu: pergunta e resposta do Bino (com o nome do celular e o perfil), busca de endereço, rota calculada (km e minutos), destino enviado e a resposta da central, comandos, erros e pedidos lentos. Só o administrador do servidor vê, na página de configuração (rede de casa, com senha). Não entram: tokens, códigos, posição do carro, o conteúdo de `/v3/agora`, resultados das ferramentas do iPhone e o texto de perguntas sobre agenda, email, lembretes ou assuntos pessoais.
+O servidor guarda por 14 dias, na pasta de dados, o que aconteceu: pergunta e resposta do Bino (com o nome do celular e o perfil), busca de endereço, rota calculada (km e minutos), destino enviado e a resposta da central, comandos, erros e pedidos lentos. Só o administrador do servidor vê, na página de configuração (só pela Tailscale: no aparelho escolhido ou com senha). Não entram: tokens, códigos, posição do carro, o conteúdo de `/v3/agora`, resultados das ferramentas do iPhone e o texto de perguntas sobre agenda, email, lembretes ou assuntos pessoais.
