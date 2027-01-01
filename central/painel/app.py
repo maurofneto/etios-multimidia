@@ -3023,6 +3023,8 @@ class H(BaseHTTPRequestHandler):
         if PAREAR_ATIVO and len(partes) >= 2 and partes[0] != "torque" and not ok_token(partes[0]) and ok_leitura(partes[0]):
             # posição do carro (GPS, viagens, eventos de direção): só para o celular do Dono com "localização"
             self._sem_pos = partes[1:] in (["ultima"], ["v3", "viagens"], ["v3", "direcao"]) and not pode_local(cel_do_token(partes[0]))
+            if partes[1:] == ["v3", "agora"]:
+                marca_uso("celular")      # app aberto no iPhone: o mapa já vai ligando
             if partes[1:] == ["ultima"]:
                 return self.send(200, json.dumps(self.ultimo()), "application/json")
             if partes[1:] == ["v3", "agora"]:
