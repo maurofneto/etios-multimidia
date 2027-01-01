@@ -3908,6 +3908,7 @@ class H(BaseHTTPRequestHandler):
         aqui = os.path.dirname(__file__)
         if resto == ["mapa", "acordar"]:
             marca_uso("acordar")
+            cop_aquecer()             # a voz e a IA vão carregando junto
             return self.send(200, json.dumps({"ok": True}), "application/json")
         if resto == ["diag-mapa"] and self.command == "POST":
             # resumo do mapa enviado pela central a cada 2 min ao dirigir: só números, só no log
